@@ -1,0 +1,161 @@
+using Godot;
+
+namespace ConquerOfDarkness;
+
+[GlobalClass]
+public partial class EnemyController : CharacterBody3D, IDamageReceiver, ITemporalAffectable
+{
+    private const string GravitySetting = "physics/3d/default_gravity";
+    private const float RotationEpsilonSquared = 0.000001f;
+
+    [Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
+    public float MoveSpeed { get; set; } = 3.5f;
+
+    [Export(PropertyHint.Range, "0.0,10.0,0.05,or_greater")]
+    public float StoppingDistance { get; set; } = 1.0f;
+
+    [Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
+    public float RotationSpeed { get; set; } = 10.0f;
+
+    [Export(PropertyHint.Range, "0.1,50.0,0.1,or_greater")]
+    public float Deceleration { get; set; } = 12.0f;
+
+    [Export]
+    public StringName PlayerGroup { get; set; } = "Player";
+
+    [Export(PropertyHint.Range, "1.0,1000.0,1.0")]
+    public float MaxHealth { get; set; } = 80.0f;
+
+    private Node3D? _player;
+    private float _gravity;
+    private float _health;
+    private readonly TemporalScaleState _temporalScale = new();
+
+    [Signal]
+    public delegate void HealthChangedEventHandler(float current, float maximum);
+
+    [Signal]
+    public delegate void DestroyedEventHandler();
+
+    public override void _Ready()
+    {
+        _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
+        _health = Mathf.Max(1.0f, MaxHealth);
+        _player = FindPlayer();
+
+        if (_player is null)
+        {
+            GD.PushError(
+                $"{nameof(EnemyController)} could not find a Node3D in group '{PlayerGroup}'.");
+        }
+    }
+
+    public void SetTemporalScale(ulong sourceId, float scale)
+    {
+        _temporalScale.Set(sourceId, scale);
+    }
+
+    public void RemoveTemporalScale(ulong sourceId)
+    {
+        _temporalScale.Remove(sourceId);
+    }
+
+    public void ApplyImpulse(Vector3 impulse)
+    {
+        Velocity += impulse;
+    }
+
+    public void ApplyDamage(float amount)
+    {
+        if (amount < 0.0f)
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(amount), "Damage cannot be negative.");
+        }
+
+        if (_health <= 0.0f || amount == 0.0f)
+        {
+            return;
+        }
+
+        _health = Mathf.Max(0.0f, _health - amount);
+        EmitSignal(SignalName.HealthChanged, _health, MaxHealth);
+        if (_health <= 0.0f)
+        {
+            EmitSignal(SignalName.Destroyed);
+            QueueFree();
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (Multiplayer.HasMultiplayerPeer() && !Multiplayer.IsServer())
+        {
+            return;
+        }
+
+        float deltaSeconds = (float)delta * _temporalScale.Scale;
+        Vector3 velocity = Velocity;
+
+        if (!IsOnFloor())
+        {
+            velocity.Y -= _gravity * deltaSeconds;
+        }
+
+        if (_player is null || !GodotObject.IsInstanceValid(_player))
+        {
+            _player = FindPlayer();
+        }
+
+        if (_player is not null)
+        {
+            Vector3 offset = _player.GlobalPosition - GlobalPosition;
+            offset.Y = 0.0f;
+            float distanceSquared = offset.LengthSquared();
+            float stoppingDistance = Mathf.Max(StoppingDistance, 0.0f);
+
+            if (distanceSquared > stoppingDistance * stoppingDistance &&
+                distanceSquared > RotationEpsilonSquared)
+            {
+                Vector3 direction = offset / Mathf.Sqrt(distanceSquared);
+                velocity.X = direction.X * MoveSpeed;
+                velocity.Z = direction.Z * MoveSpeed;
+
+                float targetAngle = Mathf.Atan2(-direction.X, -direction.Z);
+                float rotationWeight = 1.0f - Mathf.Exp(-Mathf.Max(RotationSpeed, 0.0f) * deltaSeconds);
+                Rotation = new Vector3(
+                    Rotation.X,
+                    Mathf.LerpAngle(Rotation.Y, targetAngle, rotationWeight),
+                    Rotation.Z);
+            }
+            else
+            {
+                Decelerate(ref velocity, deltaSeconds);
+            }
+        }
+        else
+        {
+            Decelerate(ref velocity, deltaSeconds);
+        }
+
+        Velocity = velocity;
+        MoveAndSlide();
+    }
+
+    private Node3D? FindPlayer()
+    {
+        Node? groupedPlayer = GetTree().GetFirstNodeInGroup(PlayerGroup);
+        if (groupedPlayer is Node3D player)
+        {
+            return player;
+        }
+
+        return GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Player");
+    }
+
+    private void Decelerate(ref Vector3 velocity, float deltaSeconds)
+    {
+        float decelerationStep = Mathf.Max(Deceleration, 0.0f) * deltaSeconds;
+        velocity.X = Mathf.MoveToward(velocity.X, 0.0f, decelerationStep);
+        velocity.Z = Mathf.MoveToward(velocity.Z, 0.0f, decelerationStep);
+    }
+}

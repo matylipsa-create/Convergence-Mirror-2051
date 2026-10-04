@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SynerisSpawnCatalog" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Spawning/SynerisSpawnCatalog.cs" id="1_catalog"]
+[ext_resource type="Script" path="res://Scripts/Spawning/SynerisSpawnDefinition.cs" id="2_definition"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/StandardEnemy.tres" id="3_standard"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/ArmoredCar.tres" id="4_car"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/MutantTruck.tres" id="5_truck"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/AgileBike.tres" id="6_bike"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/FlyingVehicle.tres" id="7_flyer"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/GuardianRobot.tres" id="8_guardian"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/ExplosiveRobot.tres" id="9_explosive"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/HeavyAssaultRobot.tres" id="10_heavy"]
+[ext_resource type="Resource" path="res://Content/Syneris/SpawnDefinitions/SupportDrone.tres" id="11_drone"]
+
+[resource]
+script = ExtResource("1_catalog")
+Definitions = Array[ExtResource("2_definition")]([ExtResource("3_standard"), ExtResource("4_car"), ExtResource("5_truck"), ExtResource("6_bike"), ExtResource("7_flyer"), ExtResource("8_guardian"), ExtResource("9_explosive"), ExtResource("10_heavy"), ExtResource("11_drone")])
