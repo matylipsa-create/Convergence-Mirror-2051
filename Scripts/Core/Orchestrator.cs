@@ -23,6 +23,7 @@ public partial class Orchestrator : Node
     private int _scrap;
     private SynerisDaemon? _daemon;
     private SynerisDirector? _director;
+    private CampaignDirector? _campaign;
 
     public static Orchestrator? Instance { get; private set; }
 
@@ -30,16 +31,18 @@ public partial class Orchestrator : Node
     public int Points => _points;
     public int Scrap => _scrap;
     public SynerisDirector? Director => _director;
+    public CampaignDirector? Campaign => _campaign;
 
     public override void _Ready()
     {
         _daemon = GetNodeOrNull<SynerisDaemon>("SynerisDaemon");
         _director = GetNodeOrNull<SynerisDirector>("SynerisDirector");
+        _campaign = GetNodeOrNull<CampaignDirector>("CampaignDirector");
 
-        if (_daemon is null || _director is null)
+        if (_daemon is null || _director is null || _campaign is null)
         {
             throw new InvalidOperationException(
-                "Orchestrator requires SynerisDaemon and SynerisDirector child nodes.");
+                "Orchestrator requires SynerisDaemon, SynerisDirector, and CampaignDirector child nodes.");
         }
 
         _director.Bind(this);

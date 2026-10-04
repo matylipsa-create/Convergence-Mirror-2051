@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://Scripts/UI/HUDLayer.cs" id="1"]
+[ext_resource type="Script" path="res://Scripts/UI/ShelterManagementPanel.cs" id="2"]
 
 [node name="HUDLayer" type="CanvasLayer"]
 script = ExtResource("1")
@@ -13,6 +14,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="ShelterManagementPanel" type="Control" parent="."]
+script = ExtResource("2")
 
 [node name="Margin" type="MarginContainer" parent="Overlay"]
 layout_mode = 1
