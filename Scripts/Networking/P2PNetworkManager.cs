@@ -8,6 +8,7 @@ namespace ConquerOfDarkness;
 public partial class P2PNetworkManager : Node
 {
     private const int SnapshotIntervalMs = 50;
+    private const int MaximumCampaignStateBytes = 64 * 1024;
     private const float MaximumValidatedSpeed = 60.0f;
     private const float PositionTolerance = 3.0f;
     public const int HostMaximumClients = 16;
@@ -392,6 +393,12 @@ public partial class P2PNetworkManager : Node
     private void OnPeerConnected(long peerId)
     {
         SpawnRemotePlayer(peerId);
+        CampaignDirector? campaign = CampaignDirector.Instance;
+        if (IsHost && campaign is not null)
+        {
+            SendCampaignState(peerId, campaign.ExportStateJson());
+        }
+
         EmitSignal(SignalName.PeerJoined, peerId);
     }
 
@@ -471,6 +478,55 @@ public partial class P2PNetworkManager : Node
         }
 
         Multiplayer.MultiplayerPeer.DisconnectPeer((int)peerId);
+    }
+
+    public Error BroadcastCampaignState(string stateJson)
+    {
+        if (!IsNetworkActive || !Multiplayer.IsServer())
+        {
+            return Error.Unauthorized;
+        }
+
+        if (System.Text.Encoding.UTF8.GetByteCount(stateJson) > MaximumCampaignStateBytes)
+        {
+            return Error.InvalidParameter;
+        }
+
+        Rpc(MethodName.ReceiveCampaignStateRpc, stateJson);
+        return Error.Ok;
+    }
+
+    private void SendCampaignState(long peerId, string stateJson)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(stateJson) > MaximumCampaignStateBytes)
+        {
+            GD.PushError("Campaign state exceeds the multiplayer snapshot size limit.");
+            return;
+        }
+
+        RpcId(peerId, MethodName.ReceiveCampaignStateRpc, stateJson);
+    }
+
+    [Rpc(
+        MultiplayerApi.RpcMode.Authority,
+        CallLocal = false,
+        TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCampaignStateRpc(string stateJson)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(stateJson) > MaximumCampaignStateBytes)
+        {
+            RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+            return;
+        }
+
+        CampaignDirector? campaign = CampaignDirector.Instance;
+        if (campaign is null)
+        {
+            GD.PushError("Campaign state arrived before CampaignDirector initialized.");
+            return;
+        }
+
+        campaign.ApplySynchronizedState(stateJson);
     }
 
     private void SpawnRemotePlayer(long peerId)

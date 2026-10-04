@@ -40,11 +40,29 @@ public partial class SynerisDirector : Node
 
     public int GetThreatBudget()
     {
-        return WorldResponder.RecommendedConcurrentThreats(Tension.Value);
+        return WorldResponder.RecommendedConcurrentThreats(GetCampaignPressure());
     }
 
     public float GetSpawnInterval()
     {
-        return WorldResponder.RecommendedSpawnInterval(Tension.Value);
+        float interval = WorldResponder.RecommendedSpawnInterval(GetCampaignPressure());
+        float scarcity = ConquerOfDarkness.Orchestrator.Instance?.Campaign?.ResourceScarcity ?? 0.0f;
+        return interval * Mathf.Lerp(1.0f, 1.25f, scarcity);
+    }
+
+    private float GetCampaignPressure()
+    {
+        CampaignDirector? campaign = ConquerOfDarkness.Orchestrator.Instance?.Campaign;
+        if (campaign is null)
+        {
+            return Tension.Value;
+        }
+
+        return Mathf.Clamp(
+            Tension.Value * 0.55f +
+            campaign.EnemyAggression * 0.3f +
+            campaign.RegionalResistance * 0.15f,
+            0.0f,
+            1.0f);
     }
 }
