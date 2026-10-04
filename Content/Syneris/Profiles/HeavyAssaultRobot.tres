@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MobileUnitProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Entities/MobileUnitProfile.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Kind = 6
+MaxHealth = 900.0
+MoveSpeed = 2.6
+Acceleration = 3.0
+StoppingDistance = 4.0
+PerceptionInterval = 0.3
+SeparationDistance = 3.0
+AttackRange = 8.0
+AttackCooldown = 2.4
+Behavior = 0

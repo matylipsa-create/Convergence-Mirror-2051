@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SynerisSpawnDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Spawning/SynerisSpawnDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://Content/Syneris/Profiles/ArmoredCar.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+ScenePath = "res://Scenes/Entities/Vehicle.tscn"
+Category = 2
+MinimumTension = 0.3
+Weight = 1.0
+MaximumAlive = 3
+UnitProfile = ExtResource("2")
