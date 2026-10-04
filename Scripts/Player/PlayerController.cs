@@ -46,11 +46,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
     private float _gravity;
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
+    private DynamicCamera3D? _dynamicCamera;
     private Node3D? _cameraPivot;
     private WeaponController? _weapon;
     private Vector2 _previousInput;
     private float _health = 100.0f;
     private bool _isDead;
+    private bool _isThirdPersonCameraActive;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -69,6 +71,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
+        _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -92,6 +95,24 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey cameraToggle &&
+            cameraToggle.Pressed &&
+            !cameraToggle.Echo &&
+            cameraToggle.Keycode == Key.V)
+        {
+            _isThirdPersonCameraActive = !_isThirdPersonCameraActive;
+            if (_isThirdPersonCameraActive)
+            {
+                _dynamicCamera?.Activate();
+            }
+            else
+            {
+                _camera?.MakeCurrent();
+            }
+
+            return;
+        }
+
         if (@event is InputEventKey keyEvent &&
             keyEvent.Pressed &&
             keyEvent.Keycode == Key.Escape)

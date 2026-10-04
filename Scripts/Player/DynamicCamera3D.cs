@@ -1,0 +1,80 @@
+using Godot;
+
+namespace ConquerOfDarkness;
+
+[GlobalClass]
+public partial class DynamicCamera3D : Node3D
+{
+    [Export]
+    public NodePath PlayerPath { get; set; } = new("..");
+
+    [Export(PropertyHint.Range, "0.1,30.0,0.1")]
+    public float FollowSpeed { get; set; } = 12.0f;
+
+    [Export]
+    public Vector3 CameraOffset { get; set; } = new(0.0f, 2.5f, 4.0f);
+
+    private Node3D? _player;
+    private SpringArm3D? _springArm;
+
+    public Camera3D? Camera { get; private set; }
+
+    public override void _Ready()
+    {
+        _player = GetNodeOrNull<Node3D>(PlayerPath);
+        _springArm = GetNodeOrNull<SpringArm3D>("SpringArm3D");
+        Camera = _springArm?.GetNodeOrNull<Camera3D>("Camera3D");
+
+        if (_player is null)
+        {
+            GD.PushError($"{nameof(DynamicCamera3D)} could not find its player at '{PlayerPath}'.");
+            SetProcess(false);
+            return;
+        }
+
+        if (_springArm is null || Camera is null)
+        {
+            GD.PushError($"{nameof(DynamicCamera3D)} requires SpringArm3D/Camera3D children.");
+            SetProcess(false);
+            return;
+        }
+
+        TopLevel = true;
+        _springArm.Position = new Vector3(CameraOffset.X, 0.0f, 0.0f);
+        _springArm.SpringLength = Mathf.Abs(CameraOffset.Z);
+        GlobalPosition = GetTargetPosition();
+        UpdateCameraRotation();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_player is null || !GodotObject.IsInstanceValid(_player))
+        {
+            return;
+        }
+
+        float followWeight = 1.0f - Mathf.Exp(-Mathf.Max(0.0f, FollowSpeed) * (float)delta);
+        GlobalPosition = GlobalPosition.Lerp(GetTargetPosition(), followWeight);
+        UpdateCameraRotation();
+    }
+
+    public void Activate()
+    {
+        Camera?.MakeCurrent();
+    }
+
+    private Vector3 GetTargetPosition()
+    {
+        return _player!.GlobalPosition + Vector3.Up * CameraOffset.Y;
+    }
+
+    private void UpdateCameraRotation()
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        GlobalRotation = new Vector3(0.0f, _player.GlobalRotation.Y + Mathf.Pi, 0.0f);
+    }
+}
