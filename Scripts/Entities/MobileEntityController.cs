@@ -3,7 +3,7 @@ using Godot;
 namespace ConquerOfDarkness;
 
 [GlobalClass]
-public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, ITemporalAffectable
+public partial class MobileEntityController : CharacterBody3D, IDamageReceiver
 {
     private const string GravitySetting = "physics/3d/default_gravity";
 
@@ -15,6 +15,9 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
 
     [Signal]
     public delegate void AttackRequestedEventHandler(Node3D target);
+
+    [Signal]
+    public delegate void AttackResolvedEventHandler(Godot.Collections.Array<Node3D> targets);
 
     [Export]
     public MobileUnitProfile? Profile { get; set; }
@@ -32,23 +35,26 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
     private float _stoppingDistance = 2.0f;
     private float _separationDistance = 1.5f;
     private float _attackRange = 3.0f;
+    private float _attackDamage = 10.0f;
     private float _attackCooldown = 1.0f;
     private float _perceptionInterval = 0.2f;
     private float _perceptionTimer;
     private float _attackTimer;
     private float _gravity;
-    private readonly TemporalScaleState _temporalScale = new();
 
     public float Health => _health;
     public float MaxHealth => _maxHealth;
-    public float TimeScale => _temporalScale.Scale;
+    public float TimeScale => TemporalScaleState.GetEffectiveTimeScale(GlobalPosition);
     protected float MoveSpeed => _moveSpeed;
     protected float StoppingDistance => _stoppingDistance;
     protected float SeparationDistance => _separationDistance;
     protected float AttackRange => _attackRange;
+    protected float AttackDamage => _attackDamage;
+    protected virtual bool UsesAutomaticAttack => true;
 
     public override void _Ready()
     {
+        AttackRequested += OnAttackRequested;
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         ApplyProfile();
         AddToGroup("SynerisMobileUnits");
@@ -58,12 +64,13 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Multiplayer.HasMultiplayerPeer() && !Multiplayer.IsServer())
+        if (P2PNetworkManager.Instance is { IsNetworkActive: true, IsHost: false })
         {
             return;
         }
 
-        float dt = (float)delta * _temporalScale.Scale;
+        float dt = (float)delta;
+        float timeScale = TemporalScaleState.GetEffectiveTimeScale(GlobalPosition);
         _perceptionTimer -= dt;
         _attackTimer = Mathf.Max(0.0f, _attackTimer - dt);
 
@@ -76,12 +83,12 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
         Vector3 velocity = Velocity;
         if (Profile?.UsesGroundGravity != false && !IsOnFloor())
         {
-            velocity.Y -= _gravity * dt;
+            velocity.Y -= _gravity * dt * timeScale;
         }
 
         Vector3 desiredDirection = GetDesiredDirection();
         Vector3 desiredVelocity = desiredDirection * _moveSpeed;
-        float accelerationStep = _acceleration * dt;
+        float accelerationStep = _acceleration * dt * timeScale;
         velocity.X = Mathf.MoveToward(velocity.X, desiredVelocity.X, accelerationStep);
         if (Profile?.UsesGroundGravity == false)
         {
@@ -89,10 +96,12 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
         }
 
         velocity.Z = Mathf.MoveToward(velocity.Z, desiredVelocity.Z, accelerationStep);
-        Velocity = velocity;
+        Velocity = velocity * timeScale;
         MoveAndSlide();
+        Velocity /= timeScale;
 
-        if (Target is not null &&
+        if (UsesAutomaticAttack &&
+            Target is not null &&
             TargetDistanceSquared <= _attackRange * _attackRange &&
             _attackTimer <= 0.0f)
         {
@@ -128,16 +137,6 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
         }
     }
 
-    public void SetTemporalScale(ulong sourceId, float scale)
-    {
-        _temporalScale.Set(sourceId, scale);
-    }
-
-    public void RemoveTemporalScale(ulong sourceId)
-    {
-        _temporalScale.Remove(sourceId);
-    }
-
     public void ApplyImpulse(Vector3 impulse)
     {
         Velocity += impulse;
@@ -168,6 +167,25 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
         return offset / Mathf.Sqrt(TargetDistanceSquared);
     }
 
+    protected virtual void OnAttackRequested(Node3D requestedTarget)
+    {
+        Godot.Collections.Array<Node3D> damagedTargets = new();
+        foreach (Node node in GetTree().GetNodesInGroup("Player"))
+        {
+            if (node is not Node3D target ||
+                target.GlobalPosition.DistanceSquaredTo(GlobalPosition) > _attackRange * _attackRange ||
+                target is not IDamageReceiver receiver)
+            {
+                continue;
+            }
+
+            receiver.ApplyDamage(_attackDamage);
+            damagedTargets.Add(target);
+        }
+
+        EmitSignal(SignalName.AttackResolved, damagedTargets);
+    }
+
     protected void RequestAttack()
     {
         if (Target is null || _attackTimer > 0.0f ||
@@ -194,6 +212,7 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver, 
         _stoppingDistance = Mathf.Max(0.0f, Profile.StoppingDistance);
         _separationDistance = Mathf.Max(0.0f, Profile.SeparationDistance);
         _attackRange = Mathf.Max(0.0f, Profile.AttackRange);
+        _attackDamage = Mathf.Max(0.0f, Profile.AttackDamage);
         _attackCooldown = Mathf.Max(0.05f, Profile.AttackCooldown);
         _perceptionInterval = Mathf.Max(0.05f, Profile.PerceptionInterval);
     }

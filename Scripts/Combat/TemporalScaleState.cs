@@ -1,39 +1,27 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace ConquerOfDarkness;
 
-public sealed class TemporalScaleState
+public static class TemporalScaleState
 {
-    private readonly Dictionary<ulong, float> _sources = new();
+    private static float _scale = 1.0f;
 
-    public float Scale
+    public static float Scale
     {
-        get
+        get => _scale;
+        set
         {
-            float scale = 1.0f;
-            foreach (float sourceScale in _sources.Values)
+            if (!float.IsFinite(value) || value <= 0.0f)
             {
-                scale *= sourceScale;
+                throw new System.ArgumentOutOfRangeException(nameof(value));
             }
 
-            return Mathf.Clamp(scale, 0.05f, 1.0f);
+            _scale = value;
         }
     }
 
-    public void Set(ulong sourceId, float scale)
+    public static float GetEffectiveTimeScale(Vector3 position)
     {
-        _sources[sourceId] = Mathf.Clamp(scale, 0.05f, 1.0f);
+        return Mathf.Clamp(Scale * TemporalField.ScaleAt(position), 0.1f, 5.0f);
     }
-
-    public void Remove(ulong sourceId)
-    {
-        _sources.Remove(sourceId);
-    }
-}
-
-public interface ITemporalAffectable
-{
-    void SetTemporalScale(ulong sourceId, float scale);
-    void RemoveTemporalScale(ulong sourceId);
 }

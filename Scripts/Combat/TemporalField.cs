@@ -6,30 +6,27 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class TemporalField : Area3D
 {
+    private static readonly List<TemporalField> ActiveFields = new();
+
     [Export(PropertyHint.Range, "0.05,1.0,0.05")]
     public float AffectedTimeScale { get; set; } = 0.25f;
 
     [Export(PropertyHint.Range, "0.1,30.0,0.1")]
     public float Duration { get; set; } = 3.0f;
 
-    private readonly List<ITemporalAffectable> _affected = new();
-    private readonly List<ulong> _affectedIds = new();
     private float _remainingDuration;
-    private float _refreshTimer;
 
     public override void _Ready()
     {
         Monitoring = true;
-        BodyEntered += OnBodyEntered;
-        BodyExited += OnBodyExited;
+        AddToGroup("TemporalFields");
+        ActiveFields.Add(this);
         _remainingDuration = Mathf.Max(0.1f, Duration);
     }
 
     public override void _ExitTree()
     {
-        BodyEntered -= OnBodyEntered;
-        BodyExited -= OnBodyExited;
-        ClearAffected();
+        ActiveFields.Remove(this);
     }
 
     public override void _Process(double delta)
@@ -38,85 +35,54 @@ public partial class TemporalField : Area3D
         if (_remainingDuration <= 0.0f)
         {
             QueueFree();
-            return;
-        }
-
-        _refreshTimer -= (float)delta;
-        if (_refreshTimer > 0.0f)
-        {
-            return;
-        }
-
-        _refreshTimer = 0.1f;
-        for (int i = _affected.Count - 1; i >= 0; i--)
-        {
-            if (_affected[i] is not GodotObject godotObject ||
-                !GodotObject.IsInstanceValid(godotObject))
-            {
-                _affected.RemoveAt(i);
-                _affectedIds.RemoveAt(i);
-                continue;
-            }
-
-            _affected[i].SetTemporalScale(GetInstanceId(), AffectedTimeScale);
         }
     }
 
-    private void OnBodyEntered(Node3D body)
+    public static float ScaleAt(Vector3 position)
     {
-        if (body is not ITemporalAffectable affectable)
+        if (ActiveFields.Count == 0)
         {
-            return;
+            return 1.0f;
         }
 
-        ulong instanceId = body.GetInstanceId();
-        for (int i = 0; i < _affectedIds.Count; i++)
+        PhysicsPointQueryParameters3D query = new()
         {
-            if (_affectedIds[i] == instanceId)
-            {
-                return;
-            }
-        }
+            Position = position,
+            CollisionMask = uint.MaxValue,
+            CollideWithAreas = true,
+            CollideWithBodies = false
+        };
+        Godot.Collections.Array<Godot.Collections.Dictionary> results =
+            ActiveFields[0].GetWorld3D().DirectSpaceState.IntersectPoint(query);
+        HashSet<ulong> matchedFields = new();
+        float scale = 1.0f;
 
-        _affected.Add(affectable);
-        _affectedIds.Add(instanceId);
-        affectable.SetTemporalScale(GetInstanceId(), AffectedTimeScale);
-    }
-
-    private void OnBodyExited(Node3D body)
-    {
-        ulong instanceId = body.GetInstanceId();
-        for (int i = _affectedIds.Count - 1; i >= 0; i--)
+        foreach (Godot.Collections.Dictionary result in results)
         {
-            if (_affectedIds[i] != instanceId)
+            if (!result.TryGetValue("collider", out Variant colliderVariant) ||
+                colliderVariant.AsGodotObject() is not Node collider)
             {
                 continue;
             }
 
-            if (body is ITemporalAffectable affectable &&
-                GodotObject.IsInstanceValid(body))
+            for (Node? current = collider; current is not null; current = current.GetParent())
             {
-                affectable.RemoveTemporalScale(GetInstanceId());
-            }
+                if (current is not TemporalField field ||
+                    !GodotObject.IsInstanceValid(field))
+                {
+                    continue;
+                }
 
-            _affected.RemoveAt(i);
-            _affectedIds.RemoveAt(i);
-            return;
-        }
-    }
+                ulong fieldId = field.GetInstanceId();
+                if (matchedFields.Add(fieldId))
+                {
+                    scale *= Mathf.Max(0.01f, field.AffectedTimeScale);
+                }
 
-    private void ClearAffected()
-    {
-        for (int i = 0; i < _affected.Count; i++)
-        {
-            if (_affected[i] is GodotObject godotObject &&
-                GodotObject.IsInstanceValid(godotObject))
-            {
-                _affected[i].RemoveTemporalScale(GetInstanceId());
+                break;
             }
         }
 
-        _affected.Clear();
-        _affectedIds.Clear();
+        return scale;
     }
 }

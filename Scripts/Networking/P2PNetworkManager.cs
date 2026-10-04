@@ -10,6 +10,7 @@ public partial class P2PNetworkManager : Node
     private const int SnapshotIntervalMs = 50;
     private const float MaximumValidatedSpeed = 60.0f;
     private const float PositionTolerance = 3.0f;
+    public const int HostMaximumClients = 16;
 
     [Signal]
     public delegate void ConnectionStateChangedEventHandler(bool connected);
@@ -26,6 +27,9 @@ public partial class P2PNetworkManager : Node
 
     [Signal]
     public delegate void NetworkErrorEventHandler(string message);
+
+    [Signal]
+    public delegate void NetworkCleanedEventHandler();
 
     [Signal]
     public delegate void AuthoritativeHitEventHandler(long shooterPeerId, Vector3 hitPosition);
@@ -49,10 +53,11 @@ public partial class P2PNetworkManager : Node
     private bool _localAuthorityAssigned;
     private readonly Dictionary<long, RemotePlayerAvatar> _remotePlayers = new();
     private readonly Dictionary<long, ulong> _lastShotTicks = new();
+    private readonly RpcRejectionTracker _rejectionTracker = new();
 
     public static P2PNetworkManager? Instance => _instance;
-    public bool IsHost => Multiplayer.HasMultiplayerPeer() && Multiplayer.IsServer();
-    public bool IsNetworkActive => Multiplayer.HasMultiplayerPeer();
+    public bool IsHost => IsNetworkActive && Multiplayer.IsServer();
+    public bool IsNetworkActive => Multiplayer.MultiplayerPeer is ENetMultiplayerPeer;
 
     public override void _EnterTree()
     {
@@ -94,21 +99,25 @@ public partial class P2PNetworkManager : Node
         LastAcceptedTicks.Clear();
         LastSequences.Clear();
         _lastShotTicks.Clear();
+        _rejectionTracker.Clear();
         _remotePlayers.Clear();
         _localAuthorityAssigned = false;
     }
 
-    public Error StartHost(int port = 7777, int maximumClients = 8)
+    public Error StartHost(int port = 7777, int maximumClients = HostMaximumClients)
     {
-        if (Multiplayer.HasMultiplayerPeer())
+        if (IsNetworkActive)
         {
             return Error.AlreadyInUse;
         }
 
         _enetPeer = new ENetMultiplayerPeer();
-        Error result = _enetPeer.CreateServer(port, Mathf.Clamp(maximumClients, 1, 64));
+        // Sixteen client slots cover four teams of four, with the host as an extra participant.
+        Error result = _enetPeer.CreateServer(
+            port, Mathf.Clamp(maximumClients, 1, HostMaximumClients));
         if (result != Error.Ok)
         {
+            _enetPeer.Close();
             _enetPeer = null;
             EmitSignal(SignalName.NetworkError, $"Unable to host ENet on port {port}: {result}.");
             return result;
@@ -126,7 +135,7 @@ public partial class P2PNetworkManager : Node
             throw new ArgumentException("Host address cannot be empty.", nameof(address));
         }
 
-        if (Multiplayer.HasMultiplayerPeer())
+        if (IsNetworkActive)
         {
             return Error.AlreadyInUse;
         }
@@ -135,6 +144,7 @@ public partial class P2PNetworkManager : Node
         Error result = _enetPeer.CreateClient(address, port);
         if (result != Error.Ok)
         {
+            _enetPeer.Close();
             _enetPeer = null;
             EmitSignal(SignalName.NetworkError, $"Unable to connect to {address}:{port}: {result}.");
             return result;
@@ -146,25 +156,14 @@ public partial class P2PNetworkManager : Node
 
     public void DisconnectPeer()
     {
-        if (Multiplayer.HasMultiplayerPeer())
-        {
-            Multiplayer.MultiplayerPeer.Close();
-            Multiplayer.MultiplayerPeer = null;
-        }
-
-        _enetPeer = null;
-        LastAcceptedPositions.Clear();
-        LastAcceptedTicks.Clear();
-        LastSequences.Clear();
-        _lastShotTicks.Clear();
-        _localAuthorityAssigned = false;
-        ClearRemotePlayers();
+        CloseAndClearNetworkState();
         EmitSignal(SignalName.ConnectionStateChanged, false);
+        EmitSignal(SignalName.NetworkCleaned);
     }
 
     public void RequestHitscanFire(Vector3 origin, Vector3 direction)
     {
-        if (!Multiplayer.HasMultiplayerPeer())
+        if (!IsNetworkActive)
         {
             return;
         }
@@ -180,7 +179,7 @@ public partial class P2PNetworkManager : Node
 
     public override void _Process(double delta)
     {
-        if (!Multiplayer.HasMultiplayerPeer())
+        if (!IsNetworkActive)
         {
             return;
         }
@@ -239,7 +238,19 @@ public partial class P2PNetworkManager : Node
         }
 
         long senderId = Multiplayer.GetRemoteSenderId();
-        if (senderId != claimedPeerId || senderId <= 1)
+        if (senderId <= 1)
+        {
+            return;
+        }
+
+        if (!NetworkValueValidation.IsFinite(position) ||
+            !NetworkValueValidation.IsFinite(yaw))
+        {
+            RegisterRejectedRpc(senderId);
+            return;
+        }
+
+        if (senderId != claimedPeerId)
         {
             return;
         }
@@ -277,7 +288,24 @@ public partial class P2PNetworkManager : Node
         long claimedPeerId, Vector3 claimedOrigin, Vector3 direction)
     {
         long senderId = Multiplayer.GetRemoteSenderId();
-        if (!Multiplayer.IsServer() || senderId != claimedPeerId || senderId <= 1 ||
+        if (!Multiplayer.IsServer() || senderId <= 1)
+        {
+            return;
+        }
+
+        if (!NetworkValueValidation.IsFinite(claimedOrigin) ||
+            !NetworkValueValidation.IsFinite(direction))
+        {
+            RegisterRejectedRpc(senderId);
+            return;
+        }
+
+        if (senderId != claimedPeerId)
+        {
+            return;
+        }
+
+        if (
             direction.LengthSquared() < 0.9f || direction.LengthSquared() > 1.1f)
         {
             return;
@@ -301,6 +329,13 @@ public partial class P2PNetworkManager : Node
         TransferChannel = 1)]
     private void ReceivePlayerStateRpc(long peerId, Vector3 position, float yaw, uint sequence)
     {
+        if (!NetworkValueValidation.IsFinite(position) ||
+            !NetworkValueValidation.IsFinite(yaw))
+        {
+            RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+            return;
+        }
+
         if (peerId != Multiplayer.GetUniqueId())
         {
             SpawnRemotePlayer(peerId);
@@ -366,6 +401,7 @@ public partial class P2PNetworkManager : Node
         LastAcceptedTicks.Remove(peerId);
         LastSequences.Remove(peerId);
         _lastShotTicks.Remove(peerId);
+        _rejectionTracker.RemovePeer(peerId);
         if (_remotePlayers.Remove(peerId, out RemotePlayerAvatar? avatar) &&
             GodotObject.IsInstanceValid(avatar))
         {
@@ -384,17 +420,57 @@ public partial class P2PNetworkManager : Node
     {
         EmitSignal(SignalName.ConnectionStateChanged, false);
         EmitSignal(SignalName.NetworkError, "Connection to the host failed.");
-        _enetPeer = null;
-        _localAuthorityAssigned = false;
+        CloseAndClearNetworkState();
+        EmitSignal(SignalName.NetworkCleaned);
     }
 
     private void OnServerDisconnected()
     {
         EmitSignal(SignalName.ConnectionStateChanged, false);
         EmitSignal(SignalName.NetworkError, "Disconnected from the host.");
+        CloseAndClearNetworkState();
+        EmitSignal(SignalName.NetworkCleaned);
+    }
+
+    private void CloseAndClearNetworkState()
+    {
+        if (IsNetworkActive)
+        {
+            Multiplayer.MultiplayerPeer.Close();
+            Multiplayer.MultiplayerPeer = null;
+        }
+        else if (_enetPeer is not null)
+        {
+            _enetPeer.Close();
+            Multiplayer.MultiplayerPeer = null;
+        }
+        else if (Multiplayer.HasMultiplayerPeer())
+        {
+            Multiplayer.MultiplayerPeer = null;
+        }
+
         _enetPeer = null;
         _localAuthorityAssigned = false;
+        _snapshotTimer = 0.0f;
+        _localSequence = 0;
+        LastAcceptedPositions.Clear();
+        LastAcceptedTicks.Clear();
+        LastSequences.Clear();
+        _lastShotTicks.Clear();
+        _rejectionTracker.Clear();
         ClearRemotePlayers();
+    }
+
+    private void RegisterRejectedRpc(long peerId)
+    {
+        if (!_rejectionTracker.RecordRejection(peerId, Time.GetTicksMsec()) ||
+            !Multiplayer.IsServer() ||
+            !IsNetworkActive)
+        {
+            return;
+        }
+
+        Multiplayer.MultiplayerPeer.DisconnectPeer((int)peerId);
     }
 
     private void SpawnRemotePlayer(long peerId)
