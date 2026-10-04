@@ -1,0 +1,30 @@
+# Godot 4 specific ignores
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+
+# Mono / C# specific ignores
+.mono/
+**/bin/
+**/obj/
+*.csproj.user
+*.suo
+*.user
+*.userprefs
+*.sln.docstates
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# VS Code / IDE specific
+.vscode/
+.idea/
+*.swp
+*.swo
