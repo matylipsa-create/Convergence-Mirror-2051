@@ -3,7 +3,7 @@ using Godot;
 namespace ConquerOfDarkness;
 
 [GlobalClass]
-public partial class PlayerController : CharacterBody3D
+public partial class PlayerController : CharacterBody3D, IDamageReceiver
 {
     private const string GravitySetting = "physics/3d/default_gravity";
 
@@ -24,6 +24,9 @@ public partial class PlayerController : CharacterBody3D
 
     [Export(PropertyHint.Range, "30.0,89.0,1.0")]
     public float MaximumLookAngle { get; set; } = 85.0f;
+
+    [Export(PropertyHint.Range, "1.0,10000.0,1.0")]
+    public float MaxHealth { get; set; } = 100.0f;
 
     [Export]
     public StringName MoveLeftAction { get; set; } = "move_left";
@@ -46,16 +49,45 @@ public partial class PlayerController : CharacterBody3D
     private Node3D? _cameraPivot;
     private WeaponController? _weapon;
     private Vector2 _previousInput;
+    private float _health = 100.0f;
+    private bool _isDead;
     private static readonly StringName InputTag = new("player.movement");
+
+    [Signal]
+    public delegate void DamageTakenEventHandler(float amount, float health);
+
+    [Signal]
+    public delegate void DiedEventHandler();
+
+    public float Health => _health;
+    public bool IsDead => _isDead;
 
     public override void _Ready()
     {
+        _health = Mathf.Max(1.0f, MaxHealth);
+        AddToGroup("Player");
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    public void ApplyDamage(float amount)
+    {
+        if (amount <= 0.0f || _isDead)
+        {
+            return;
+        }
+
+        _health = Mathf.Max(0.0f, _health - amount);
+        EmitSignal(SignalName.DamageTaken, amount, _health);
+        if (_health <= 0.0f)
+        {
+            _isDead = true;
+            EmitSignal(SignalName.Died);
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)

@@ -6,7 +6,7 @@
 radius = 8.0
 
 [node name="TemporalField" type="Area3D"]
-collision_layer = 0
+collision_layer = 1
 collision_mask = 1
 script = ExtResource("1")
 
