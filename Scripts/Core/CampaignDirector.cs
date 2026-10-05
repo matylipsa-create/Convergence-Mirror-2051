@@ -54,6 +54,12 @@ public partial class CampaignDirector : Node
     public FactionTrustMatrix FactionTrust { get; } = new();
     public CampaignJsonBridge Bridge { get; } = new();
     public NGPlusShop NGPlusShop { get; } = new();
+    public SubsystemLoader RuntimeModules { get; }
+
+    public CampaignDirector()
+    {
+        RuntimeModules = new SubsystemLoader(this);
+    }
 
     public override void _EnterTree()
     {
