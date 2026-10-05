@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using ConquerOfDarkness.Campaign;
+using ConquerOfDarkness.Narrative;
+using ConquerOfDarkness.Social;
+using ConquerOfDarkness.World;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -27,6 +31,10 @@ public partial class Orchestrator : Node
 
     public static Orchestrator? Instance { get; private set; }
 
+    public RadioCodecManager? RadioCodec { get; private set; }
+    public CampRecruitmentAndTrainingDirector? RecruitmentDirector { get; private set; }
+    public RegionalMutatorRegistry? RegionalMutators { get; private set; }
+    public FactionConsequencesResolver? FactionConsequences { get; private set; }
     public float CrisisTension => _crisisTension;
     public int Points => _points;
     public int Scrap => _scrap;
@@ -45,6 +53,7 @@ public partial class Orchestrator : Node
                 "Orchestrator requires SynerisDaemon, SynerisDirector, and CampaignDirector child nodes.");
         }
 
+        BindCampaignSystems(_campaign);
         _director.Bind(this);
         _daemon.Bind(_director);
     }
@@ -82,6 +91,19 @@ public partial class Orchestrator : Node
         _director?.Tension.SetValue(_crisisTension);
         ApplyTensionToMaterials();
         EmitSignal(SignalName.CrisisTensionChanged, _crisisTension);
+
+        if (RadioCodec is not null)
+        {
+            string status = _crisisTension switch
+            {
+                >= 0.85f => "Critical breach escalation",
+                >= 0.60f => "High threat response",
+                >= 0.35f => "Tactical tension escalation",
+                _ => "Stable patrol state"
+            };
+
+            RadioCodec.QueueBroadcast("Command", $"Threat level adjusted to {status}.", "regional_alert");
+        }
     }
 
     public bool SubmitObservation(in SynerisObservation observation)
@@ -159,6 +181,100 @@ public partial class Orchestrator : Node
         }
 
         EmitSignal(SignalName.GameEventRaised, eventName, payload);
+    }
+
+    public void BindCampaignSystems(CampaignDirector campaign)
+    {
+        _campaign = campaign;
+
+        if (RadioCodec is null)
+        {
+            RadioCodec = GetNodeOrNull<RadioCodecManager>("RadioCodecManager") ?? new RadioCodecManager();
+            if (!HasNode("RadioCodecManager"))
+            {
+                AddChild(RadioCodec);
+                RadioCodec.Name = "RadioCodecManager";
+            }
+        }
+
+        if (RecruitmentDirector is null)
+        {
+            RecruitmentDirector = GetNodeOrNull<CampRecruitmentAndTrainingDirector>("CampRecruitmentAndTrainingDirector") ?? new CampRecruitmentAndTrainingDirector();
+            if (!HasNode("CampRecruitmentAndTrainingDirector"))
+            {
+                AddChild(RecruitmentDirector);
+                RecruitmentDirector.Name = "CampRecruitmentAndTrainingDirector";
+            }
+        }
+
+        if (RegionalMutators is null)
+        {
+            RegionalMutators = GetNodeOrNull<RegionalMutatorRegistry>("RegionalMutatorRegistry") ?? new RegionalMutatorRegistry();
+            if (!HasNode("RegionalMutatorRegistry"))
+            {
+                AddChild(RegionalMutators);
+                RegionalMutators.Name = "RegionalMutatorRegistry";
+            }
+        }
+
+        if (FactionConsequences is null)
+        {
+            FactionConsequences = GetNodeOrNull<FactionConsequencesResolver>("FactionConsequencesResolver") ?? new FactionConsequencesResolver();
+            if (!HasNode("FactionConsequencesResolver"))
+            {
+                AddChild(FactionConsequences);
+                FactionConsequences.Name = "FactionConsequencesResolver";
+            }
+        }
+
+        ConnectRealtimeSignals();
+    }
+
+    public void NotifyMissionOutcome(string regionId, float horizonDistortion, float scarcity, float morale)
+    {
+        if (RegionalMutators is not null)
+        {
+            RegionalMutatorRegistry.RegionProfile profile = RegionalMutators.GetRegionProfile(regionId);
+            string route = profile.RegionName;
+
+            if (RadioCodec is not null)
+            {
+                RadioCodec.QueueBroadcast("Intel", $"Regional scan complete for {route}. Horizon drift: {profile.HorizonDistortionFactor:F2}.", "route_update");
+            }
+        }
+
+        if (FactionConsequences is not null)
+        {
+            string consequence = FactionConsequences.ResolveConsequence(horizonDistortion, scarcity, morale);
+            if (RadioCodec is not null)
+            {
+                RadioCodec.QueueBroadcast("Command", consequence, "faction_status");
+            }
+        }
+    }
+
+    private void ConnectRealtimeSignals()
+    {
+        if (RadioCodec is not null)
+        {
+            RadioCodec.Connect(RadioCodecManager.SignalName.TransmissionStarted, Callable.From((string sender, string message) =>
+            {
+                RaiseGameEvent(new StringName("radio_transmission_started"), new Godot.Collections.Dictionary
+                {
+                    ["sender"] = sender,
+                    ["message"] = message
+                });
+            }));
+
+            RadioCodec.Connect(RadioCodecManager.SignalName.RouteChanged, Callable.From((string routeId, string reason) =>
+            {
+                RaiseGameEvent(new StringName("route_changed"), new Godot.Collections.Dictionary
+                {
+                    ["route_id"] = routeId,
+                    ["reason"] = reason
+                });
+            }));
+        }
     }
 
     private void ApplyTensionToMaterials()

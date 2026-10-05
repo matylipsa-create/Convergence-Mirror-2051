@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using ConquerOfDarkness.Campaign;
+using ConquerOfDarkness.Narrative;
+using ConquerOfDarkness.Social;
+using ConquerOfDarkness.World;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -54,6 +58,10 @@ public partial class CampaignDirector : Node
     public FactionTrustMatrix FactionTrust { get; } = new();
     public CampaignJsonBridge Bridge { get; } = new();
     public NGPlusShop NGPlusShop { get; } = new();
+    public RadioCodecManager RadioCodec { get; private set; } = new();
+    public CampRecruitmentAndTrainingDirector RecruitmentDirector { get; private set; } = new();
+    public RegionalMutatorRegistry RegionalMutatorRegistry { get; private set; } = new();
+    public FactionConsequencesResolver FactionConsequences { get; private set; } = new();
     public SubsystemLoader RuntimeModules { get; }
     public SubsystemStateManager RuntimeState { get; } = new();
     public SubsystemTransitionManager TransitionManager { get; private set; }
@@ -83,6 +91,31 @@ public partial class CampaignDirector : Node
             TransitionManager.Name = "SubsystemTransitionManager";
         }
 
+        if (!HasNode("RadioCodecManager"))
+        {
+            AddChild(RadioCodec);
+            RadioCodec.Name = "RadioCodecManager";
+        }
+
+        if (!HasNode("CampRecruitmentAndTrainingDirector"))
+        {
+            AddChild(RecruitmentDirector);
+            RecruitmentDirector.Name = "CampRecruitmentAndTrainingDirector";
+        }
+
+        if (!HasNode("RegionalMutatorRegistry"))
+        {
+            AddChild(RegionalMutatorRegistry);
+            RegionalMutatorRegistry.Name = "RegionalMutatorRegistry";
+        }
+
+        if (!HasNode("FactionConsequencesResolver"))
+        {
+            AddChild(FactionConsequences);
+            FactionConsequences.Name = "FactionConsequencesResolver";
+        }
+
+        Orchestrator.Instance?.BindCampaignSystems(this);
         EnsureStartingSquad();
         LoadCampaign();
     }
@@ -203,6 +236,14 @@ public partial class CampaignDirector : Node
         float liberation = GetMetric(metrics, "liberation", 0.0f);
         Morale = Mathf.Clamp(Morale + liberation * 0.05f, 0.0f, 1.0f);
         RegionalResistance = GetMetric(metrics, "regional_resistance", RegionalResistance);
+
+        string regionKey = CurrentRegion.Replace(' ', '_').Replace("-", "_").ToLowerInvariant();
+        float horizonDistortion = Mathf.Clamp(RegionalResistance * 0.5f + ResourceScarcity * 0.5f, 0.0f, 1.0f);
+        Orchestrator.Instance?.NotifyMissionOutcome(
+            regionKey,
+            horizonDistortion,
+            ResourceScarcity,
+            Morale);
 
         Godot.Collections.Array<string> securedLoot = new();
         foreach (string item in loot)
