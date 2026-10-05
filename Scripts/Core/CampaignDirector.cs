@@ -55,6 +55,7 @@ public partial class CampaignDirector : Node
     public CampaignJsonBridge Bridge { get; } = new();
     public NGPlusShop NGPlusShop { get; } = new();
     public SubsystemLoader RuntimeModules { get; }
+    public SubsystemStateManager RuntimeState { get; } = new();
 
     public CampaignDirector()
     {
