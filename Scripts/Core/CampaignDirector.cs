@@ -339,6 +339,18 @@ public partial class CampaignDirector : Node
 
     private void LoadCampaign()
     {
+        if (string.IsNullOrWhiteSpace(SavePath))
+        {
+            SavePath = "user://campaign_state.json";
+        }
+
+        string absolutePath = ProjectSettings.GlobalizePath(SavePath);
+        string? parentDirectory = System.IO.Path.GetDirectoryName(absolutePath);
+        if (!string.IsNullOrEmpty(parentDirectory) && !System.IO.Directory.Exists(parentDirectory))
+        {
+            System.IO.Directory.CreateDirectory(parentDirectory);
+        }
+
         if (!FileAccess.FileExists(SavePath))
         {
             return;
@@ -360,6 +372,18 @@ public partial class CampaignDirector : Node
 
     private void SaveCampaign()
     {
+        if (string.IsNullOrWhiteSpace(SavePath))
+        {
+            SavePath = "user://campaign_state.json";
+        }
+
+        string absolutePath = ProjectSettings.GlobalizePath(SavePath);
+        string? parentDirectory = System.IO.Path.GetDirectoryName(absolutePath);
+        if (!string.IsNullOrEmpty(parentDirectory) && !System.IO.Directory.Exists(parentDirectory))
+        {
+            System.IO.Directory.CreateDirectory(parentDirectory);
+        }
+
         using FileAccess? file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
         if (file is null)
         {

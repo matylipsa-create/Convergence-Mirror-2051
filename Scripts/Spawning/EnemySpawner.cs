@@ -173,11 +173,13 @@ public partial class EnemySpawner : Node3D
 
     private Vector3 GetSpawnPosition(Vector3 playerPosition)
     {
+        float safeSpawnRadius = Mathf.Max(0.0f, SpawnRadius);
+        float safeMinimumDistance = Mathf.Clamp(MinimumPlayerDistance, 0.0f, safeSpawnRadius);
+        float minimumDistanceSquared = safeMinimumDistance * safeMinimumDistance;
+        float maxDistanceSquared = MathF.Max(0.0f, safeSpawnRadius * safeSpawnRadius - minimumDistanceSquared);
         float angle = GD.Randf() * Mathf.Tau;
-        float minimumDistanceSquared = MinimumPlayerDistance * MinimumPlayerDistance;
         float radius = Mathf.Sqrt(
-            GD.Randf() * (SpawnRadius * SpawnRadius - minimumDistanceSquared) +
-            minimumDistanceSquared);
+            GD.Randf() * maxDistanceSquared + minimumDistanceSquared);
 
         return playerPosition + new Vector3(
             Mathf.Cos(angle) * radius,
