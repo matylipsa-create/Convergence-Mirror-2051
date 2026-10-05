@@ -50,6 +50,9 @@ public partial class MobileUnitProfile : Resource
     public float AttackRange { get; set; } = 3.0f;
 
     [Export]
+    public float AttackDamage { get; set; } = 10.0f;
+
+    [Export]
     public float AttackCooldown { get; set; } = 1.0f;
 
     [Export]

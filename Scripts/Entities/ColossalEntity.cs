@@ -17,6 +17,12 @@ public partial class ColossalEntity : MobileEntityController
     [Export(PropertyHint.Range, "0.1,200.0,0.1")]
     public float ColossalAttackRange { get; set; } = 20.0f;
 
+    [Export(PropertyHint.Range, "0.0,10000.0,0.1")]
+    public float ColossalAttackDamage { get; set; } = 20.0f;
+
+    [Export]
+    public Godot.Collections.Dictionary<StringName, float> WeakPointMultipliers { get; set; } = new();
+
     [Export]
     public Godot.Collections.Array<StringName> AttackPatterns { get; set; } = new()
     {
@@ -26,6 +32,8 @@ public partial class ColossalEntity : MobileEntityController
 
     private int _weakPointCount;
     private float _attackTimer;
+
+    protected override bool UsesAutomaticAttack => false;
 
     public override void _Ready()
     {
@@ -62,7 +70,8 @@ public partial class ColossalEntity : MobileEntityController
         }
 
         StringName pattern = AttackPatterns[GD.RandRange(0, AttackPatterns.Count - 1)];
-        if (Multiplayer.HasMultiplayerPeer())
+        EmitSignal(SignalName.AttackRequested, Target);
+        if (P2PNetworkManager.Instance is { IsNetworkActive: true })
         {
             Rpc(MethodName.BroadcastAttackRpc, pattern, targetPosition);
         }
@@ -91,12 +100,80 @@ public partial class ColossalEntity : MobileEntityController
         ApplyDamage(amount);
     }
 
+    public void ApplyWeakPointDamage(ColossalWeakPoint weakPoint, float amount)
+    {
+        ApplyDamage(amount * GetWeakPointMultiplier(weakPoint));
+    }
+
+    public void ApplyWeakPointDamage(
+        Godot.Collections.Array<ColossalWeakPoint> weakPoints,
+        float amount)
+    {
+        float multiplier = 1.0f;
+        bool foundWeakPoint = false;
+        foreach (ColossalWeakPoint weakPoint in weakPoints)
+        {
+            if (!GodotObject.IsInstanceValid(weakPoint) ||
+                weakPoint.GetParent() != this ||
+                weakPoint.IsDepleted)
+            {
+                continue;
+            }
+
+            multiplier = foundWeakPoint
+                ? Mathf.Max(multiplier, GetWeakPointMultiplier(weakPoint))
+                : GetWeakPointMultiplier(weakPoint);
+            foundWeakPoint = true;
+            weakPoint.ApplyDamageWithoutBossDamage(amount);
+        }
+
+        if (foundWeakPoint)
+        {
+            ApplyDamage(amount * multiplier);
+        }
+    }
+
+    protected override void OnAttackRequested(Node3D requestedTarget)
+    {
+        float attackRangeSquared = ColossalAttackRange * ColossalAttackRange;
+        Godot.Collections.Array<Node3D> damagedTargets = new();
+        foreach (Node node in GetTree().GetNodesInGroup("Player"))
+        {
+            if (node is not Node3D target ||
+                target.GlobalPosition.DistanceSquaredTo(GlobalPosition) > attackRangeSquared ||
+                target is not IDamageReceiver receiver)
+            {
+                continue;
+            }
+
+            receiver.ApplyDamage(ColossalAttackDamage);
+            damagedTargets.Add(target);
+        }
+
+        EmitSignal(SignalName.AttackResolved, damagedTargets);
+    }
+
+    private float GetWeakPointMultiplier(ColossalWeakPoint weakPoint)
+    {
+        if (WeakPointMultipliers.TryGetValue(weakPoint.Name, out float multiplier))
+        {
+            return Mathf.Max(0.0f, multiplier);
+        }
+
+        return Mathf.Max(0.0f, weakPoint.DamageMultiplier);
+    }
+
     [Rpc(
         MultiplayerApi.RpcMode.Authority,
         CallLocal = true,
         TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void BroadcastAttackRpc(StringName pattern, Vector3 targetPosition)
     {
+        if (!NetworkValueValidation.IsFinite(targetPosition))
+        {
+            return;
+        }
+
         EmitSignal(SignalName.AttackPattern, pattern, targetPosition);
     }
 }
