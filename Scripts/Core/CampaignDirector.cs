@@ -56,10 +56,12 @@ public partial class CampaignDirector : Node
     public NGPlusShop NGPlusShop { get; } = new();
     public SubsystemLoader RuntimeModules { get; }
     public SubsystemStateManager RuntimeState { get; } = new();
+    public SubsystemTransitionManager TransitionManager { get; private set; }
 
     public CampaignDirector()
     {
         RuntimeModules = new SubsystemLoader(this);
+        TransitionManager = new SubsystemTransitionManager(RuntimeModules, RuntimeState);
     }
 
     public override void _EnterTree()
@@ -75,6 +77,12 @@ public partial class CampaignDirector : Node
     public override void _Ready()
     {
         AddToGroup("CampaignDirector");
+        if (!HasNode("SubsystemTransitionManager"))
+        {
+            AddChild(TransitionManager);
+            TransitionManager.Name = "SubsystemTransitionManager";
+        }
+
         EnsureStartingSquad();
         LoadCampaign();
     }
