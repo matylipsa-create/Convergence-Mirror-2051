@@ -76,7 +76,13 @@ public sealed class CampaignJsonBridge
             return false;
         }
 
-        _bridges[stage] = parsed.AsGodotDictionary();
+        Godot.Collections.Dictionary bridge = parsed.AsGodotDictionary();
+        if (!bridge.ContainsKey("schema_version") || !bridge.ContainsKey("bridge_name"))
+        {
+            return false;
+        }
+
+        _bridges[stage] = bridge;
         return true;
     }
 }

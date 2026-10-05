@@ -116,7 +116,13 @@ public partial class PredatorBehaviorController : Node3D
     {
         Vector3 direct = ComputeDirectTargetVector(currentPosition, targetPosition);
         Vector3 flank = ComputeFlankOffset(direct, timeSeconds, packIndex, packSize);
-        return direct + flank;
+        Vector3 combined = direct + flank;
+        if (combined.LengthSquared() < 0.0001f)
+        {
+            return direct;
+        }
+
+        return combined.Normalized();
     }
 
     public static PredatorTier ParseTier(string value)
