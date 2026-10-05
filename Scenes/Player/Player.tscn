@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
 [ext_resource type="Script" path="res://Scripts/Player/DynamicCamera3D.cs" id="3"]
+[ext_resource type="Script" path="res://Scripts/Visuals/TacticalCamera.cs" id="4"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -28,6 +29,12 @@ script = ExtResource("3")
 [node name="SpringArm3D" type="SpringArm3D" parent="DynamicCamera3D"]
 
 [node name="Camera3D" type="Camera3D" parent="DynamicCamera3D/SpringArm3D"]
+current = false
+fov = 75.0
+
+[node name="TacticalCamera3D" type="Camera3D" parent="."]
+script = ExtResource("4")
+TargetPath = NodePath("..")
 current = false
 fov = 75.0
 
