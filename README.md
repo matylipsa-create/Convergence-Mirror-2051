@@ -71,6 +71,8 @@ CanYouSurvive/
 
 ## Quick start
 
+For step-by-step local setup, see [GETTING_STARTED.md](./GETTING_STARTED.md).
+
 1. Open the project in Godot 4.7.
 2. Ensure the .NET 8 SDK is installed.
 3. Build the C# project before running or exporting.
