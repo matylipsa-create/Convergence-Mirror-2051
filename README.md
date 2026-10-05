@@ -1,0 +1,125 @@
+# Can You Survive
+
+Can You Survive is a Godot 4.7 / .NET 8 survival-action prototype built around a modular runtime architecture for a post-CERN global campaign. The project blends tactical campaign progression, horde defense, base management, faction trust, procedural radio briefs, and atmospheric world mutation into a single gameplay framework.
+
+## Engine and toolchain
+
+- Godot: 4.7
+- .NET: 8.0
+- Language: C#
+- Project file: `ConquerOfDarkness.csproj`
+
+## Core design pillars
+
+The project is built around a modular, low-memory runtime that loads only the active gameplay layer when needed:
+
+- Campamento / Shelter
+- Campaña global / Tactical map
+- Modo Horda / Wave defense
+- Arena PvPvE
+
+This approach prevents unnecessary scene and system loading from bloating memory during transitions and keeps the game responsive across mission boundaries.
+
+## Main architecture systems
+
+- `CampaignDirector.cs`: orchestrates campaign progression, missions, resource flow, and major state publication.
+- `Orchestrator.cs`: central runtime authority for tension, events, and runtime subsystem wiring.
+- `SubsystemLoader.cs`: lazy-load logic for subsystem activation and resource preparation.
+- `SubsystemStateManager.cs`: lifecycle tracking for `Inactive`, `Loading`, `Active`, `Unloading`, and `Failed` states.
+- `SubsystemTransitionManager.cs`: async transition state machine for switching between active modules.
+- `UnifiedCampaignPipeline.cs`: save and bridge serialization layer for campaign state and NG+ progression.
+- `HorizonAtmosphereController.cs`: visual mutation and breach atmosphere controller.
+- `DynamicAudioDirector.cs`: industrial audio intensity control for tense and horde combat states.
+- `CombatFeedbackController.cs`: visual impact, recoil, and hit-pulse feedback layer.
+- `RadioCodecManager.cs`: procedural radio and route updates.
+- `CampRecruitmentAndTrainingDirector.cs`: camp civilian recruitment and unit training logic.
+- `RegionalMutatorRegistry.cs`: world-region real-world mapping with distortion and audio tags.
+- `FactionConsequencesResolver.cs`: local trust and geopolitical consequence resolution.
+
+## Project structure
+
+```text
+CanYouSurvive/
+├── Scripts/
+│   ├── Audio/
+│   ├── Campaign/
+│   ├── Combat/
+│   ├── Core/
+│   ├── Enemies/
+│   ├── Entities/
+│   ├── Narrative/
+│   ├── Networking/
+│   ├── Player/
+│   ├── Social/
+│   ├── Spawning/
+│   ├── Systems/
+│   ├── UI/
+│   ├── Visuals/
+│   └── World/
+├── Tests/
+├── Scenes/
+├── Assets/
+├── Content/
+├── ConquerOfDarkness.csproj
+├── ConquerOfDarkness.sln
+├── project.godot
+├── README.md
+├── ARCHITECTURE.md
+├── SYNERIS_ARCHITECTURE.md
+└── ART_PIPELINE.md
+```
+
+## Quick start
+
+1. Open the project in Godot 4.7.
+2. Ensure the .NET 8 SDK is installed.
+3. Build the C# project before running or exporting.
+4. Use the project scene and runtime autoloads to initialize the main orchestration flow.
+
+## Build commands
+
+From the project root:
+
+```bash
+dotnet restore
+
+dotnet build "ConquerOfDarkness.csproj" -nologo
+```
+
+For a clean rebuild:
+
+```bash
+dotnet clean "ConquerOfDarkness.csproj"
+dotnet build "ConquerOfDarkness.csproj" -nologo
+```
+
+## Gameplay loop summary
+
+### Campamento
+- base management
+- salvage and upgrades
+- civilian recruitment
+- trust and political state review
+
+### Campaña
+- mission progression and node-based route selection
+- field insertion logic
+- JSON bridge and save continuity
+
+### Horda
+- pressure-based enemy spawning
+- predator AI and defensive pacing
+- real-time tension and audio escalation
+
+### Arena PvPvE
+- squad synergy and tactical extraction
+- arena-style objective flow
+- modular runtime isolation from campaign systems
+
+## Persistence and bridge model
+
+The save/state architecture uses a multi-bridge JSON pipeline to move structured state between modules and stages of the game. A persisted campaign file should carry enough data to restore the active region, mission state, inventory, faction trust, and NG+ upgrades without breaking continuity.
+
+## Notes
+
+This project is under active runtime architecture development. The systems are intentionally designed to be modular, testable, and load-on-demand so that the game can scale from a compact prototype into a broader cinematic post-collapse survival experience.
