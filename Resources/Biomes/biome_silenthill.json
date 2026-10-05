@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "biomeId": "silent_hill_inferno",
+  "displayName": "Silent Hill Infernal",
+  "region": "Silent Hill",
+  "tilesRoot": "res://Assets/Art/Tiles/SilentHillInferno/",
+  "tileSetPath": "res://Resources/TileSets/tileset_silenthill.tres",
+  "mutatorThresholds": {
+    "radiation": { "low": 0.0, "medium": 0.3, "high": 0.65 },
+    "entropy": { "low": 0.0, "medium": 0.65, "high": 0.95 }
+  },
+  "spawnWeights": {
+    "civilian": 20,
+    "recruitable": 10,
+    "predator": 25,
+    "colossal": 15,
+    "hazard": 30
+  },
+  "ambientAudio": "res://Assets/Audio/Music/Ambient/silenthill_ambient.ogg"
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "biomeId": "cielo_espejo_paralelo",
+  "displayName": "Cielo Espejo Paralelo",
+  "region": "Cielo Paralelo",
+  "tilesRoot": "res://Assets/Art/Tiles/ParallelSkyMirror/",
+  "tileSetPath": "res://Resources/TileSets/tileset_skymirror.tres",
+  "mutatorThresholds": {
+    "radiation": { "low": 0.0, "medium": 0.5, "high": 0.88 },
+    "entropy": { "low": 0.0, "medium": 0.45, "high": 0.82 }
+  },
+  "spawnWeights": {
+    "civilian": 25,
+    "recruitable": 20,
+    "predator": 20,
+    "colossal": 15,
+    "hazard": 20
+  },
+  "ambientAudio": "res://Assets/Audio/Music/Ambient/skymirror_ambient.ogg"
+}

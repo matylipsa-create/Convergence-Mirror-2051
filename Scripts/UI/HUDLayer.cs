@@ -6,14 +6,38 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class HUDLayer : CanvasLayer
 {
-    [Export]
-    public NodePath TensionLabelPath { get; set; } = new("Overlay/Margin/VBox/TensionValue");
+    [Signal]
+    public delegate void RoleSelectedEventHandler(string roleId);
+
+    [Signal]
+    public delegate void ItemUseRequestedEventHandler(string itemId);
+
+    [Signal]
+    public delegate void MantisRequestedEventHandler();
 
     [Export]
-    public NodePath PointsLabelPath { get; set; } = new("Overlay/Margin/VBox/PointsValue");
+    public NodePath TensionLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/TensionValue");
 
     [Export]
-    public NodePath ScrapLabelPath { get; set; } = new("Overlay/Margin/VBox/ScrapValue");
+    public NodePath PointsLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/PointsValue");
+
+    [Export]
+    public NodePath ScrapLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/ScrapValue");
+
+    [Export]
+    public NodePath HealthBarPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/HealthBar");
+
+    [Export]
+    public NodePath FatigueBarPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueBar");
+
+    [Export]
+    public NodePath HealthLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/HealthLabel");
+
+    [Export]
+    public NodePath FatigueLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueLabel");
+
+    [Export]
+    public NodePath AmmoLabelPath { get; set; } = new("Overlay/BottomRight_Corner/AmmoAndItemsPanel/AmmoValue");
 
     [Export]
     public NodePath ShelterPanelPath { get; set; } = new("ShelterManagementPanel");
@@ -21,6 +45,11 @@ public partial class HUDLayer : CanvasLayer
     private Label? _tensionLabel;
     private Label? _pointsLabel;
     private Label? _scrapLabel;
+    private Label? _healthLabel;
+    private Label? _fatigueLabel;
+    private Label? _ammoLabel;
+    private ProgressBar? _healthBar;
+    private ProgressBar? _fatigueBar;
     private Orchestrator? _orchestrator;
     private ShelterManagementPanel? _shelterPanel;
     private bool _restoreCapturedMouse;
@@ -30,18 +59,32 @@ public partial class HUDLayer : CanvasLayer
         _tensionLabel = GetNodeOrNull<Label>(TensionLabelPath);
         _pointsLabel = GetNodeOrNull<Label>(PointsLabelPath);
         _scrapLabel = GetNodeOrNull<Label>(ScrapLabelPath);
+        _healthLabel = GetNodeOrNull<Label>(HealthLabelPath);
+        _fatigueLabel = GetNodeOrNull<Label>(FatigueLabelPath);
+        _ammoLabel = GetNodeOrNull<Label>(AmmoLabelPath);
+        _healthBar = GetNodeOrNull<ProgressBar>(HealthBarPath);
+        _fatigueBar = GetNodeOrNull<ProgressBar>(FatigueBarPath);
         _shelterPanel = GetNodeOrNull<ShelterManagementPanel>(ShelterPanelPath);
 
         if (_tensionLabel is null ||
             _pointsLabel is null ||
             _scrapLabel is null ||
+            _healthLabel is null ||
+            _fatigueLabel is null ||
+            _ammoLabel is null ||
+            _healthBar is null ||
+            _fatigueBar is null ||
             _shelterPanel is null)
         {
             throw new InvalidOperationException(
-                "HUDLayer requires valid combat labels and a shelter management panel.");
+                "HUDLayer requires valid status controls and a shelter management panel.");
         }
 
         _shelterPanel.Closed += OnShelterClosed;
+        GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
+        GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed += OnRifleSelected;
+        GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed += OnMedkitRequested;
+        GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton").Pressed += OnMantisRequested;
         _orchestrator = GetNodeOrNull<Orchestrator>("/root/Orchestrator");
         if (_orchestrator is null)
         {
@@ -58,6 +101,26 @@ public partial class HUDLayer : CanvasLayer
 
     public override void _ExitTree()
     {
+        if (HasNode("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton"))
+        {
+            GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed -= OnLeaderSelected;
+        }
+
+        if (HasNode("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton"))
+        {
+            GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed -= OnRifleSelected;
+        }
+
+        if (HasNode("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton"))
+        {
+            GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed -= OnMedkitRequested;
+        }
+
+        if (HasNode("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton"))
+        {
+            GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton").Pressed -= OnMantisRequested;
+        }
+
         if (_shelterPanel is not null && GodotObject.IsInstanceValid(_shelterPanel))
         {
             _shelterPanel.Closed -= OnShelterClosed;
@@ -70,6 +133,50 @@ public partial class HUDLayer : CanvasLayer
 
         _orchestrator.CrisisTensionChanged -= OnCrisisTensionChanged;
         _orchestrator.PointsChanged -= OnPointsChanged;
+    }
+
+    public void SetSquadVitals(float healthPercent, float fatiguePercent)
+    {
+        float health = Mathf.Clamp(healthPercent, 0.0f, 100.0f);
+        float fatigue = Mathf.Clamp(fatiguePercent, 0.0f, 100.0f);
+
+        if (_healthBar is not null)
+        {
+            _healthBar.Value = health;
+        }
+
+        if (_fatigueBar is not null)
+        {
+            _fatigueBar.Value = fatigue;
+        }
+
+        if (_healthLabel is not null)
+        {
+            _healthLabel.Text = $"HEALTH  {health:0}%";
+        }
+
+        if (_fatigueLabel is not null)
+        {
+            _fatigueLabel.Text = $"FATIGUE  {fatigue:0}%";
+        }
+    }
+
+    public void SetAmmo(int currentAmmo, int reserveAmmo)
+    {
+        if (currentAmmo < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(currentAmmo));
+        }
+
+        if (reserveAmmo < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(reserveAmmo));
+        }
+
+        if (_ammoLabel is not null)
+        {
+            _ammoLabel.Text = $"AMMO  {currentAmmo}/{reserveAmmo}";
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -124,5 +231,25 @@ public partial class HUDLayer : CanvasLayer
         {
             _scrapLabel.Text = $"SCRAP    {scrap}";
         }
+    }
+
+    private void OnLeaderSelected()
+    {
+        EmitSignal(SignalName.RoleSelected, "Leader");
+    }
+
+    private void OnRifleSelected()
+    {
+        EmitSignal(SignalName.RoleSelected, "Rifle");
+    }
+
+    private void OnMedkitRequested()
+    {
+        EmitSignal(SignalName.ItemUseRequested, "medkit");
+    }
+
+    private void OnMantisRequested()
+    {
+        EmitSignal(SignalName.MantisRequested);
     }
 }
