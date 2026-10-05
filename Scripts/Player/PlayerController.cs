@@ -1,4 +1,5 @@
 using Godot;
+using Sinerys.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -43,10 +44,14 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
     [Export]
     public StringName JumpAction { get; set; } = "jump";
 
+    [Export]
+    public NodePath TacticalCameraPath { get; set; } = new("TacticalCamera3D");
+
     private float _gravity;
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
     private DynamicCamera3D? _dynamicCamera;
+    private TacticalCamera? _tacticalCamera;
     private Node3D? _cameraPivot;
     private WeaponController? _weapon;
     private Vector2 _previousInput;
@@ -72,6 +77,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
         _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
+        _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -95,6 +101,26 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey tacticalToggle &&
+            tacticalToggle.Pressed &&
+            !tacticalToggle.Echo &&
+            tacticalToggle.Keycode == Key.C)
+        {
+            if (_tacticalCamera is not null)
+            {
+                if (_tacticalCamera.Current)
+                {
+                    _camera?.MakeCurrent();
+                }
+                else
+                {
+                    _tacticalCamera.MakeCurrent();
+                }
+            }
+
+            return;
+        }
+
         if (@event is InputEventKey cameraToggle &&
             cameraToggle.Pressed &&
             !cameraToggle.Echo &&

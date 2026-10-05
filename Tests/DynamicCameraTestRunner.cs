@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Sinerys.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -13,8 +14,10 @@ public partial class DynamicCameraTestRunner : Node
         RunTest("FPS camera is active by default", TestFirstPersonDefault);
         RunTest("V activates the third-person camera", TestSwitchToThirdPerson);
         RunTest("V switches back to the FPS camera", TestSwitchBackToFirstPerson);
+        RunTest("C activates the tactical camera", TestSwitchToTacticalCamera);
+        RunTest("C switches back to the FPS camera", TestSwitchBackFromTacticalCamera);
 
-        GD.Print($"Dynamic camera tests: {4 - _failures}/4 passed.");
+        GD.Print($"Dynamic camera tests: {6 - _failures}/6 passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
@@ -53,6 +56,22 @@ public partial class DynamicCameraTestRunner : Node
         Assert(firstPersonCamera.Current, "Second V press did not restore the FPS camera.");
     }
 
+    private void TestSwitchToTacticalCamera()
+    {
+        PlayerController player = GetOrCreatePlayer();
+        player._UnhandledInput(CreateToggleKeyEvent(Key.C));
+        TacticalCamera tacticalCamera = player.GetNode<TacticalCamera>("TacticalCamera3D");
+        Assert(tacticalCamera.Current, "C did not activate the tactical camera.");
+    }
+
+    private void TestSwitchBackFromTacticalCamera()
+    {
+        PlayerController player = GetOrCreatePlayer();
+        player._UnhandledInput(CreateToggleKeyEvent(Key.C));
+        Camera3D firstPersonCamera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
+        Assert(firstPersonCamera.Current, "Second C press did not restore the FPS camera.");
+    }
+
     private PlayerController GetOrCreatePlayer()
     {
         PlayerController? existing = GetNodeOrNull<PlayerController>("Player");
@@ -72,11 +91,11 @@ public partial class DynamicCameraTestRunner : Node
         return player;
     }
 
-    private static InputEventKey CreateToggleKeyEvent()
+    private static InputEventKey CreateToggleKeyEvent(Key keycode = Key.V)
     {
         return new InputEventKey
         {
-            Keycode = Key.V,
+            Keycode = keycode,
             Pressed = true
         };
     }

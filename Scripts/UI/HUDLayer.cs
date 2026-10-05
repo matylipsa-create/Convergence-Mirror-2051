@@ -40,6 +40,12 @@ public partial class HUDLayer : CanvasLayer
     public NodePath AmmoLabelPath { get; set; } = new("Overlay/BottomRight_Corner/AmmoAndItemsPanel/AmmoValue");
 
     [Export]
+    public NodePath MantisOverlayPath { get; set; } = new("Overlay/MantisVisionOverlay");
+
+    [Export]
+    public string MantisShaderPath { get; set; } = "res://Shaders/mantis_vision.gdshader";
+
+    [Export]
     public NodePath ShelterPanelPath { get; set; } = new("ShelterManagementPanel");
 
     private Label? _tensionLabel;
@@ -48,6 +54,9 @@ public partial class HUDLayer : CanvasLayer
     private Label? _healthLabel;
     private Label? _fatigueLabel;
     private Label? _ammoLabel;
+    private ColorRect? _mantisOverlay;
+    private Button? _mantisButton;
+    private bool _mantisShaderLoadAttempted;
     private ProgressBar? _healthBar;
     private ProgressBar? _fatigueBar;
     private Orchestrator? _orchestrator;
@@ -62,6 +71,9 @@ public partial class HUDLayer : CanvasLayer
         _healthLabel = GetNodeOrNull<Label>(HealthLabelPath);
         _fatigueLabel = GetNodeOrNull<Label>(FatigueLabelPath);
         _ammoLabel = GetNodeOrNull<Label>(AmmoLabelPath);
+        _mantisOverlay = GetNodeOrNull<ColorRect>(MantisOverlayPath);
+        _mantisButton = GetNodeOrNull<Button>(
+            "Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton");
         _healthBar = GetNodeOrNull<ProgressBar>(HealthBarPath);
         _fatigueBar = GetNodeOrNull<ProgressBar>(FatigueBarPath);
         _shelterPanel = GetNodeOrNull<ShelterManagementPanel>(ShelterPanelPath);
@@ -72,6 +84,8 @@ public partial class HUDLayer : CanvasLayer
             _healthLabel is null ||
             _fatigueLabel is null ||
             _ammoLabel is null ||
+            _mantisOverlay is null ||
+            _mantisButton is null ||
             _healthBar is null ||
             _fatigueBar is null ||
             _shelterPanel is null)
@@ -84,7 +98,7 @@ public partial class HUDLayer : CanvasLayer
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed += OnRifleSelected;
         GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed += OnMedkitRequested;
-        GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton").Pressed += OnMantisRequested;
+        _mantisButton.Pressed += ToggleMantisVision;
         _orchestrator = GetNodeOrNull<Orchestrator>("/root/Orchestrator");
         if (_orchestrator is null)
         {
@@ -116,9 +130,9 @@ public partial class HUDLayer : CanvasLayer
             GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed -= OnMedkitRequested;
         }
 
-        if (HasNode("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton"))
+        if (_mantisButton is not null && GodotObject.IsInstanceValid(_mantisButton))
         {
-            GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton").Pressed -= OnMantisRequested;
+            _mantisButton.Pressed -= ToggleMantisVision;
         }
 
         if (_shelterPanel is not null && GodotObject.IsInstanceValid(_shelterPanel))
@@ -177,6 +191,34 @@ public partial class HUDLayer : CanvasLayer
         {
             _ammoLabel.Text = $"AMMO  {currentAmmo}/{reserveAmmo}";
         }
+    }
+
+    public void ToggleMantisVision()
+    {
+        if (_mantisOverlay is null || _mantisButton is null)
+        {
+            GD.PushError("Mantis vision controls are not initialized.");
+            return;
+        }
+
+        if (_mantisOverlay.Visible)
+        {
+            _mantisOverlay.Visible = false;
+            _mantisButton.Text = "MANTIS";
+            EmitSignal(SignalName.MantisRequested);
+            return;
+        }
+
+        if (_mantisOverlay.Material is null && !TryLoadMantisShader())
+        {
+            _mantisOverlay.Visible = false;
+            _mantisButton.Text = "MANTIS";
+            return;
+        }
+
+        _mantisOverlay.Visible = true;
+        _mantisButton.Text = "MANTIS ON";
+        EmitSignal(SignalName.MantisRequested);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -248,8 +290,23 @@ public partial class HUDLayer : CanvasLayer
         EmitSignal(SignalName.ItemUseRequested, "medkit");
     }
 
-    private void OnMantisRequested()
+    private bool TryLoadMantisShader()
     {
-        EmitSignal(SignalName.MantisRequested);
+        if (_mantisShaderLoadAttempted)
+        {
+            return false;
+        }
+
+        _mantisShaderLoadAttempted = true;
+        Shader? shader = GD.Load<Shader>(MantisShaderPath);
+        if (shader is null)
+        {
+            GD.PushWarning(
+                $"Mantis vision shader '{MantisShaderPath}' could not be loaded; keeping the effect disabled.");
+            return false;
+        }
+
+        _mantisOverlay!.Material = new ShaderMaterial { Shader = shader };
+        return true;
     }
 }
