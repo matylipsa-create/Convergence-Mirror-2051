@@ -47,6 +47,13 @@ public partial class CampaignDirector : Node
     public IReadOnlyList<CampaignSquadMember> Roster => _roster;
     public IReadOnlyList<string> AvailableRecruits => _availableRecruits;
     public IReadOnlyList<string> MissionHistory => _missionHistory;
+    public InBattleCrafting BattleCrafting { get; } = new();
+    public SalvageAndWorkshop Workshop { get; } = new();
+    public MissionInsertionManager InsertionManager { get; } = new();
+    public TeamSynergyManager SynergyManager { get; } = new();
+    public FactionTrustMatrix FactionTrust { get; } = new();
+    public CampaignJsonBridge Bridge { get; } = new();
+    public NGPlusShop NGPlusShop { get; } = new();
 
     public override void _EnterTree()
     {
