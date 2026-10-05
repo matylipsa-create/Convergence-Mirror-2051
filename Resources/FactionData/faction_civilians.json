@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "factionId": "civilians",
+  "displayName": "Civiles Reclutables",
+  "recruitmentCost": 50,
+  "trainingTime": 30,
+  "maxPerCamp": 8
+}
