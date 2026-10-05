@@ -14,6 +14,8 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
     private ColossalEntity? _boss;
     private bool _depleted;
 
+    public bool IsDepleted => _depleted;
+
     public override void _Ready()
     {
         _boss = GetParent() as ColossalEntity;
@@ -35,7 +37,17 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
             return;
         }
 
-        _boss?.ApplyWeakPointDamage(amount * DamageMultiplier);
+        _boss?.ApplyWeakPointDamage(this, amount);
+        ApplyDamageWithoutBossDamage(amount);
+    }
+
+    internal void ApplyDamageWithoutBossDamage(float amount)
+    {
+        if (_depleted || amount <= 0.0f)
+        {
+            return;
+        }
+
         Health = Mathf.Max(0.0f, Health - amount);
         if (Health <= 0.0f)
         {
