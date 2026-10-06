@@ -20,6 +20,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
+TimeManager="*res://Scripts/Systems/TimeManager.cs"
 
 Orchestrator="*res://Scenes/Autoload/Orchestrator.tscn"
 
@@ -43,6 +44,30 @@ theme/default_font_multichannel_signed_distance_field=true
 theme/default_font_generate_mipmaps=true
 
 [input]
+aim_up={
+"deadzone": 0.2,
+"events": []
+}
+aim_down={
+"deadzone": 0.2,
+"events": []
+}
+aim_left={
+"deadzone": 0.2,
+"events": []
+}
+aim_right={
+"deadzone": 0.2,
+"events": []
+}
+lock_aim={
+"deadzone": 0.2,
+"events": []
+}
+dodge={
+"deadzone": 0.2,
+"events": []
+}
 
 move_forward={
 "deadzone": 0.2,
