@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_11",
+                      "line":  "La estación de bombeo mantiene seca la ruta. Defendé sus válvulas hasta completar el drenaje."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_11",
+                      "line":  "La ruta quedó transitable; el campamento puede adaptar un vehículo anfibio."
+                  }
+              ],
+    "missionId":  "mission_11",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_11",
+                           "line":  "La plataforma está cediendo con la marea. Reagrúpense en la estructura central."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_11",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

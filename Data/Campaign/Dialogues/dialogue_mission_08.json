@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_08",
+                      "line":  "Una brecha se abre sobre el rompeolas. Instalá tres anclas antes de que el pulso alcance el puerto."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_08",
+                      "line":  "La brecha se estabilizó y dejó ver una estructura iluminada al otro lado."
+                  }
+              ],
+    "missionId":  "mission_08",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_08",
+                           "line":  "El siguiente pulso llega pronto. Un ancla activa; faltan dos."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_08",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

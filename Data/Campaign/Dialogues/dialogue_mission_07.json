@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_07",
+                      "line":  "Una caravana neutral ofrece repuestos en un cruce protegido. Asegurá el perímetro y negociá."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_07",
+                      "line":  "El campamento consiguió piezas y acceso a un taller móvil."
+                  }
+              ],
+    "missionId":  "mission_07",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_07",
+                           "line":  "La caravana detectó movimiento al sur. El trato puede esperar; despejen el camino."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_07",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

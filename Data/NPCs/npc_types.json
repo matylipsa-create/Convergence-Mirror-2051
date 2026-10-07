@@ -1,0 +1,83 @@
+{
+    "npcTypes":  [
+                     {
+                         "services":  [
+                                          "mission_briefing",
+                                          "debrief"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Comandante Ibarra",
+                         "id":  "commander",
+                         "role":  "squad_lead"
+                     },
+                     {
+                         "services":  [
+                                          "route_intel"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Luz Benítez",
+                         "id":  "scout",
+                         "role":  "scout"
+                     },
+                     {
+                         "services":  [
+                                          "healing",
+                                          "medical_lore"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Dra. Inés Salvatierra",
+                         "id":  "medic",
+                         "role":  "field_medic"
+                     },
+                     {
+                         "services":  [
+                                          "vehicle_repair",
+                                          "vehicle_upgrade"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Tomás Roldán",
+                         "id":  "engineer",
+                         "role":  "mechanic"
+                     },
+                     {
+                         "services":  [
+                                          "anomaly_analysis",
+                                          "campaign_lore"
+                                      ],
+                         "faction":  "cern_remnant",
+                         "name":  "Dra. Nerea Varela",
+                         "id":  "scientist",
+                         "role":  "cern_researcher"
+                     },
+                     {
+                         "services":  [
+                                          "camp_shop"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Mauro",
+                         "id":  "trader",
+                         "role":  "caravan_trader"
+                     },
+                     {
+                         "services":  [
+                                          "radio_network",
+                                          "mission_updates"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Eva Quiroga",
+                         "id":  "radio_operator",
+                         "role":  "communications"
+                     },
+                     {
+                         "services":  [
+                                          "rescue_event",
+                                          "local_intel"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Superviviente",
+                         "id":  "settler",
+                         "role":  "civilian"
+                     }
+                 ],
+    "schemaVersion":  1
+}

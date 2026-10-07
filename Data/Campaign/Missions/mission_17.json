@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  590,
+                        "x":  2305
+                    },
+    "difficulty":  5,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  6,
+                           "target":  "evacuation_convoy",
+                           "isOptional":  false,
+                           "id":  "obj_17_primary",
+                           "type":  "escort"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_17_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  3,
+    "weather":  "windy",
+    "description":  "La brecha atrajo criaturas al valle. EscoltÃ¡ el convoy hasta la estaciÃ³n de radio.",
+    "missionId":  "mission_17",
+    "rewards":  {
+                    "currency":  505,
+                    "rarities":  0,
+                    "survivors":  6,
+                    "points":  2255,
+                    "dnaSamples":  4,
+                    "items":  [
+                                  "rift_cell"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_16"
+                      ],
+    "timeOfDay":  "dawn",
+    "missionName":  "Evacuación del Valle",
+    "biome":  "pampa_mutada",
+    "dialogueId":  "dialogue_mission_17",
+    "missionType":  "Camp",
+    "enemyTypes":  [
+                       "predator_hunter",
+                       "rift_stalker"
+                   ],
+    "enemyCount":  18,
+    "schemaVersion":  1
+}

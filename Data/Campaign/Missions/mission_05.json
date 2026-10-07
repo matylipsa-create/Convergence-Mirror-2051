@@ -1,0 +1,56 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  730
+                    },
+    "difficulty":  2,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  5,
+                           "target":  "survivors",
+                           "isOptional":  false,
+                           "id":  "obj_05_primary",
+                           "type":  "rescue"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_05_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "ashfall",
+    "description":  "El humo cubre un refugio improvisado. EncontrÃ¡ a sus habitantes y escoltalos hasta la zona segura.",
+    "missionId":  "mission_05",
+    "rewards":  {
+                    "currency":  205,
+                    "rarities":  0,
+                    "survivors":  5,
+                    "points":  875,
+                    "dnaSamples":  1,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_04"
+                      ],
+    "timeOfDay":  "evening",
+    "missionName":  "Refugio de Ceniza",
+    "biome":  "ciudad_ceniza",
+    "dialogueId":  "dialogue_mission_05",
+    "missionType":  "Camp",
+    "enemyTypes":  [
+                       "spore_crawler"
+                   ],
+    "enemyCount":  5,
+    "schemaVersion":  1
+}

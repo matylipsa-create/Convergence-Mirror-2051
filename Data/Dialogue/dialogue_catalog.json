@@ -1,0 +1,126 @@
+{
+    "schemaVersion":  1,
+    "dialogues":  [
+                      {
+                          "missionId":  "mission_01",
+                          "path":  "Campaign/Dialogues/dialogue_mission_01.json",
+                          "id":  "dialogue_mission_01",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_02",
+                          "path":  "Campaign/Dialogues/dialogue_mission_02.json",
+                          "id":  "dialogue_mission_02",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_03",
+                          "path":  "Campaign/Dialogues/dialogue_mission_03.json",
+                          "id":  "dialogue_mission_03",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_04",
+                          "path":  "Campaign/Dialogues/dialogue_mission_04.json",
+                          "id":  "dialogue_mission_04",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_05",
+                          "path":  "Campaign/Dialogues/dialogue_mission_05.json",
+                          "id":  "dialogue_mission_05",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_06",
+                          "path":  "Campaign/Dialogues/dialogue_mission_06.json",
+                          "id":  "dialogue_mission_06",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_07",
+                          "path":  "Campaign/Dialogues/dialogue_mission_07.json",
+                          "id":  "dialogue_mission_07",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_08",
+                          "path":  "Campaign/Dialogues/dialogue_mission_08.json",
+                          "id":  "dialogue_mission_08",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_09",
+                          "path":  "Campaign/Dialogues/dialogue_mission_09.json",
+                          "id":  "dialogue_mission_09",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_10",
+                          "path":  "Campaign/Dialogues/dialogue_mission_10.json",
+                          "id":  "dialogue_mission_10",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_11",
+                          "path":  "Campaign/Dialogues/dialogue_mission_11.json",
+                          "id":  "dialogue_mission_11",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_12",
+                          "path":  "Campaign/Dialogues/dialogue_mission_12.json",
+                          "id":  "dialogue_mission_12",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_13",
+                          "path":  "Campaign/Dialogues/dialogue_mission_13.json",
+                          "id":  "dialogue_mission_13",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_14",
+                          "path":  "Campaign/Dialogues/dialogue_mission_14.json",
+                          "id":  "dialogue_mission_14",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_15",
+                          "path":  "Campaign/Dialogues/dialogue_mission_15.json",
+                          "id":  "dialogue_mission_15",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_16",
+                          "path":  "Campaign/Dialogues/dialogue_mission_16.json",
+                          "id":  "dialogue_mission_16",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_17",
+                          "path":  "Campaign/Dialogues/dialogue_mission_17.json",
+                          "id":  "dialogue_mission_17",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_18",
+                          "path":  "Campaign/Dialogues/dialogue_mission_18.json",
+                          "id":  "dialogue_mission_18",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_19",
+                          "path":  "Campaign/Dialogues/dialogue_mission_19.json",
+                          "id":  "dialogue_mission_19",
+                          "locale":  "es-AR"
+                      },
+                      {
+                          "missionId":  "mission_20",
+                          "path":  "Campaign/Dialogues/dialogue_mission_20.json",
+                          "id":  "dialogue_mission_20",
+                          "locale":  "es-AR"
+                      }
+                  ],
+    "defaultLocale":  "es-AR"
+}

@@ -1,0 +1,61 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  2410
+                    },
+    "difficulty":  5,
+    "anomalies":  [
+                      "time_dilation",
+                      "gravity_shear",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  3,
+                           "target":  "stabilizer_charges",
+                           "isOptional":  false,
+                           "id":  "obj_18_primary",
+                           "type":  "plant"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_18_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  "vehicle_gummy",
+    "waveCount":  3,
+    "weather":  "rift_storm",
+    "description":  "La nave Gummy puede alcanzar el centro de la brecha. InstalÃ¡ cargas mientras el piloto mantiene posiciÃ³n.",
+    "missionId":  "mission_18",
+    "rewards":  {
+                    "currency":  530,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  2370,
+                    "dnaSamples":  4,
+                    "items":  [
+                                  "rift_cell",
+                                  "phase_shield"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_17"
+                      ],
+    "timeOfDay":  "dawn",
+    "missionName":  "La Última Brecha",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_18",
+    "missionType":  "Breach",
+    "enemyTypes":  [
+                       "rift_brute",
+                       "void_howler",
+                       "elite_enforcer"
+                   ],
+    "enemyCount":  24,
+    "schemaVersion":  1
+}

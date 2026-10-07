@@ -1,0 +1,142 @@
+{
+    "schemaVersion":  1,
+    "enemyTypes":  [
+                       {
+                           "id":  "predator_basic",
+                           "biomes":  [
+                                          "pampa_mutada",
+                                          "costa_hundida"
+                                      ],
+                           "behavior":  "flank",
+                           "damage":  8,
+                           "role":  "melee",
+                           "name":  "Depredador",
+                           "health":  60,
+                           "speed":  4,
+                           "weakness":  "head"
+                       },
+                       {
+                           "id":  "predator_hunter",
+                           "biomes":  [
+                                          "pampa_mutada",
+                                          "ciudad_ceniza"
+                                      ],
+                           "behavior":  "rush_then_retreat",
+                           "damage":  12,
+                           "role":  "pursuit",
+                           "name":  "Cazador",
+                           "health":  90,
+                           "speed":  5.5,
+                           "weakness":  "legs"
+                       },
+                       {
+                           "id":  "spore_crawler",
+                           "biomes":  [
+                                          "bosque_ciego",
+                                          "ciudad_ceniza"
+                                      ],
+                           "behavior":  "approach_in_groups",
+                           "damage":  6,
+                           "role":  "swarm",
+                           "name":  "Reptador de esporas",
+                           "health":  45,
+                           "speed":  3,
+                           "weakness":  "fire"
+                       },
+                       {
+                           "id":  "spore_spitter",
+                           "biomes":  [
+                                          "bosque_ciego"
+                                      ],
+                           "behavior":  "maintain_distance",
+                           "damage":  10,
+                           "role":  "ranged",
+                           "name":  "Escupidor",
+                           "health":  55,
+                           "speed":  2.5,
+                           "weakness":  "precision"
+                       },
+                       {
+                           "id":  "rift_stalker",
+                           "biomes":  [
+                                          "costa_hundida",
+                                          "complejo_cern"
+                                      ],
+                           "behavior":  "phase_flank",
+                           "damage":  14,
+                           "role":  "ambush",
+                           "name":  "Acechador de brecha",
+                           "health":  80,
+                           "speed":  5,
+                           "weakness":  "phase_energy"
+                       },
+                       {
+                           "id":  "rift_brute",
+                           "biomes":  [
+                                          "costa_hundida",
+                                          "complejo_cern"
+                                      ],
+                           "behavior":  "charge",
+                           "damage":  22,
+                           "role":  "heavy",
+                           "name":  "Bruto de brecha",
+                           "health":  180,
+                           "speed":  2.2,
+                           "weakness":  "exposed_core"
+                       },
+                       {
+                           "id":  "cern_sentinel",
+                           "biomes":  [
+                                          "complejo_cern"
+                                      ],
+                           "behavior":  "protect_relays",
+                           "damage":  16,
+                           "role":  "guard",
+                           "name":  "Centinela del CERN",
+                           "health":  110,
+                           "speed":  3.2,
+                           "weakness":  "power_cell"
+                       },
+                       {
+                           "id":  "void_howler",
+                           "biomes":  [
+                                          "pampa_mutada",
+                                          "complejo_cern"
+                                      ],
+                           "behavior":  "sonic_pulse",
+                           "damage":  9,
+                           "role":  "disruptor",
+                           "name":  "Aullador del vacío",
+                           "health":  70,
+                           "speed":  4.2,
+                           "weakness":  "silence_field"
+                       },
+                       {
+                           "id":  "swarmling",
+                           "biomes":  [
+                                          "bosque_ciego",
+                                          "costa_hundida"
+                                      ],
+                           "behavior":  "surround",
+                           "damage":  3,
+                           "role":  "swarm",
+                           "name":  "Enjambre menor",
+                           "health":  20,
+                           "speed":  6,
+                           "weakness":  "area_damage"
+                       },
+                       {
+                           "id":  "elite_enforcer",
+                           "biomes":  [
+                                          "complejo_cern"
+                                      ],
+                           "behavior":  "coordinate_fire",
+                           "damage":  18,
+                           "role":  "elite",
+                           "name":  "Ejecutor de contención",
+                           "health":  150,
+                           "speed":  3.8,
+                           "weakness":  "overheated_armor"
+                       }
+                   ]
+}

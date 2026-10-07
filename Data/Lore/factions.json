@@ -1,0 +1,29 @@
+{
+    "schemaVersion":  1,
+    "factions":  [
+                     {
+                         "ideology":  "Cerrar las brechas y restablecer comunicaciones.",
+                         "name":  "Coalición de Gobiernos",
+                         "id":  "coalition",
+                         "relation":  "friendly"
+                     },
+                     {
+                         "ideology":  "Proteger comunidades y elegir sus propias alianzas.",
+                         "name":  "Supervivientes",
+                         "id":  "survivors",
+                         "relation":  "neutral"
+                     },
+                     {
+                         "ideology":  "Coexistir sin someterse a la Coalición.",
+                         "name":  "Mutantes Conscientes",
+                         "id":  "mutants",
+                         "relation":  "variable"
+                     },
+                     {
+                         "ideology":  "Contener el fenómeno y asumir responsabilidades.",
+                         "name":  "Personal del CERN",
+                         "id":  "cern_remnant",
+                         "relation":  "cautious"
+                     }
+                 ]
+}

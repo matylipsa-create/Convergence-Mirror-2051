@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.IO;
 using System.Linq;
 using FileAccess = Godot.FileAccess;
@@ -27,6 +28,9 @@ namespace Sinerys.Vision.Core
         public int MapY { get; set; }
         public bool IsCompleted { get; set; } = false;
         public bool IsUnlocked { get; set; } = false;
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> AdditionalData { get; set; } = new();
     }
 
     public class CampaignJSON
@@ -34,6 +38,9 @@ namespace Sinerys.Vision.Core
         public string Version { get; set; } = "1.0.0";
         public int TotalMissions { get; set; } = 30;
         public List<MissionData> Missions { get; set; } = new();
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> AdditionalData { get; set; } = new();
     }
 
     public partial class JSONSyncManager : Node
@@ -132,6 +139,7 @@ namespace Sinerys.Vision.Core
             var options = new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                 WriteIndented = true
             };
             string jsonText = JsonSerializer.Serialize(Campaign, options);

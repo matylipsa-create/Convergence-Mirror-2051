@@ -1,0 +1,45 @@
+{
+    "schemaVersion":  1,
+    "nodeTypes":  [
+                      {
+                          "color":  "#00FF00",
+                          "icon":  "play",
+                          "id":  "Start"
+                      },
+                      {
+                          "color":  "#FF4545",
+                          "icon":  "sword",
+                          "id":  "Battle"
+                      },
+                      {
+                          "color":  "#A63CC7",
+                          "icon":  "skull",
+                          "id":  "Boss"
+                      },
+                      {
+                          "color":  "#FFD447",
+                          "icon":  "star",
+                          "id":  "Event"
+                      },
+                      {
+                          "color":  "#35C8D0",
+                          "icon":  "cart",
+                          "id":  "Shop"
+                      },
+                      {
+                          "color":  "#46A85B",
+                          "icon":  "tent",
+                          "id":  "Camp"
+                      },
+                      {
+                          "color":  "#DB46C8",
+                          "icon":  "portal",
+                          "id":  "Breach"
+                      },
+                      {
+                          "color":  "#FFAA42",
+                          "icon":  "gift",
+                          "id":  "Bonus"
+                      }
+                  ]
+}

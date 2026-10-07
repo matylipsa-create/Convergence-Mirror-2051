@@ -1,0 +1,58 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  2200
+                    },
+    "difficulty":  4,
+    "anomalies":  [
+                      "spatial_loop",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "boss_architect",
+                           "isOptional":  false,
+                           "id":  "obj_16_primary",
+                           "type":  "defeat"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_16_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  "boss_architect",
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "indoor_storm",
+    "description":  "La directora Varela sigue dentro de la cÃ¡mara. Su armadura estÃ¡ conectada a la brecha; separala del nÃºcleo.",
+    "missionId":  "mission_16",
+    "rewards":  {
+                    "currency":  480,
+                    "rarities":  1,
+                    "survivors":  0,
+                    "points":  2140,
+                    "dnaSamples":  3,
+                    "items":  [
+                                  "rift_cell"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_15"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "La Arquitecta",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_16",
+    "missionType":  "Boss",
+    "enemyTypes":  [
+                       "elite_enforcer",
+                       "cern_sentinel"
+                   ],
+    "enemyCount":  16,
+    "schemaVersion":  1
+}

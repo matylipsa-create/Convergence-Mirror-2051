@@ -1,0 +1,58 @@
+{
+    "mapPosition":  {
+                        "y":  410,
+                        "x":  1255
+                    },
+    "difficulty":  3,
+    "anomalies":  [
+                      "spatial_loop",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "boss_cern_guardian",
+                           "isOptional":  false,
+                           "id":  "obj_09_primary",
+                           "type":  "defeat"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_09_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  "boss_cern_guardian",
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "indoor_storm",
+    "description":  "La seÃ±al del CERN repite una orden de evacuaciÃ³n. EntrÃ¡ al anillo de servicio y localizÃ¡ al emisor.",
+    "missionId":  "mission_09",
+    "rewards":  {
+                    "currency":  305,
+                    "rarities":  1,
+                    "survivors":  0,
+                    "points":  1335,
+                    "dnaSamples":  2,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_08"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "La Voz del CERN",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_09",
+    "missionType":  "Boss",
+    "enemyTypes":  [
+                       "cern_sentinel",
+                       "elite_enforcer"
+                   ],
+    "enemyCount":  12,
+    "schemaVersion":  1
+}

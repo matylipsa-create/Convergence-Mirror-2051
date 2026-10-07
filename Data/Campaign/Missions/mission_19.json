@@ -1,0 +1,60 @@
+{
+    "mapPosition":  {
+                        "y":  410,
+                        "x":  2515
+                    },
+    "difficulty":  5,
+    "anomalies":  [
+                      "time_dilation",
+                      "gravity_shear",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  4,
+                           "target":  "phase_conduits",
+                           "isOptional":  false,
+                           "id":  "obj_19_primary",
+                           "type":  "activate"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_19_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  4,
+    "weather":  "rift_storm",
+    "description":  "El equipo tÃ©cnico necesita cuatro conductos para canalizar el cierre. MantenÃ© despejada la plataforma exterior.",
+    "missionId":  "mission_19",
+    "rewards":  {
+                    "currency":  555,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  2485,
+                    "dnaSamples":  4,
+                    "items":  [
+                                  "rift_cell"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_18"
+                      ],
+    "timeOfDay":  "dawn",
+    "missionName":  "La Plataforma Exterior",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_19",
+    "missionType":  "Breach",
+    "enemyTypes":  [
+                       "rift_stalker",
+                       "rift_brute",
+                       "cern_sentinel"
+                   ],
+    "enemyCount":  26,
+    "schemaVersion":  1
+}

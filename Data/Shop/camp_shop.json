@@ -1,0 +1,55 @@
+{
+    "shopId":  "camp_shop",
+    "currency":  "scrap",
+    "schemaVersion":  1,
+    "items":  [
+                  {
+                      "id":  "ammo_basic",
+                      "name":  "Munición estándar",
+                      "description":  "Paquete para armas ligeras.",
+                      "price":  35,
+                      "stock":  20,
+                      "category":  "consumable"
+                  },
+                  {
+                      "id":  "ammo_rifle",
+                      "name":  "Munición de fusil",
+                      "description":  "Cargadores para enfrentamientos prolongados.",
+                      "price":  60,
+                      "stock":  12,
+                      "category":  "consumable"
+                  },
+                  {
+                      "id":  "medkit_small",
+                      "name":  "Botiquín de campo",
+                      "description":  "Suministros para heridas leves.",
+                      "price":  75,
+                      "stock":  8,
+                      "category":  "consumable"
+                  },
+                  {
+                      "id":  "medkit_large",
+                      "name":  "Botiquín avanzado",
+                      "description":  "Kit para estabilizar a un integrante.",
+                      "price":  160,
+                      "stock":  4,
+                      "category":  "consumable"
+                  },
+                  {
+                      "id":  "armor_patch",
+                      "name":  "Placas de repuesto",
+                      "description":  "Refuerzo reparable para protección corporal.",
+                      "price":  130,
+                      "stock":  6,
+                      "category":  "upgrade"
+                  },
+                  {
+                      "id":  "field_scanner",
+                      "name":  "Escáner de campo",
+                      "description":  "Detecta emisiones anómalas cercanas.",
+                      "price":  220,
+                      "stock":  2,
+                      "category":  "equipment"
+                  }
+              ]
+}

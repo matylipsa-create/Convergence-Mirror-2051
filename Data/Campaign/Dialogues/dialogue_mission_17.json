@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_17",
+                      "line":  "La brecha atrajo criaturas al valle. Escoltá el convoy hasta la estación de radio."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_17",
+                      "line":  "Los evacuados llegaron a salvo y la estación recibió señales de otros refugios."
+                  }
+              ],
+    "missionId":  "mission_17",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_17",
+                           "line":  "El convoy está detenido. Cubran el flanco mientras vuelve a arrancar el motor."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_17",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

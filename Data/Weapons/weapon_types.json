@@ -1,0 +1,105 @@
+{
+    "weaponTypes":  [
+                        {
+                            "id":  "sidearm_9mm",
+                            "damage":  18,
+                            "category":  "sidearm",
+                            "name":  "Pistola 9 mm",
+                            "fireRate":  3.5,
+                            "ammo":  "ammo_basic",
+                            "magazine":  15,
+                            "range":  25
+                        },
+                        {
+                            "id":  "service_rifle",
+                            "damage":  28,
+                            "category":  "rifle",
+                            "name":  "Fusil de servicio",
+                            "fireRate":  7,
+                            "ammo":  "ammo_rifle",
+                            "magazine":  30,
+                            "range":  70
+                        },
+                        {
+                            "id":  "pump_shotgun",
+                            "damage":  72,
+                            "category":  "shotgun",
+                            "name":  "Escopeta",
+                            "fireRate":  1,
+                            "ammo":  "ammo_shell",
+                            "magazine":  8,
+                            "range":  18
+                        },
+                        {
+                            "id":  "precision_rifle",
+                            "damage":  95,
+                            "category":  "precision",
+                            "name":  "Fusil de precisión",
+                            "fireRate":  0.7,
+                            "ammo":  "ammo_precision",
+                            "magazine":  5,
+                            "range":  120
+                        },
+                        {
+                            "id":  "stun_launcher",
+                            "damage":  5,
+                            "category":  "utility",
+                            "name":  "Lanzador de aturdimiento",
+                            "fireRate":  0.5,
+                            "ammo":  "stun_grenade",
+                            "magazine":  3,
+                            "range":  30
+                        },
+                        {
+                            "id":  "arc_carbine",
+                            "damage":  34,
+                            "category":  "energy",
+                            "name":  "Carabina de arco",
+                            "fireRate":  4,
+                            "ammo":  "prototype_cell",
+                            "magazine":  24,
+                            "range":  55
+                        },
+                        {
+                            "id":  "heavy_lmg",
+                            "damage":  24,
+                            "category":  "heavy",
+                            "name":  "Ametralladora pesada",
+                            "fireRate":  10,
+                            "ammo":  "ammo_rifle",
+                            "magazine":  80,
+                            "range":  65
+                        },
+                        {
+                            "id":  "phase_cutter",
+                            "damage":  60,
+                            "category":  "energy",
+                            "name":  "Cortador de fase",
+                            "fireRate":  1.5,
+                            "ammo":  "rift_cell",
+                            "magazine":  6,
+                            "range":  35
+                        },
+                        {
+                            "id":  "vehicle_cannon",
+                            "damage":  120,
+                            "category":  "vehicle",
+                            "name":  "Cañón de vehículo",
+                            "fireRate":  0.6,
+                            "ammo":  "vehicle_shell",
+                            "magazine":  12,
+                            "range":  100
+                        },
+                        {
+                            "id":  "combat_knife",
+                            "damage":  35,
+                            "category":  "melee",
+                            "name":  "Cuchillo de campaña",
+                            "fireRate":  1.2,
+                            "ammo":  "none",
+                            "magazine":  0,
+                            "range":  2
+                        }
+                    ],
+    "schemaVersion":  1
+}

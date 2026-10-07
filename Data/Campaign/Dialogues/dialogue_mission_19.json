@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_19",
+                      "line":  "El equipo técnico necesita cuatro conductos para canalizar el cierre. Mantené despejada la plataforma exterior."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_19",
+                      "line":  "Los cuatro conductos responden y el núcleo quedó expuesto."
+                  }
+              ],
+    "missionId":  "mission_19",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_19",
+                           "line":  "El campo está comprimiéndose. El conducto oeste perdió energía; restablézcanlo ahora."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_19",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

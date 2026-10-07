@@ -1,0 +1,56 @@
+{
+    "mapPosition":  {
+                        "y":  590,
+                        "x":  1045
+                    },
+    "difficulty":  2,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "camp_trader",
+                           "isOptional":  false,
+                           "id":  "obj_07_primary",
+                           "type":  "trade"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_07_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "clear",
+    "description":  "Una caravana neutral ofrece repuestos en un cruce protegido. AsegurÃ¡ el perÃ­metro y negociÃ¡.",
+    "missionId":  "mission_07",
+    "rewards":  {
+                    "currency":  255,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  1105,
+                    "dnaSamples":  1,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_06"
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "Mercado de Chatarra",
+    "biome":  "pampa_mutada",
+    "dialogueId":  "dialogue_mission_07",
+    "missionType":  "Shop",
+    "enemyTypes":  [
+
+                   ],
+    "enemyCount":  0,
+    "schemaVersion":  1
+}

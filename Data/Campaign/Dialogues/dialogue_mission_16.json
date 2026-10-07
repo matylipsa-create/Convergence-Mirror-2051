@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_16",
+                      "line":  "La directora Varela sigue dentro de la cámara. Su armadura está conectada a la brecha; separala del núcleo."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_16",
+                      "line":  "La directora entregó el código de cierre; la brecha está colapsando."
+                  }
+              ],
+    "missionId":  "mission_16",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_16",
+                           "line":  "Varela responde a las voces del equipo. Esperen a que se corte el vínculo."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_16",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

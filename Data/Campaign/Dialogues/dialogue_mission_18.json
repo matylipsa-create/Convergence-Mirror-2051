@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_18",
+                      "line":  "La nave Gummy puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_18",
+                      "line":  "Las cargas están preparadas; la ventana de cierre durará menos de dos minutos."
+                  }
+              ],
+    "missionId":  "mission_18",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_18",
+                           "line":  "La distorsión duplica las señales. Confirmen cada carga antes de activar el enlace."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_18",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

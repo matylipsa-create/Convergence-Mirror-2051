@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_04",
+                      "line":  "El único puente hacia la costa está bloqueado por una criatura que atrae a los depredadores."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_04",
+                      "line":  "El puente quedó libre y hallamos coordenadas de evacuación militar."
+                  }
+              ],
+    "missionId":  "mission_04",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_04",
+                           "line":  "El campo gravitatorio crece cerca del núcleo. Disparen cuando pierda el equilibrio."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_04",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

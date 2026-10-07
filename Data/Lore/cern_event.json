@@ -1,0 +1,18 @@
+{
+    "location":  "Complejo CERN",
+    "eventId":  "cern_collapse",
+    "title":  "El colapso del anillo",
+    "uncertainFacts":  [
+                           "No está confirmado si el primer pulso fue accidental.",
+                           "Las voces recibidas podrían proceder de otras líneas temporales."
+                       ],
+    "knownFacts":  [
+                       "El ensayo operó fuera de su ventana estable.",
+                       "La primera brecha apareció en la cámara de contención.",
+                       "Pulsos posteriores conectaron realidades similares.",
+                       "La directora Varela intentó cerrar el anillo desde el centro."
+                   ],
+    "date":  "Día 0",
+    "schemaVersion":  1,
+    "currentObjective":  "Estabilizar la brecha principal y mantener abiertos los corredores de evacuación."
+}

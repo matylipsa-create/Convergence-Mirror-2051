@@ -1,0 +1,40 @@
+{
+    "gambits":  [
+                    {
+                        "priority":  1,
+                        "cooldown":  4,
+                        "condition":  "enemy_distance \u003c 20",
+                        "id":  "gambit_cover_medium",
+                        "action":  "take_cover"
+                    },
+                    {
+                        "priority":  2,
+                        "cooldown":  20,
+                        "condition":  "enemy_group \u003e= 3 AND friendly_distance \u003e 8",
+                        "id":  "gambit_grenade",
+                        "action":  "throw_stun_grenade"
+                    },
+                    {
+                        "priority":  3,
+                        "cooldown":  15,
+                        "condition":  "ally_health \u003c 30 AND medkit_available",
+                        "id":  "gambit_heal",
+                        "action":  "heal_ally"
+                    },
+                    {
+                        "priority":  4,
+                        "cooldown":  6,
+                        "condition":  "enemy_suppressing_ally == true",
+                        "id":  "gambit_suppress",
+                        "action":  "suppress_enemy"
+                    },
+                    {
+                        "priority":  5,
+                        "cooldown":  10,
+                        "condition":  "squad_spread \u003e 25",
+                        "id":  "gambit_regroup",
+                        "action":  "regroup_at_marker"
+                    }
+                ],
+    "schemaVersion":  1
+}

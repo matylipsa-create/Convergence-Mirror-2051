@@ -1,0 +1,66 @@
+{
+    "biomes":  [
+                   {
+                       "vehicles":  [
+                                        "vehicle_agile",
+                                        "vehicle_tank"
+                                    ],
+                       "description":  "Llanuras abiertas y pastizales alterados por esporas.",
+                       "name":  "Pampa Mutada",
+                       "id":  "pampa_mutada",
+                       "hazards":  [
+                                       "baja cobertura",
+                                       "niebla de esporas"
+                                   ]
+                   },
+                   {
+                       "vehicles":  [
+                                        "vehicle_agile"
+                                    ],
+                       "description":  "Monte denso que replica sonidos y señales.",
+                       "name":  "Bosque Ciego",
+                       "id":  "bosque_ciego",
+                       "hazards":  [
+                                       "visibilidad reducida",
+                                       "ecos acústicos"
+                                   ]
+                   },
+                   {
+                       "vehicles":  [
+                                        "vehicle_amphibious"
+                                    ],
+                       "description":  "Muelles y barrios parcialmente anegados.",
+                       "name":  "Costa Hundida",
+                       "id":  "costa_hundida",
+                       "hazards":  [
+                                       "marea cambiante",
+                                       "terreno inestable"
+                                   ]
+                   },
+                   {
+                       "vehicles":  [
+                                        "vehicle_tank"
+                                    ],
+                       "description":  "Barrios evacuados bajo ceniza y polvo industrial.",
+                       "name":  "Ciudad de Ceniza",
+                       "id":  "ciudad_ceniza",
+                       "hazards":  [
+                                       "estructuras débiles",
+                                       "partículas irritantes"
+                                   ]
+                   },
+                   {
+                       "vehicles":  [
+                                        "vehicle_gummy"
+                                    ],
+                       "description":  "Túneles y cámaras de contención deformados por la brecha.",
+                       "name":  "Complejo CERN",
+                       "id":  "complejo_cern",
+                       "hazards":  [
+                                       "bucles espaciales",
+                                       "descargas magnéticas"
+                                   ]
+                   }
+               ],
+    "schemaVersion":  1
+}

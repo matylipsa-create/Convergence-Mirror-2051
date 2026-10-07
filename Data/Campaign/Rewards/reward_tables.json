@@ -1,0 +1,110 @@
+{
+    "rewardRules":  [
+                        {
+                            "basePoints":  500,
+                            "id":  "standard_battle",
+                            "missionTypes":  [
+                                                 "Battle"
+                                             ],
+                            "bonusPerObjective":  100
+                        },
+                        {
+                            "dnaSamples":  2,
+                            "basePoints":  1100,
+                            "id":  "breach_clear",
+                            "missionTypes":  [
+                                                 "Breach"
+                                             ],
+                            "bonusItems":  [
+                                               "rift_cell"
+                                           ]
+                        },
+                        {
+                            "guaranteedRarity":  1,
+                            "basePoints":  1500,
+                            "id":  "boss_clear",
+                            "missionTypes":  [
+                                                 "Boss"
+                                             ]
+                        },
+                        {
+                            "campReputation":  10,
+                            "id":  "survivor_rescue",
+                            "missionTypes":  [
+                                                 "Camp",
+                                                 "Event"
+                                             ],
+                            "survivorsPerRescue":  1
+                        },
+                        {
+                            "id":  "campaign_milestone",
+                            "milestones":  [
+                                               {
+                                                   "missions":  5,
+                                                   "item":  "armor_patch"
+                                               },
+                                               {
+                                                   "missions":  10,
+                                                   "item":  "prototype_cell"
+                                               },
+                                               {
+                                                   "missions":  15,
+                                                   "item":  "vehicle_blueprint_agile"
+                                               },
+                                               {
+                                                   "missions":  20,
+                                                   "item":  "singularity_shard"
+                                               }
+                                           ]
+                        }
+                    ],
+    "currency":  "scrap",
+    "schemaVersion":  1,
+    "itemCatalog":  [
+                        {
+                            "category":  "ammunition",
+                            "description":  "Munición estándar.",
+                            "id":  "ammo_basic"
+                        },
+                        {
+                            "category":  "medical",
+                            "description":  "Botiquín de campo.",
+                            "id":  "medkit_small"
+                        },
+                        {
+                            "category":  "anomaly_component",
+                            "description":  "Celda recuperada de una brecha.",
+                            "id":  "rift_cell"
+                        },
+                        {
+                            "category":  "blueprint",
+                            "description":  "Plano de conversión anfibia.",
+                            "id":  "vehicle_blueprint_amphibious"
+                        },
+                        {
+                            "category":  "blueprint",
+                            "description":  "Plano de la moto hover.",
+                            "id":  "vehicle_blueprint_agile"
+                        },
+                        {
+                            "category":  "vehicle_upgrade",
+                            "description":  "Módulo de protección contra anomalías.",
+                            "id":  "phase_shield"
+                        },
+                        {
+                            "category":  "upgrade",
+                            "description":  "Placas de protección reparables.",
+                            "id":  "armor_patch"
+                        },
+                        {
+                            "category":  "anomaly_component",
+                            "description":  "Celda energética experimental.",
+                            "id":  "prototype_cell"
+                        },
+                        {
+                            "category":  "campaign_milestone",
+                            "description":  "Fragmento sellado del núcleo.",
+                            "id":  "singularity_shard"
+                        }
+                    ]
+}

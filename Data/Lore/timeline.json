@@ -1,0 +1,41 @@
+{
+    "events":  [
+                   {
+                       "title":  "La señal imposible",
+                       "description":  "Observatorios registran pulsos sincronizados en varios continentes.",
+                       "day":  -30,
+                       "id":  "t_minus_30d"
+                   },
+                   {
+                       "title":  "Ensayo de contención",
+                       "description":  "El CERN inicia una prueba de alta energía con lecturas fuera de tolerancia.",
+                       "day":  -1,
+                       "id":  "t_minus_1d"
+                   },
+                   {
+                       "title":  "Colapso del anillo",
+                       "description":  "Una inversión del campo abre una brecha y superpone realidades cercanas.",
+                       "day":  0,
+                       "id":  "t_zero"
+                   },
+                   {
+                       "title":  "Primeros corredores",
+                       "description":  "Los supervivientes establecen rutas seguras usando repetidores y balizas.",
+                       "day":  3,
+                       "id":  "t_plus_3d"
+                   },
+                   {
+                       "title":  "Señal desde la pampa",
+                       "description":  "Un equipo civil detecta una transmisión originada dentro del complejo.",
+                       "day":  14,
+                       "id":  "t_plus_14d"
+                   },
+                   {
+                       "title":  "Operación de cierre",
+                       "description":  "La directora Varela transmite un protocolo para estabilizar la brecha.",
+                       "day":  21,
+                       "id":  "t_plus_21d"
+                   }
+               ],
+    "schemaVersion":  1
+}

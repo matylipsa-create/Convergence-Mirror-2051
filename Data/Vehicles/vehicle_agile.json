@@ -1,0 +1,31 @@
+{
+    "terrains":  [
+                     "land",
+                     "water"
+                 ],
+    "slots":  {
+                  "armor":  2,
+                  "weapons":  2,
+                  "gadgets":  2,
+                  "engine":  2,
+                  "shield":  1
+              },
+    "baseStats":  {
+                      "armor":  32,
+                      "firepower":  45,
+                      "speed":  96,
+                      "shield":  24
+                  },
+    "name":  "Moto Hover",
+    "type":  "agile",
+    "customization":  {
+                          "colorPrimary":  "#D68B32",
+                          "frameShape":  "light",
+                          "stabilizerShape":  "dual",
+                          "decal":  null,
+                          "colorSecondary":  "#333A42"
+                      },
+    "role":  "Reconocimiento rápido y recuperación de objetivos.",
+    "schemaVersion":  1,
+    "vehicleId":  "vehicle_agile"
+}

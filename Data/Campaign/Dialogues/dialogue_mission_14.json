@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_14",
+                      "line":  "La colonia dejó de responder. Revisá las casas marcadas y buscá señales de evacuación."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_14",
+                      "line":  "Cuatro supervivientes salieron de sus refugios cuando cesaron los ecos."
+                  }
+              ],
+    "missionId":  "mission_14",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_14",
+                           "line":  "Encontramos rastros recientes en el sótano. La colonia se está ocultando."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_14",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

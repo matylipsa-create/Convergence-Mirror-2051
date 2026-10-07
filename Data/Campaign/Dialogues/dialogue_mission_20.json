@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_20",
+                      "line":  "La brecha colapsa sobre la cámara. Protegé al equipo hasta que Varela active el cierre manual."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_20",
+                      "line":  "El CERN quedó en silencio, pero otras señales siguen activas. La supervivencia recién empieza."
+                  }
+              ],
+    "missionId":  "mission_20",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_20",
+                           "line":  "El núcleo perdió estabilidad. Mantengan distancia y sigan la cuenta regresiva."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_20",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

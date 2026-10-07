@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_02",
+                      "line":  "Un convoy quedó atrapado entre dos cortes de ruta. Eliminá la amenaza y mantené abierto el corredor."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_02",
+                      "line":  "El convoy llegó al refugio y confirmó actividad extraña sobre el bosque."
+                  }
+              ],
+    "missionId":  "mission_02",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_02",
+                           "line":  "El convoy recibió la señal. Cubran la salida hasta que cruce el último vehículo."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_02",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

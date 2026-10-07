@@ -1,0 +1,60 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  2620
+                    },
+    "difficulty":  5,
+    "anomalies":  [
+                      "time_dilation",
+                      "gravity_shear",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "boss_singularity",
+                           "isOptional":  false,
+                           "id":  "obj_20_primary",
+                           "type":  "defeat"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_20_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  "boss_singularity",
+    "vehicleReward":  null,
+    "waveCount":  3,
+    "weather":  "rift_storm",
+    "description":  "La brecha colapsa sobre la cÃ¡mara. ProtegÃ© al equipo hasta que Varela active el cierre manual.",
+    "missionId":  "mission_20",
+    "rewards":  {
+                    "currency":  580,
+                    "rarities":  1,
+                    "survivors":  0,
+                    "points":  2600,
+                    "dnaSamples":  4,
+                    "items":  [
+                                  "rift_cell"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_19"
+                      ],
+    "timeOfDay":  "dawn",
+    "missionName":  "Cierre del CERN",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_20",
+    "missionType":  "Boss",
+    "enemyTypes":  [
+                       "rift_stalker",
+                       "rift_brute",
+                       "void_howler"
+                   ],
+    "enemyCount":  20,
+    "schemaVersion":  1
+}

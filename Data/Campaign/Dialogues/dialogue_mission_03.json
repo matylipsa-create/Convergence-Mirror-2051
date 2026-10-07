@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_03",
+                      "line":  "Dos repetidores pueden devolver la comunicación al valle. En el bosque los ecos llegan antes que los sonidos."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_03",
+                      "line":  "La señal se restableció; la respuesta lleva el sello de una instalación del CERN."
+                  }
+              ],
+    "missionId":  "mission_03",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_03",
+                           "line":  "Ignoren las voces falsas y sigan las marcas del mapa. Falta un repetidor."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_03",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

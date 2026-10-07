@@ -1,0 +1,40 @@
+{
+    "skills":  [
+                   {
+                       "id":  "skill_swat_cover",
+                       "name":  "Actuar como SWAT",
+                       "description":  "Coordina cobertura media y reduce la exposición del escuadrón.",
+                       "effect":  {
+                                      "durationSeconds":  6,
+                                      "damageReduction":  0.25
+                                  },
+                       "cooldown":  30,
+                       "cost":  50,
+                       "target":  "squad"
+                   },
+                   {
+                       "id":  "skill_field_medic",
+                       "name":  "Protocolo de triage",
+                       "description":  "Prioriza al aliado más herido y usa un botiquín disponible.",
+                       "effect":  {
+                                      "minimumHealthPercent":  30
+                                  },
+                       "cooldown":  45,
+                       "cost":  35,
+                       "target":  "lowest_health_ally"
+                   },
+                   {
+                       "id":  "skill_breach_scan",
+                       "name":  "Lectura de fase",
+                       "description":  "Marca anclas y focos de energía de una brecha cercana.",
+                       "effect":  {
+                                      "durationSeconds":  12,
+                                      "radiusMeters":  35
+                                  },
+                       "cooldown":  60,
+                       "cost":  40,
+                       "target":  "nearby_anomaly"
+                   }
+               ],
+    "schemaVersion":  1
+}

@@ -1,0 +1,86 @@
+{
+    "bossTypes":  [
+                      {
+                          "id":  "boss_warden",
+                          "name":  "Guardián del Puente",
+                          "health":  900,
+                          "arena":  "puente_hundido",
+                          "weakness":  "gravity_stagger",
+                          "minionTypes":  [
+                                              "predator_hunter",
+                                              "rift_brute"
+                                          ],
+                          "phases":  [
+                                         "shielded_charge",
+                                         "gravity_stagger",
+                                         "exposed_core"
+                                     ]
+                      },
+                      {
+                          "id":  "boss_cern_guardian",
+                          "name":  "Guardián de Contención",
+                          "health":  1200,
+                          "arena":  "cern_service_ring",
+                          "weakness":  "relay_shutdown",
+                          "minionTypes":  [
+                                              "cern_sentinel",
+                                              "elite_enforcer"
+                                          ],
+                          "phases":  [
+                                         "looped_corridor",
+                                         "relay_shield",
+                                         "core_exposure"
+                                     ]
+                      },
+                      {
+                          "id":  "boss_stormmother",
+                          "name":  "Madre de la Tormenta",
+                          "health":  1500,
+                          "arena":  "pampa_storm_front",
+                          "weakness":  "grounded_core",
+                          "minionTypes":  [
+                                              "void_howler",
+                                              "rift_stalker"
+                                          ],
+                          "phases":  [
+                                         "lightning_field",
+                                         "charged_hunt",
+                                         "grounded_core"
+                                     ]
+                      },
+                      {
+                          "id":  "boss_architect",
+                          "name":  "La Arquitecta",
+                          "health":  1700,
+                          "arena":  "cern_control_chamber",
+                          "weakness":  "severed_link",
+                          "minionTypes":  [
+                                              "elite_enforcer",
+                                              "cern_sentinel"
+                                          ],
+                          "phases":  [
+                                         "remote_defense",
+                                         "spatial_loop",
+                                         "severed_link"
+                                     ]
+                      },
+                      {
+                          "id":  "boss_singularity",
+                          "name":  "Singularidad",
+                          "health":  2200,
+                          "arena":  "cern_final_chamber",
+                          "weakness":  "stabilizer_charges",
+                          "minionTypes":  [
+                                              "rift_stalker",
+                                              "rift_brute",
+                                              "void_howler"
+                                          ],
+                          "phases":  [
+                                         "pull",
+                                         "fracture",
+                                         "collapse_window"
+                                     ]
+                      }
+                  ],
+    "schemaVersion":  1
+}

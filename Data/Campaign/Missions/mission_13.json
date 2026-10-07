@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  1780
+                    },
+    "difficulty":  4,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  2,
+                           "target":  "vehicle_blueprints",
+                           "isOptional":  false,
+                           "id":  "obj_13_primary",
+                           "type":  "recover"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_13_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  "vehicle_agile",
+    "waveCount":  2,
+    "weather":  "clear",
+    "description":  "Los planos de la moto hover estÃ¡n en el taller de Varela. Recuperalos y probÃ¡ el vehÃ­culo en la salida.",
+    "missionId":  "mission_13",
+    "rewards":  {
+                    "currency":  405,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  1795,
+                    "dnaSamples":  3,
+                    "items":  [
+                                  "vehicle_blueprint_agile"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_12"
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "El Taller de Varela",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_13",
+    "missionType":  "Bonus",
+    "enemyTypes":  [
+                       "cern_sentinel",
+                       "elite_enforcer"
+                   ],
+    "enemyCount":  9,
+    "schemaVersion":  1
+}
