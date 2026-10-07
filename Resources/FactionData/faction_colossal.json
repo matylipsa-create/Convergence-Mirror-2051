@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "factionId": "colossal",
+  "displayName": "Colosales",
+  "displayNameEs": "Colosales",
+  "hostile": true,
+  "recruitmentCost": 0,
+  "trainingTime": 0,
+  "maxPerCamp": 0,
+  "description": "Entidades masivas del multiverso. No reclutables. Jefes de zona."
+}
