@@ -43,20 +43,21 @@ namespace Sinerys.Vision.Campaign
 
         private void BuildCampaignMap()
         {
-            var campaign = JSONSyncManager.Instance?.Campaign;
-            if (campaign == null)
+            var syncManager = JSONSyncManager.Instance;
+            if (syncManager == null)
             {
-                GD.PrintErr("[CampaignManager] Campaign data is unavailable.");
+                GD.PrintErr("[CampaignManager] JSONSyncManager is not available.");
                 return;
             }
 
+            var campaign = syncManager.Campaign;
             if (campaign.Nodes.Count > 0)
             {
                 foreach (var nodeData in campaign.Nodes)
                 {
                     var mission = nodeData.MissionId == null
                         ? null
-                        : JSONSyncManager.Instance.GetMissionByCampaignId(nodeData.MissionId);
+                        : syncManager.GetMissionByCampaignId(nodeData.MissionId);
                     var node = new CampaignNode
                     {
                         Id = nodeData.Id,
