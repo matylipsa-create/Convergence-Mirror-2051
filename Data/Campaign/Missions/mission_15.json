@@ -29,7 +29,7 @@
     "vehicleReward":  null,
     "waveCount":  3,
     "weather":  "indoor_storm",
-    "description":  "Cuatro relÃ©s mantienen abierto el anillo. DesactivÃ¡ la contenciÃ³n y abrÃ­ una ventana para el equipo tÃ©cnico.",
+    "description":  "Cuatro relés mantienen abierto el anillo. Desactivá la contención y abrí una ventana para el equipo técnico.",
     "missionId":  "mission_15",
     "rewards":  {
                     "currency":  455,

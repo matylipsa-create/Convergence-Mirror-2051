@@ -7,12 +7,17 @@ namespace Sinerys.Vision.Campaign
 {
     public enum CampaignNodeType
     {
+        Start,
         Story,
         Combat,
         Boss,
+        Event,
+        Shop,
+        Camp,
+        Breach,
+        Bonus,
         VehicleBonus,
         GummyShip,
-        Shop,
         Hub
     }
 
@@ -23,6 +28,7 @@ namespace Sinerys.Vision.Campaign
         [Signal] public delegate void NodeSelectedEventHandler(int nodeId);
         [Signal] public delegate void CampaignProgressEventHandler(int completed, int total);
         [Signal] public delegate void MapReadyEventHandler();
+        [Signal] public delegate void CampaignMapUpdatedEventHandler();
 
         public Godot.Collections.Dictionary<int, CampaignNode> Nodes { get; private set; } = new();
         public int CurrentNodeId { get; private set; } = 0;
@@ -37,44 +43,104 @@ namespace Sinerys.Vision.Campaign
 
         private void BuildCampaignMap()
         {
-            var missions = JSONSyncManager.Instance?.GetAllMissions();
-            if (missions == null || missions.Count == 0)
+            var campaign = JSONSyncManager.Instance?.Campaign;
+            if (campaign == null)
             {
-                GD.PrintErr("[CampaignManager] No missions found in JSON data.");
+                GD.PrintErr("[CampaignManager] Campaign data is unavailable.");
                 return;
             }
 
-            for (int i = 0; i < missions.Count; i++)
+            if (campaign.Nodes.Count > 0)
             {
-                var m = missions[i];
-                var nodeType = m.Type switch
+                foreach (var nodeData in campaign.Nodes)
                 {
-                    "boss" => CampaignNodeType.Boss,
-                    "vehicle" => CampaignNodeType.VehicleBonus,
-                    "gummy_ship" => CampaignNodeType.GummyShip,
-                    "story" => CampaignNodeType.Story,
-                    "hub" => CampaignNodeType.Hub,
-                    _ => CampaignNodeType.Combat
-                };
+                    var mission = nodeData.MissionId == null
+                        ? null
+                        : JSONSyncManager.Instance.GetMissionByCampaignId(nodeData.MissionId);
+                    var node = new CampaignNode
+                    {
+                        Id = nodeData.Id,
+                        Name = nodeData.Name,
+                        Type = GetNodeType(nodeData.Type, mission),
+                        MapPosition = new Vector2I(nodeData.MapPosition.X, nodeData.MapPosition.Y),
+                        IsUnlocked = nodeData.IsUnlocked,
+                        IsCompleted = nodeData.IsCompleted,
+                        MissionId = nodeData.MissionId ?? ""
+                    };
 
+                    foreach (var connectionId in nodeData.Connections)
+                        node.Connections.Add(connectionId);
+
+                    Nodes[node.Id] = node;
+                }
+
+                foreach (var node in Nodes.Values)
+                {
+                    foreach (var connectionId in node.Connections)
+                    {
+                        if (!Nodes.ContainsKey(connectionId))
+                            GD.PushError($"[CampaignManager] Node {node.Id} references missing node {connectionId}.");
+                    }
+                }
+
+                return;
+            }
+
+            BuildCampaignMapFromMissions(campaign.Missions);
+        }
+
+        private void BuildCampaignMapFromMissions(IReadOnlyList<MissionData> missions)
+        {
+            if (missions.Count == 0)
+            {
+                GD.PrintErr("[CampaignManager] Campaign has no nodes or missions.");
+                return;
+            }
+
+            for (var index = 0; index < missions.Count; index++)
+            {
+                var mission = missions[index];
                 var node = new CampaignNode
                 {
-                    Id = m.Id,
-                    Name = m.Name,
-                    Type = nodeType,
-                    MapPosition = new Vector2I(m.MapX, m.MapY),
-                    IsUnlocked = m.IsUnlocked,
-                    IsCompleted = m.IsCompleted,
-                    MissionId = m.Id.ToString()
+                    Id = mission.Id,
+                    Name = mission.Name,
+                    Type = GetNodeType(mission.Type, mission),
+                    MapPosition = new Vector2I(mission.MapX, mission.MapY),
+                    IsUnlocked = mission.IsUnlocked,
+                    IsCompleted = mission.IsCompleted,
+                    MissionId = string.IsNullOrEmpty(mission.MissionId)
+                        ? mission.Id.ToString()
+                        : mission.MissionId
                 };
 
-                if (i + 1 < missions.Count)
-                    node.Connections.Add(missions[i + 1].Id);
-                if (m.HasVehicleBonus && i + 2 < missions.Count)
-                    node.Connections.Add(missions[i + 2].Id);
+                if (index + 1 < missions.Count)
+                    node.Connections.Add(missions[index + 1].Id);
 
                 Nodes[node.Id] = node;
             }
+        }
+
+        private static CampaignNodeType GetNodeType(string type, MissionData? mission = null)
+        {
+            return type switch
+            {
+                "Start" => CampaignNodeType.Start,
+                "Battle" => CampaignNodeType.Combat,
+                "Boss" => CampaignNodeType.Boss,
+                "Event" => CampaignNodeType.Event,
+                "Shop" => CampaignNodeType.Shop,
+                "Camp" => CampaignNodeType.Camp,
+                "Breach" => CampaignNodeType.Breach,
+                "Bonus" when mission?.VehicleType == "vehicle_gummy" => CampaignNodeType.GummyShip,
+                "Bonus" => CampaignNodeType.VehicleBonus,
+                "boss" => CampaignNodeType.Boss,
+                "vehicle" when mission?.VehicleType == "vehicle_gummy" => CampaignNodeType.GummyShip,
+                "vehicle" => CampaignNodeType.VehicleBonus,
+                "gummy_ship" => CampaignNodeType.GummyShip,
+                "story" => CampaignNodeType.Story,
+                "hub" => CampaignNodeType.Hub,
+                _ => CampaignNodeType.Combat
+            };
         }
 
         public CampaignNode? GetNode(int id)
@@ -96,44 +162,115 @@ namespace Sinerys.Vision.Campaign
             EmitSignal(SignalName.NodeSelected, nodeId);
             GD.Print($"[CampaignManager] Node selected: {node.Name} (type={node.Type})");
 
+            if (node.Type == CampaignNodeType.Start)
+            {
+                CompleteMapNode(node);
+                JSONSyncManager.Instance?.CompleteCampaignNode(nodeId);
+                return;
+            }
+
             switch (node.Type)
             {
                 case CampaignNodeType.Combat:
                 case CampaignNodeType.Boss:
-                    GlobalManager.Instance.StartMission(node.Id);
-                    SceneTransitionManager.Instance.TransitionToMission(node.Id);
+                case CampaignNodeType.Breach:
+                    StartCampaignMission(node);
                     break;
                 case CampaignNodeType.VehicleBonus:
+                    CompleteOptionalNode(node);
                     GlobalManager.Instance.StartVehicleBonus();
                     SceneTransitionManager.Instance.TransitionToVehicleBonus();
                     break;
                 case CampaignNodeType.GummyShip:
+                    CompleteOptionalNode(node);
                     GlobalManager.Instance.StartGummyShip();
                     SceneTransitionManager.Instance.TransitionToGummyShip();
                     break;
                 case CampaignNodeType.Story:
+                case CampaignNodeType.Event:
+                case CampaignNodeType.Shop:
+                case CampaignNodeType.Camp:
                 case CampaignNodeType.Hub:
-                    GD.Print($"[CampaignManager] Entering story/hub node: {node.Name}");
+                    var mission = GetMissionForNode(node);
+                    if (mission != null && mission.EnemyTypes.Count > 0)
+                    {
+                        StartCampaignMission(node);
+                    }
+                    else
+                    {
+                        CompleteOptionalNode(node);
+                    }
                     break;
             }
         }
 
-        public void CompleteNode(int nodeId)
+        private void CompleteOptionalNode(CampaignNode node)
         {
-            var node = GetNode(nodeId);
-            if (node == null) return;
-            node.IsCompleted = true;
-            JSONSyncManager.Instance?.SetMissionCompleted(nodeId, true);
+            var mission = GetMissionForNode(node);
+            if (mission != null)
+                JSONSyncManager.Instance?.SetMissionCompleted(mission.Id, true);
+            else
+                JSONSyncManager.Instance?.CompleteCampaignNode(node.Id);
 
-            foreach (var connId in node.Connections)
+            CompleteMapNode(node);
+            GD.Print($"[CampaignManager] Node {node.Id} completed — {node.Name}.");
+        }
+
+        private void StartCampaignMission(CampaignNode node)
+        {
+            var mission = GetMissionForNode(node);
+            if (mission == null)
             {
-                var conn = GetNode(connId);
-                if (conn != null) conn.IsUnlocked = true;
+                GD.PushError($"[CampaignManager] Node {node.Id} has no valid mission '{node.MissionId}'.");
+                return;
+            }
+
+            GlobalManager.Instance.StartMission(mission.Id);
+            SceneTransitionManager.Instance.TransitionToMission(mission.Id);
+        }
+
+        private MissionData? GetMissionForNode(CampaignNode node)
+        {
+            var syncManager = JSONSyncManager.Instance;
+            if (syncManager == null) return null;
+
+            var mission = syncManager.GetMissionByCampaignId(node.MissionId);
+            if (mission != null) return mission;
+
+            return int.TryParse(node.MissionId, out var missionIndex)
+                ? syncManager.GetMission(missionIndex)
+                : null;
+        }
+
+        public void CompleteNode(int missionId)
+        {
+            var mission = JSONSyncManager.Instance?.GetMission(missionId);
+            var campaignNodeId = mission != null && int.TryParse(mission.CampaignNode, out var parsedNodeId)
+                ? parsedNodeId
+                : missionId;
+            var node = GetNode(campaignNodeId);
+            if (node == null) return;
+
+            node.IsCompleted = true;
+            JSONSyncManager.Instance?.SetMissionCompleted(missionId, true);
+            CompleteMapNode(node);
+
+            GD.Print($"[CampaignManager] Node {campaignNodeId} completed — {Nodes.Values.Count(n => n.IsCompleted)}/{Nodes.Count} total.");
+        }
+
+        private void CompleteMapNode(CampaignNode node)
+        {
+            node.IsCompleted = true;
+            foreach (var connectionId in node.Connections)
+            {
+                var connectedNode = GetNode(connectionId);
+                if (connectedNode != null)
+                    connectedNode.IsUnlocked = true;
             }
 
             int completed = Nodes.Values.Count(n => n.IsCompleted);
             EmitSignal(SignalName.CampaignProgress, completed, Nodes.Count);
-            GD.Print($"[CampaignManager] Node {nodeId} completed — {completed}/{Nodes.Count} total.");
+            EmitSignal(SignalName.CampaignMapUpdated);
         }
 
         public float GetProgress()

@@ -5,7 +5,7 @@
     "version":  "1.0.0",
     "startNodeId":  1,
     "totalMissions":  20,
-    "campaignName":  "Can You Survive - CampaÃ±a Principal",
+    "campaignName":  "Can You Survive - Campaña Principal",
     "missions":  [
                      {
                          "mapY":  590,
@@ -60,9 +60,9 @@
                          "weather":  "clear",
                          "mapX":  205,
                          "reward":  "mission_01_rewards",
-                         "description":  "La seÃ±al viene del puesto de la ruta. EncontrÃ¡ la baliza y revisÃ¡ si queda alguien con vida.",
+                         "description":  "La señal viene del puesto de la ruta. Encontrá la baliza y revisá si queda alguien con vida.",
                          "vehicleType":  "",
-                         "isUnlocked":  true,
+                         "isUnlocked":  false,
                          "mapScene":  "",
                          "anomalies":  [
 
@@ -130,7 +130,7 @@
                          "weather":  "windy",
                          "mapX":  310,
                          "reward":  "mission_02_rewards",
-                         "description":  "Un convoy quedÃ³ atrapado entre dos cortes de ruta. EliminÃ¡ la amenaza y mantenÃ© abierto el corredor.",
+                         "description":  "Un convoy quedó atrapado entre dos cortes de ruta. Eliminá la amenaza y mantené abierto el corredor.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -201,7 +201,7 @@
                          "weather":  "fog",
                          "mapX":  415,
                          "reward":  "mission_03_rewards",
-                         "description":  "Dos repetidores pueden devolver la comunicaciÃ³n al valle. En el bosque los ecos llegan antes que los sonidos.",
+                         "description":  "Dos repetidores pueden devolver la comunicación al valle. En el bosque los ecos llegan antes que los sonidos.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -272,7 +272,7 @@
                          "weather":  "rain",
                          "mapX":  520,
                          "reward":  "mission_04_rewards",
-                         "description":  "El Ãºnico puente hacia la costa estÃ¡ bloqueado por una criatura que atrae a los depredadores.",
+                         "description":  "El único puente hacia la costa está bloqueado por una criatura que atrae a los depredadores.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -343,7 +343,7 @@
                          "weather":  "ashfall",
                          "mapX":  730,
                          "reward":  "mission_05_rewards",
-                         "description":  "El humo cubre un refugio improvisado. EncontrÃ¡ a sus habitantes y escoltalos hasta la zona segura.",
+                         "description":  "El humo cubre un refugio improvisado. Encontrá a sus habitantes y escoltalos hasta la zona segura.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -413,7 +413,7 @@
                          "weather":  "clear",
                          "mapX":  940,
                          "reward":  "mission_06_rewards",
-                         "description":  "Una mÃ©dica quedÃ³ aislada en la clÃ­nica. RecuperÃ¡ los medicamentos y guiala a la salida.",
+                         "description":  "Una médica quedó aislada en la clínica. Recuperá los medicamentos y guiala a la salida.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -484,7 +484,7 @@
                          "weather":  "clear",
                          "mapX":  1045,
                          "reward":  "mission_07_rewards",
-                         "description":  "Una caravana neutral ofrece repuestos en un cruce protegido. AsegurÃ¡ el perÃ­metro y negociÃ¡.",
+                         "description":  "Una caravana neutral ofrece repuestos en un cruce protegido. Asegurá el perímetro y negociá.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -554,7 +554,7 @@
                          "weather":  "storm",
                          "mapX":  1150,
                          "reward":  "mission_08_rewards",
-                         "description":  "Una brecha se abre sobre el rompeolas. InstalÃ¡ tres anclas antes de que el pulso alcance el puerto.",
+                         "description":  "Una brecha se abre sobre el rompeolas. Instalá tres anclas antes de que el pulso alcance el puerto.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -626,7 +626,7 @@
                          "weather":  "indoor_storm",
                          "mapX":  1255,
                          "reward":  "mission_09_rewards",
-                         "description":  "La seÃ±al del CERN repite una orden de evacuaciÃ³n. EntrÃ¡ al anillo de servicio y localizÃ¡ al emisor.",
+                         "description":  "La señal del CERN repite una orden de evacuación. Entrá al anillo de servicio y localizá al emisor.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -698,7 +698,7 @@
                          "weather":  "fog",
                          "mapX":  1360,
                          "reward":  "mission_10_rewards",
-                         "description":  "Un equipo cientÃ­fico transmite desde el lÃ­mite del bosque. RespondÃ© antes de que la seÃ±al se apague.",
+                         "description":  "Un equipo científico transmite desde el límite del bosque. Respondé antes de que la señal se apague.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -769,7 +769,7 @@
                          "weather":  "tide",
                          "mapX":  1570,
                          "reward":  "mission_11_rewards",
-                         "description":  "La estaciÃ³n de bombeo mantiene seca la ruta. DefendÃ© sus vÃ¡lvulas hasta completar el drenaje.",
+                         "description":  "La estación de bombeo mantiene seca la ruta. Defendé sus válvulas hasta completar el drenaje.",
                          "vehicleType":  "vehicle_amphibious",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -840,7 +840,7 @@
                          "weather":  "lightning",
                          "mapX":  1675,
                          "reward":  "mission_12_rewards",
-                         "description":  "La tormenta converge sobre la presa y sigue cada seÃ±al elÃ©ctrica. DerribÃ¡ a la criatura que la dirige.",
+                         "description":  "La tormenta converge sobre la presa y sigue cada señal eléctrica. Derribá a la criatura que la dirige.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -911,7 +911,7 @@
                          "weather":  "clear",
                          "mapX":  1780,
                          "reward":  "mission_13_rewards",
-                         "description":  "Los planos de la moto hover estÃ¡n en el taller de Varela. Recuperalos y probÃ¡ el vehÃ­culo en la salida.",
+                         "description":  "Los planos de la moto hover están en el taller de Varela. Recuperalos y probá el vehículo en la salida.",
                          "vehicleType":  "vehicle_agile",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -982,7 +982,7 @@
                          "weather":  "ashfall",
                          "mapX":  1990,
                          "reward":  "mission_14_rewards",
-                         "description":  "La colonia dejÃ³ de responder. RevisÃ¡ las casas marcadas y buscÃ¡ seÃ±ales de evacuaciÃ³n.",
+                         "description":  "La colonia dejó de responder. Revisá las casas marcadas y buscá señales de evacuación.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1054,7 +1054,7 @@
                          "weather":  "indoor_storm",
                          "mapX":  2095,
                          "reward":  "mission_15_rewards",
-                         "description":  "Cuatro relÃ©s mantienen abierto el anillo. DesactivÃ¡ la contenciÃ³n y abrÃ­ una ventana para el equipo tÃ©cnico.",
+                         "description":  "Cuatro relés mantienen abierto el anillo. Desactivá la contención y abrí una ventana para el equipo técnico.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1127,7 +1127,7 @@
                          "weather":  "indoor_storm",
                          "mapX":  2200,
                          "reward":  "mission_16_rewards",
-                         "description":  "La directora Varela sigue dentro de la cÃ¡mara. Su armadura estÃ¡ conectada a la brecha; separala del nÃºcleo.",
+                         "description":  "La directora Varela sigue dentro de la cámara. Su armadura está conectada a la brecha; separala del núcleo.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1199,7 +1199,7 @@
                          "weather":  "windy",
                          "mapX":  2305,
                          "reward":  "mission_17_rewards",
-                         "description":  "La brecha atrajo criaturas al valle. EscoltÃ¡ el convoy hasta la estaciÃ³n de radio.",
+                         "description":  "La brecha atrajo criaturas al valle. Escoltá el convoy hasta la estación de radio.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1271,7 +1271,7 @@
                          "weather":  "rift_storm",
                          "mapX":  2410,
                          "reward":  "mission_18_rewards",
-                         "description":  "La nave Gummy puede alcanzar el centro de la brecha. InstalÃ¡ cargas mientras el piloto mantiene posiciÃ³n.",
+                         "description":  "La nave Gummy puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
                          "vehicleType":  "vehicle_gummy",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1345,7 +1345,7 @@
                          "weather":  "rift_storm",
                          "mapX":  2515,
                          "reward":  "mission_19_rewards",
-                         "description":  "El equipo tÃ©cnico necesita cuatro conductos para canalizar el cierre. MantenÃ© despejada la plataforma exterior.",
+                         "description":  "El equipo técnico necesita cuatro conductos para canalizar el cierre. Mantené despejada la plataforma exterior.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1419,7 +1419,7 @@
                          "weather":  "rift_storm",
                          "mapX":  2620,
                          "reward":  "mission_20_rewards",
-                         "description":  "La brecha colapsa sobre la cÃ¡mara. ProtegÃ© al equipo hasta que Varela active el cierre manual.",
+                         "description":  "La brecha colapsa sobre la cámara. Protegé al equipo hasta que Varela active el cierre manual.",
                          "vehicleType":  "",
                          "isUnlocked":  false,
                          "mapScene":  "",
@@ -1452,7 +1452,7 @@
                                           "x":  100
                                       },
                       "type":  "Start",
-                      "name":  "Punto de InserciÃ³n",
+                      "name":  "Punto de Inserción",
                       "connections":  [
                                           2,
                                           3
@@ -1483,7 +1483,7 @@
                                           "x":  310
                                       },
                       "type":  "Event",
-                      "name":  "SeÃ±al en la Niebla",
+                      "name":  "Señal en la Niebla",
                       "connections":  [
                                           4
                                       ]
@@ -1575,7 +1575,7 @@
                                           "x":  940
                                       },
                       "type":  "Event",
-                      "name":  "ClÃ­nica del Valle",
+                      "name":  "Clínica del Valle",
                       "connections":  [
                                           10
                                       ]
@@ -1635,8 +1635,8 @@
                                           "y":  500,
                                           "x":  1360
                                       },
-                      "type":  "Bonus",
-                      "name":  "NÃºcleo de Tormenta",
+                      "type":  "Event",
+                      "name":  "Núcleo de Tormenta",
                       "connections":  [
                                           14,
                                           15
@@ -1681,8 +1681,8 @@
                                           "y":  410,
                                           "x":  1675
                                       },
-                      "type":  "Battle",
-                      "name":  "EstaciÃ³n de Bombeo",
+                      "type":  "Boss",
+                      "name":  "Estación de Bombeo",
                       "connections":  [
                                           17
                                       ]
@@ -1696,7 +1696,7 @@
                                           "y":  500,
                                           "x":  1780
                                       },
-                      "type":  "Boss",
+                      "type":  "Bonus",
                       "name":  "Guarida de la Tormenta",
                       "connections":  [
                                           18,
@@ -1758,7 +1758,7 @@
                                           "y":  500,
                                           "x":  2200
                                       },
-                      "type":  "Bonus",
+                      "type":  "Boss",
                       "name":  "Plataforma de Prueba",
                       "connections":  [
                                           23
@@ -1773,8 +1773,8 @@
                                           "y":  590,
                                           "x":  2305
                                       },
-                      "type":  "Breach",
-                      "name":  "CÃ¡mara de ContenciÃ³n",
+                      "type":  "Camp",
+                      "name":  "Cámara de Contención",
                       "connections":  [
                                           23
                                       ]
@@ -1788,8 +1788,8 @@
                                           "y":  680,
                                           "x":  2410
                                       },
-                      "type":  "Boss",
-                      "name":  "EstaciÃ³n de EvacuaciÃ³n",
+                      "type":  "Breach",
+                      "name":  "Estación de Evacuación",
                       "connections":  [
                                           24
                                       ]
@@ -1819,7 +1819,7 @@
                                           "x":  2620
                                       },
                       "type":  "Boss",
-                      "name":  "CÃ¡mara Final",
+                      "name":  "Cámara Final",
                       "connections":  [
 
                                       ]
