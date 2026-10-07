@@ -1,0 +1,26 @@
+{
+  "locale": "es-AR",
+  "strings": {
+    "menu.start": "Empezar",
+    "menu.continue": "Continuar",
+    "menu.settings": "Configuración",
+    "menu.quit": "Salir",
+    "settings.language": "Idioma",
+    "settings.graphics": "Gráficos",
+    "settings.audio": "Audio",
+    "settings.controls": "Controles",
+    "settings.apply": "Aplicar",
+    "mission.1.title": "Primer contacto",
+    "mission.1.description": "Encontrá la baliza y revisá si queda alguien con vida.",
+    "mission.2.title": "Ecos en la niebla",
+    "mission.2.description": "Seguí la señal entre los ecos del bosque.",
+    "mission.3.title": "Costa hundida",
+    "mission.3.description": "Rescatá al equipo antes de que suba la marea.",
+    "mission.4.title": "Ciudad de ceniza",
+    "mission.4.description": "Asegurá el refugio y recuperá suministros.",
+    "mission.5.title": "Zona de exclusión",
+    "mission.5.description": "Llegá al complejo y cortá la transmisión.",
+    "npc.medic.name": "Médica",
+    "npc.scout.name": "Explorador"
+  }
+}
