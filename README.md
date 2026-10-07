@@ -8,6 +8,7 @@ Can You Survive is a Godot 4.7 / .NET 8 survival-action prototype built around a
 - .NET: 8.0
 - Language: C#
 - Project file: `ConquerOfDarkness.csproj`
+- Renderer: Godot Compatibility (OpenGL), selected to preserve broad hardware support.
 
 ## Core design pillars
 
@@ -35,6 +36,7 @@ This approach prevents unnecessary scene and system loading from bloating memory
 - `CampRecruitmentAndTrainingDirector.cs`: camp civilian recruitment and unit training logic.
 - `RegionalMutatorRegistry.cs`: world-region real-world mapping with distortion and audio tags.
 - `FactionConsequencesResolver.cs`: local trust and geopolitical consequence resolution.
+- `AdaptiveGraphicsManager.cs`: adapter-class-based quality ceiling and runtime frame-time scaling.
 
 ## Project structure
 
@@ -121,6 +123,19 @@ dotnet build "ConquerOfDarkness.csproj" -nologo
 ## Persistence and bridge model
 
 The save/state architecture uses a multi-bridge JSON pipeline to move structured state between modules and stages of the game. A persisted campaign file should carry enough data to restore the active region, mission state, inventory, faction trust, and NG+ upgrades without breaking continuity.
+
+## Graphics and hardware scaling
+
+`AdaptiveGraphicsManager` starts in automatic mode. It uses Godot's video-adapter type as a conservative quality ceiling (discrete GPU: High, integrated GPU: Balanced, virtual/software GPU: Low), then adjusts one tier at a time using sustained frame-processing time and reported FPS. Three slow samples lower quality; ten consistently fast samples can restore quality, never above the detected ceiling. The automatic changes are limited to 3D render scale, 3D MSAA, the positional shadow atlas, and authored light shadows.
+
+Godot 4.7 does not provide a portable API for total VRAM capacity. Adapter type is only a performance hint, not a VRAM-size reading; OpenGL Compatibility and headless runs can report `Other`. The manager therefore does not claim to identify a 32 GB card or assume a VRAM budget. C# code can select a fixed `Low`, `Balanced`, or `High` mode with `GetNode<AdaptiveGraphicsManager>("/root/AdaptiveGraphics").SetQualityMode(GraphicsQualityMode.Balanced)`. The game retains the Compatibility renderer and does not switch rendering backends at runtime.
+
+The engine-backed visual performance runner can be run with:
+
+```powershell
+& "C:\path\to\Godot_v4.7.2-stable_mono_win64_console.exe" --headless --audio-driver Dummy --path . "res://Tests/PerformanceTest.tscn"
+& "C:\path\to\Godot_v4.7.2-stable_mono_win64_console.exe" --headless --audio-driver Dummy --path . "res://Tests/GraphicsQualityTestRunner.tscn"
+```
 
 ## Notes
 

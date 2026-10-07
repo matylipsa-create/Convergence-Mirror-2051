@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/GraphicsQualityTestRunner.cs" id="1_graphics_test"]
+
+[node name="GraphicsQualityTestRunner" type="Node"]
+script = ExtResource("1_graphics_test")
