@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Sinerys.Visuals;
 using Sinerys.Vision.Systems;
@@ -20,6 +21,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     [Export(PropertyHint.Range, "0.1,20.0,0.1,or_greater")]
     public float JumpVelocity { get; set; } = 4.5f;
+
+    [Export(PropertyHint.Range, "0.1,1.0,0.05")]
+    public float CrouchSpeedMultiplier { get; set; } = 0.5f;
+
+    [Export(PropertyHint.Range, "0.7,1.5,0.05")]
+    public float CrouchHeight { get; set; } = 1.0f;
+
+    [Export(PropertyHint.Range, "1.0,2.5,0.05")]
+    public float StandHeight { get; set; } = 1.8f;
+
+    [Export(PropertyHint.Range, "0.5,2.5,0.05")]
+    public float CrouchCameraHeight { get; set; } = 1.15f;
 
     [Export(PropertyHint.Range, "0.0,0.5,0.01")]
     public float CoyoteTimeSeconds { get; set; } = 0.1f;
@@ -49,20 +62,28 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public StringName JumpAction { get; set; } = "jump";
 
     [Export]
+    public StringName CrouchAction { get; set; } = "crouch";
+
+    [Export]
     public NodePath TacticalCameraPath { get; set; } = new("TacticalCamera3D");
 
     private float _gravity;
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
+    private Camera3D? _thirdPersonCamera;
     private DynamicCamera3D? _dynamicCamera;
     private TacticalCamera? _tacticalCamera;
     private Node3D? _cameraPivot;
+    private CollisionShape3D? _collisionShape;
+    private CapsuleShape3D? _capsuleShape;
+    private float _standingCameraHeight;
     private WeaponController? _weapon;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
     private float _coyoteTimeRemaining;
     private bool _isDead;
+    private bool _isCrouching;
     private bool _isThirdPersonCameraActive;
     private static readonly StringName InputTag = new("player.movement");
 
@@ -74,6 +95,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public float Health => _health;
     public bool IsDead => _isDead;
+    public bool IsCrouching => _isCrouching;
+    public float CurrentMovementSpeed =>
+        MoveSpeed * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     public override void _Ready()
     {
@@ -83,8 +107,24 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
         _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
+        _thirdPersonCamera = GetNodeOrNull<Camera3D>("DynamicCamera3D/SpringArm3D/Camera3D");
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
+        _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
+        if (_collisionShape?.Shape is not CapsuleShape3D capsule)
+            throw new InvalidOperationException(
+                "PlayerController requires a CapsuleShape3D at CollisionShape3D.");
+
+        _capsuleShape = (CapsuleShape3D)capsule.Duplicate();
+        _collisionShape.Shape = _capsuleShape;
+        StandHeight = Mathf.Max(StandHeight, _capsuleShape.Radius * 2.0f);
+        CrouchHeight = Mathf.Clamp(CrouchHeight, _capsuleShape.Radius * 2.0f, StandHeight);
+        _capsuleShape.Height = StandHeight;
+        _collisionShape.Position = new Vector3(
+            _collisionShape.Position.X,
+            StandHeight * 0.5f,
+            _collisionShape.Position.Z);
+        _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
@@ -128,6 +168,27 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public bool CanExecuteGambitAction(GambitAction action) =>
         action is GambitAction.AttackNearbyEnemy or GambitAction.AttackSingleEnemy;
+
+    public bool SetCrouching(bool crouching)
+    {
+        if (_capsuleShape is null || _collisionShape is null)
+            throw new InvalidOperationException("Player crouch collision is not initialized.");
+
+        if (crouching == _isCrouching)
+            return true;
+
+        if (!crouching && !CanStandUp())
+            return false;
+
+        _isCrouching = crouching;
+        float height = crouching ? CrouchHeight : StandHeight;
+        _capsuleShape.Height = height;
+        _collisionShape.Position = new Vector3(
+            _collisionShape.Position.X,
+            height * 0.5f,
+            _collisionShape.Position.Z);
+        return true;
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -206,6 +267,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
+        SetCrouching(Input.IsActionPressed(CrouchAction));
+        UpdateCrouchCamera(deltaSeconds);
         Vector3 velocity = Velocity;
         bool onFloor = IsOnFloor();
 
@@ -249,11 +312,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         Vector3 localDirection = new(input.X, 0.0f, input.Y);
         Vector3 direction = (GlobalBasis * localDirection).Normalized();
         float acceleration = input == Vector2.Zero ? GroundDeceleration : GroundAcceleration;
+        float movementSpeed = CurrentMovementSpeed;
 
         velocity.X = Mathf.MoveToward(
-            velocity.X, direction.X * MoveSpeed, acceleration * deltaSeconds);
+            velocity.X, direction.X * movementSpeed, acceleration * deltaSeconds);
         velocity.Z = Mathf.MoveToward(
-            velocity.Z, direction.Z * MoveSpeed, acceleration * deltaSeconds);
+            velocity.Z, direction.Z * movementSpeed, acceleration * deltaSeconds);
 
         Velocity = velocity;
         MoveAndSlide();
@@ -282,5 +346,47 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
 
         return nearest;
+    }
+
+    private bool CanStandUp()
+    {
+        if (_capsuleShape is null || _collisionShape is null || GetWorld3D() is null)
+            return false;
+
+        var standShape = (CapsuleShape3D)_capsuleShape.Duplicate();
+        standShape.Height = StandHeight;
+        Transform3D standTransform = _collisionShape.GlobalTransform;
+        standTransform.Origin += _collisionShape.GlobalBasis.Y *
+            (StandHeight - _capsuleShape.Height) * 0.5f;
+
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = standShape,
+            Transform = standTransform,
+            CollisionMask = CollisionMask,
+            Exclude = new Godot.Collections.Array<Rid> { GetRid() },
+            CollideWithAreas = false,
+            CollideWithBodies = true
+        };
+        bool obstructed = GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count > 0;
+        standShape.Dispose();
+        return !obstructed;
+    }
+
+    private void UpdateCrouchCamera(float deltaSeconds)
+    {
+        if (_cameraPivot is null)
+            return;
+
+        Vector3 cameraPosition = _cameraPivot.Position;
+        float targetHeight = _isCrouching ? CrouchCameraHeight : _standingCameraHeight;
+        cameraPosition.Y = Mathf.MoveToward(cameraPosition.Y, targetHeight, 4.0f * deltaSeconds);
+        _cameraPivot.Position = cameraPosition;
+
+        float targetFov = _isCrouching ? 70.0f : 75.0f;
+        if (_camera is not null)
+            _camera.Fov = Mathf.MoveToward(_camera.Fov, targetFov, 20.0f * deltaSeconds);
+        if (_thirdPersonCamera is not null)
+            _thirdPersonCamera.Fov = Mathf.MoveToward(_thirdPersonCamera.Fov, targetFov, 20.0f * deltaSeconds);
     }
 }
