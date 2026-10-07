@@ -128,8 +128,11 @@ public partial class AdaptiveGraphicsManager : Node
         ApplyQuality();
     }
 
-    private static int GetHardwareCeiling(string adapterType)
+    internal static int GetHardwareCeiling(string adapterType)
     {
+        if (string.IsNullOrWhiteSpace(adapterType))
+            return 0;
+
         if (adapterType.Equals(nameof(RenderingDevice.DeviceType.DiscreteGpu), StringComparison.OrdinalIgnoreCase))
             return 2;
 
@@ -137,17 +140,23 @@ public partial class AdaptiveGraphicsManager : Node
             return 1;
 
         if (adapterType.Equals(nameof(RenderingDevice.DeviceType.VirtualGpu), StringComparison.OrdinalIgnoreCase) ||
-            adapterType.Equals(nameof(RenderingDevice.DeviceType.Cpu), StringComparison.OrdinalIgnoreCase))
+            adapterType.Equals(nameof(RenderingDevice.DeviceType.Cpu), StringComparison.OrdinalIgnoreCase) ||
+            adapterType.Equals(nameof(RenderingDevice.DeviceType.Other), StringComparison.OrdinalIgnoreCase))
         {
             return 0;
         }
 
-        return 1;
+        return 0;
     }
 
     private void ApplyQuality()
     {
-        Viewport viewport = GetTree().Root;
+        SceneTree tree = GetTree();
+        if (tree is null)
+            return;
+
+        Viewport viewport = tree.Root;
+        _currentTier = Mathf.Clamp(_currentTier, 0, 2);
         viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
         viewport.Scaling3DScale = _currentTier switch
         {
