@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/GambitSystemTestRunner.cs" id="1_gambit_test"]
+
+[node name="GambitSystemTestRunner" type="Node"]
+script = ExtResource("1_gambit_test")

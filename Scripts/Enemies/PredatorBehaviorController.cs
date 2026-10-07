@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -11,7 +12,11 @@ public enum PredatorTier
     BigHunter,
     Deinonychus,
     Bear,
-    Shark
+    Shark,
+    Wolf,
+    Tiger,
+    Raptor,
+    Hyena
 }
 
 public partial class PredatorBehaviorController : Node3D
@@ -28,9 +33,69 @@ public partial class PredatorBehaviorController : Node3D
     [Export(PropertyHint.Range, "0.0,5.0,0.1")]
     public float Aggression { get; set; } = 1.0f;
 
+    [Export(PropertyHint.Range, "1,8,1")]
+    public int PackSize { get; set; } = 4;
+
+    [Export(PropertyHint.Range, "1,10,1")]
+    public int BurstCount { get; set; } = 3;
+
+    [Export(PropertyHint.Range, "0.02,1.0,0.01")]
+    public float BurstIntervalSeconds { get; set; } = 0.08f;
+
+    [Export(PropertyHint.Range, "1.0,60.0,0.5")]
+    public float TigerMinimumAttackIntervalSeconds { get; set; } = 20.0f;
+
+    [Export(PropertyHint.Range, "1.0,60.0,0.5")]
+    public float TigerMaximumAttackIntervalSeconds { get; set; } = 40.0f;
+
+    public bool IsRetreating { get; private set; }
+
+    private float _retreatRemaining;
+
+    public override void _Process(double delta)
+    {
+        if (!IsRetreating)
+            return;
+
+        _retreatRemaining = Mathf.Max(0.0f, _retreatRemaining - (float)delta);
+        if (_retreatRemaining <= 0.0f)
+            IsRetreating = false;
+    }
+
     public void InitializeBehaviorForTier()
     {
         PredatorTier tier = ParseTier(BehaviorTier);
+        if (tier == PredatorTier.Wolf)
+        {
+            BaseMovementSpeed = 6.5f;
+            Aggression = 1.3f;
+            PackSize = 4;
+            return;
+        }
+
+        if (tier == PredatorTier.Tiger)
+        {
+            BaseMovementSpeed = 7.0f;
+            Aggression = 1.6f;
+            return;
+        }
+
+        if (tier == PredatorTier.Raptor)
+        {
+            BaseMovementSpeed = 8.0f;
+            Aggression = 1.5f;
+            BurstCount = 3;
+            BurstIntervalSeconds = 0.08f;
+            return;
+        }
+
+        if (tier == PredatorTier.Hyena)
+        {
+            BaseMovementSpeed = 5.5f;
+            Aggression = 1.1f;
+            return;
+        }
+
         switch (tier)
         {
             case PredatorTier.DroneGorilla:
@@ -74,6 +139,71 @@ public partial class PredatorBehaviorController : Node3D
                 Aggression = 1.0f;
                 break;
         }
+    }
+
+    public float GetAttackIntervalSeconds()
+    {
+        PredatorTier tier = ParseTier(BehaviorTier);
+        return tier switch
+        {
+            PredatorTier.Wolf => 1.5f,
+            PredatorTier.Tiger => (float)GD.RandRange(
+                TigerMinimumAttackIntervalSeconds,
+                Mathf.Max(TigerMinimumAttackIntervalSeconds, TigerMaximumAttackIntervalSeconds)),
+            PredatorTier.Raptor => Mathf.Max(0.02f, BurstIntervalSeconds),
+            PredatorTier.Hyena => 1.0f,
+            _ => 1.0f
+        };
+    }
+
+    public int GetPackAttackerIndex(int attackCycle)
+    {
+        if (attackCycle < 0)
+            throw new ArgumentOutOfRangeException(nameof(attackCycle));
+
+        return attackCycle % Mathf.Max(1, PackSize);
+    }
+
+    public bool ShouldPrioritizeWoundedTargets() =>
+        ParseTier(BehaviorTier) == PredatorTier.Hyena;
+
+    public bool ShouldRetreatAfterAttack() =>
+        ParseTier(BehaviorTier) == PredatorTier.Tiger;
+
+    public void BeginRetreat(float durationSeconds)
+    {
+        if (ParseTier(BehaviorTier) != PredatorTier.Tiger)
+            return;
+        if (!float.IsFinite(durationSeconds) || durationSeconds <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds));
+
+        _retreatRemaining = durationSeconds;
+        IsRetreating = true;
+    }
+
+    public int GetBurstCount() =>
+        ParseTier(BehaviorTier) == PredatorTier.Raptor ? Mathf.Max(1, BurstCount) : 1;
+
+    public static Node3D? SelectWoundedTarget(
+        IEnumerable<(Node3D Target, float HealthRatio)> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        Node3D? selected = null;
+        float lowestHealthRatio = float.PositiveInfinity;
+        foreach ((Node3D target, float healthRatio) in candidates)
+        {
+            if (!GodotObject.IsInstanceValid(target) || !float.IsFinite(healthRatio))
+                continue;
+
+            float normalizedHealth = Mathf.Clamp(healthRatio, 0.0f, 1.0f);
+            if (normalizedHealth >= lowestHealthRatio)
+                continue;
+
+            lowestHealthRatio = normalizedHealth;
+            selected = target;
+        }
+
+        return selected;
     }
 
     public Vector3 ComputeFlankOffset(Vector3 targetDirection, float timeSeconds, int packIndex, int packSize)

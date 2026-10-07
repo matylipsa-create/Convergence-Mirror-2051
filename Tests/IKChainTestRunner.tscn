@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/IKChainTestRunner.cs" id="1_ik_test"]
+
+[node name="IKChainTestRunner" type="Node"]
+script = ExtResource("1_ik_test")

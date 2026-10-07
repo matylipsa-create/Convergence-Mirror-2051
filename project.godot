@@ -25,6 +25,8 @@ TimeManager="*res://Scripts/Systems/TimeManager.cs"
 SaveManager="*res://Scripts/Core/Persistence/SaveManager.cs"
 Orchestrator="*res://Scenes/Autoload/Orchestrator.tscn"
 AdaptiveGraphics="*res://Scripts/Visuals/AdaptiveGraphicsManager.cs"
+Weather="*res://Scripts/Systems/WeatherSystem.cs"
+FourthWall="*res://Scripts/Systems/FourthWallSystem.cs"
 
 [display]
 

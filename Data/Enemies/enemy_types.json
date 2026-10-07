@@ -137,6 +137,114 @@
                            "health":  150,
                            "speed":  3.8,
                            "weakness":  "overheated_armor"
+                       },
+                       {
+                           "id": "giant_scorpion",
+                           "biomes": ["giza_ionizada"],
+                           "behavior": "poison_sting",
+                           "role": "ambush",
+                           "name": "Escorpión gigante",
+                           "health": 130,
+                           "damage": 22,
+                           "speed": 3.5,
+                           "ik": {"chain": "tail", "segments": 8},
+                           "attack": "venomous_sting"
+                       },
+                       {
+                           "id": "giant_serpent",
+                           "biomes": ["jungla_mutada"],
+                           "behavior": "constrict",
+                           "role": "pursuit",
+                           "name": "Serpiente gigante",
+                           "health": 160,
+                           "damage": 25,
+                           "speed": 4.0,
+                           "ik": {"chain": "body", "segments": 10},
+                           "attack": "constriction"
+                       },
+                       {
+                           "id": "swamp_horror",
+                           "biomes": ["costa_hundida"],
+                           "behavior": "grab",
+                           "role": "controller",
+                           "name": "Horror del pantano",
+                           "health": 140,
+                           "damage": 20,
+                           "speed": 1.5,
+                           "ik": {"chain": "tentacles", "chainCount": 4, "segments": 6},
+                           "attack": "grab_player"
+                       },
+                       {
+                           "id": "giant_spider",
+                           "biomes": ["bosque_ciego"],
+                           "behavior": "ambush",
+                           "role": "ambush",
+                           "name": "Araña gigante",
+                           "health": 90,
+                           "damage": 18,
+                           "speed": 6.0,
+                           "ik": {"chain": "legs", "chainCount": 8, "segments": 3},
+                           "attack": "web_ambush"
+                       },
+                       {
+                           "id": "electric_eel",
+                           "biomes": ["costa_hundida"],
+                           "behavior": "electric_discharge",
+                           "role": "disruptor",
+                           "name": "Anguila eléctrica",
+                           "health": 110,
+                           "damage": 30,
+                           "speed": 5.0,
+                           "ik": {"chain": "body", "segments": 10},
+                           "attack": "electric_shock"
+                       },
+                       {
+                           "id": "wolf",
+                           "biomes": ["bosque_ciego", "pampa_mutada"],
+                           "behavior": "pack_flank_howl",
+                           "role": "pack_predator",
+                           "name": "Lobo mutado",
+                           "health": 100,
+                           "damage": 15,
+                           "speed": 6.5,
+                           "packSize": 4,
+                           "attackIntervalSeconds": 1.5,
+                           "attackPattern": "alternating_pack"
+                       },
+                       {
+                           "id": "tiger",
+                           "biomes": ["jungla_mutada"],
+                           "behavior": "ambush_retreat",
+                           "role": "ambush_predator",
+                           "name": "Tigre mutado",
+                           "health": 120,
+                           "damage": 28,
+                           "speed": 7.0,
+                           "minAttackIntervalSeconds": 20.0,
+                           "maxAttackIntervalSeconds": 40.0
+                       },
+                       {
+                           "id": "raptor",
+                           "biomes": ["giza_ionizada"],
+                           "behavior": "test_patterns_burst",
+                           "role": "precision_predator",
+                           "name": "Raptor",
+                           "health": 80,
+                           "damage": 20,
+                           "speed": 8.0,
+                           "burstCount": 3,
+                           "burstIntervalSeconds": 0.08
+                       },
+                       {
+                           "id": "hyena",
+                           "biomes": ["ciudad_ceniza"],
+                           "behavior": "prioritize_wounded",
+                           "role": "attrition_predator",
+                           "name": "Hiena mutada",
+                           "health": 90,
+                           "damage": 12,
+                           "speed": 5.5,
+                           "attackIntervalSeconds": 1.0
                        }
                    ]
 }

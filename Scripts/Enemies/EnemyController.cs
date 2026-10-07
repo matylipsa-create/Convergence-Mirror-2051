@@ -36,6 +36,9 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	[Export(PropertyHint.Range, "1,8,1")]
 	public int SimulationTickInterval { get; set; } = 1;
 
+	[Export(PropertyHint.Range, "0.0,2.0,0.05")]
+	public float BaseAggression { get; set; } = 1.0f;
+
 	[Export]
 	public StringName PlayerGroup { get; set; } = "Player";
 
@@ -43,6 +46,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	public float MaxHealth { get; set; } = 80.0f;
 
 	private Node3D? _player;
+	private PredatorBehaviorController? _predatorBehavior;
 	private float _gravity;
 	private float _health;
 	private float _attackTimer;
@@ -54,6 +58,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private ulong _nextSimulationFrame;
 	private double _accumulatedSimulationDelta;
 	private bool _simulationFrameInitialized;
+	private EnemyData? _enemyData;
 
 	internal Action<EnemyController>? PoolReturnHandler { get; set; }
 
@@ -78,6 +83,13 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_poolCollisionLayer = CollisionLayer;
 		_poolCollisionMask = CollisionMask;
 		_poolWasInEnemiesGroup = IsInGroup("Enemies");
+		_predatorBehavior = GetNodeOrNull<PredatorBehaviorController>("PredatorBehaviorController");
+		_predatorBehavior?.InitializeBehaviorForTier();
+		if (_predatorBehavior is not null)
+		{
+			MoveSpeed = _predatorBehavior.BaseMovementSpeed;
+			BaseAggression = _predatorBehavior.Aggression;
+		}
 		AttackRange = Mathf.Max(0.0f, AttackRange);
 		AttackDamage = Mathf.Max(0.0f, AttackDamage);
 		AttackCooldown = Mathf.Max(0.05f, AttackCooldown);
@@ -92,9 +104,45 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		}
 	}
 
+	public override void _ExitTree()
+	{
+		AttackRequested -= OnAttackRequested;
+	}
+
 	public void ApplyImpulse(Vector3 impulse)
 	{
 		Velocity += impulse;
+	}
+
+	public string GetEnemyId() => _enemyData?.Id ?? "default";
+	public EnemyData? ProfileData => _enemyData;
+
+	public void Configure(EnemyData data)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+		if (IsInsideTree())
+			throw new InvalidOperationException("Enemy profiles must be applied before the enemy enters the scene tree.");
+		if (string.IsNullOrWhiteSpace(data.Id) ||
+			data.Health <= 0 ||
+			data.Damage < 0 ||
+			!float.IsFinite(data.Speed) ||
+			data.Speed <= 0.0f)
+		{
+			throw new ArgumentException("Enemy profile contains invalid identity or combat stats.", nameof(data));
+		}
+
+		_enemyData = data;
+		MaxHealth = data.Health;
+		_health = MaxHealth;
+		AttackDamage = data.Damage;
+		MoveSpeed = data.Speed;
+	}
+
+	public float CalculateAggression()
+	{
+		float visibility = WeatherSystem.Instance?.CurrentVisibility ?? 1.0f;
+		float darkness = 1.0f - Mathf.Clamp(visibility, 0.0f, 1.0f);
+		return Mathf.Clamp(BaseAggression * (1.0f + darkness), 0.0f, 2.0f);
 	}
 
 	public void ApplyDamage(float amount)
@@ -202,17 +250,24 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 		if (_player is not null)
 		{
+			float aggression = CalculateAggression();
+			float movementMultiplier = aggression > 1.5f
+				? 1.25f
+				: aggression < 0.8f
+					? 0.65f
+					: 1.0f;
+			bool cautious = aggression < 0.8f;
 			Vector3 offset = _player.GlobalPosition - GlobalPosition;
 			offset.Y = 0.0f;
 			float distanceSquared = offset.LengthSquared();
 			float stoppingDistance = Mathf.Max(StoppingDistance, 0.0f);
 
-			if (distanceSquared > stoppingDistance * stoppingDistance &&
+			if (!cautious && distanceSquared > stoppingDistance * stoppingDistance &&
 				distanceSquared > RotationEpsilonSquared)
 			{
 				Vector3 direction = offset / Mathf.Sqrt(distanceSquared);
-				velocity.X = direction.X * MoveSpeed;
-				velocity.Z = direction.Z * MoveSpeed;
+				velocity.X = direction.X * MoveSpeed * movementMultiplier;
+				velocity.Z = direction.Z * MoveSpeed * movementMultiplier;
 
 				float targetAngle = Mathf.Atan2(-direction.X, -direction.Z);
 				float scaledRotationSpeed = Mathf.Max(RotationSpeed, 0.0f) * timeScale;
@@ -242,7 +297,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			if (_player is not null &&
 				_player.GlobalPosition.DistanceSquaredTo(GlobalPosition) <= AttackRange * AttackRange)
 			{
-				_attackTimer = AttackCooldown;
+				_attackTimer = _predatorBehavior?.GetAttackIntervalSeconds() ?? AttackCooldown;
 				EmitSignal(SignalName.AttackRequested, _player);
 			}
 		}
@@ -279,7 +334,13 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 				continue;
 			}
 
-			receiver.ApplyDamage(AttackDamage);
+			float aggression = CalculateAggression();
+			float damageMultiplier = aggression > 1.5f
+				? 1.25f
+				: aggression < 0.8f
+					? 0.75f
+					: 1.0f;
+			receiver.ApplyDamage(AttackDamage * damageMultiplier);
 			damagedTargets.Add(target);
 		}
 

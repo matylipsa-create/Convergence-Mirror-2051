@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/EnemySpawnerDataDrivenTestRunner.cs" id="1_enemy_spawner_test"]
+
+[node name="EnemySpawnerDataDrivenTestRunner" type="Node"]
+script = ExtResource("1_enemy_spawner_test")
