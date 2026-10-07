@@ -5,7 +5,7 @@ using Sinerys.Vision.Systems;
 namespace ConquerOfDarkness;
 
 [GlobalClass]
-public partial class PlayerController : CharacterBody3D, IDamageReceiver
+public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambitActionExecutor
 {
     private const string GravitySetting = "physics/3d/default_gravity";
 
@@ -106,6 +106,28 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
             EmitSignal(SignalName.Died);
         }
     }
+
+    public bool TryExecuteGambitAction(GambitAction action)
+    {
+        if (!CanExecuteGambitAction(action) || _isDead || _camera is null || _weapon is null)
+        {
+            return false;
+        }
+
+        Node3D? target = FindNearestEnemy();
+        if (target is null)
+            return false;
+
+        Vector3 direction = target.GlobalPosition - _camera.GlobalPosition;
+        if (direction.LengthSquared() <= 0.0001f)
+            return false;
+
+        _weapon.Fire(direction.Normalized());
+        return true;
+    }
+
+    public bool CanExecuteGambitAction(GambitAction action) =>
+        action is GambitAction.AttackNearbyEnemy or GambitAction.AttackSingleEnemy;
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -237,5 +259,28 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
         MoveAndSlide();
         if (IsOnFloor())
             _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
+    }
+
+    private Node3D? FindNearestEnemy()
+    {
+        Node3D? nearest = null;
+        float nearestDistanceSquared = float.PositiveInfinity;
+        foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+        {
+            if (node is not Node3D candidate ||
+                !GodotObject.IsInstanceValid(candidate))
+            {
+                continue;
+            }
+
+            float distanceSquared = GlobalPosition.DistanceSquaredTo(candidate.GlobalPosition);
+            if (distanceSquared >= nearestDistanceSquared)
+                continue;
+
+            nearest = candidate;
+            nearestDistanceSquared = distanceSquared;
+        }
+
+        return nearest;
     }
 }

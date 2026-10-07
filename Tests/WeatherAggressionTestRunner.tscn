@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/WeatherAggressionTestRunner.cs" id="1_weather_test"]
+
+[node name="WeatherAggressionTestRunner" type="Node"]
+script = ExtResource("1_weather_test")

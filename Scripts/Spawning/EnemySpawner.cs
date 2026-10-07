@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Sinerys.Vision.Core.Pooling;
 
@@ -11,6 +12,9 @@ public partial class EnemySpawner : Node3D
 
     [Export]
     public string EnemyScenePath { get; set; } = "res://Scenes/Enemies/Enemy.tscn";
+
+    [Export]
+    public Godot.Collections.Array<string> EnemyPool { get; set; } = new();
 
     [Export]
     public NodePath PlayerPath { get; set; } = new("../Player");
@@ -49,19 +53,15 @@ public partial class EnemySpawner : Node3D
     private Node3D? _entitiesParent;
     private PackedScene? _enemyScene;
     private ObjectPool<EnemyController>? _enemyPool;
+    private readonly Dictionary<string, ObjectPool<EnemyController>> _typedEnemyPools =
+        new(StringComparer.OrdinalIgnoreCase);
+    private EnemyFactory? _enemyFactory;
     private int _pendingSpawns;
     private float _spawnTimer;
     private bool _loadRequested;
 
     public override void _Ready()
     {
-        if (string.IsNullOrWhiteSpace(EnemyScenePath) ||
-            !ResourceLoader.Exists(EnemyScenePath, "PackedScene"))
-        {
-            throw new InvalidOperationException(
-                $"Enemy scene does not exist or is not a PackedScene: '{EnemyScenePath}'.");
-        }
-
         _player = GetNodeOrNull<Node3D>(PlayerPath);
         _entitiesParent = GetNodeOrNull<Node3D>(EntitiesParentPath);
 
@@ -79,9 +79,64 @@ public partial class EnemySpawner : Node3D
         MaximumSpawnsPerFrame = Math.Max(1, MaximumSpawnsPerFrame);
         FullSimulationEnemyLimit = Math.Max(1, FullSimulationEnemyLimit);
         ReducedSimulationTickInterval = Math.Clamp(ReducedSimulationTickInterval, 1, 8);
+
+        if (EnemyPool.Count > 0)
+        {
+            _enemyFactory = new EnemyFactory();
+            _enemyFactory.LoadCatalog();
+            for (int index = 0; index < EnemyPool.Count; index++)
+            {
+                string enemyId = EnemyPool[index];
+                if (string.IsNullOrWhiteSpace(enemyId))
+                    throw new InvalidOperationException("EnemyPool cannot contain an empty enemy id.");
+
+                enemyId = enemyId.Trim();
+                EnemyData? data = _enemyFactory.GetData(enemyId);
+                if (data is null)
+                {
+                    throw new InvalidOperationException(
+                        $"EnemyPool contains unknown enemy id '{enemyId}'.");
+                }
+                if (!ResourceLoader.Exists(data.ModelPath, "PackedScene"))
+                {
+                    throw new InvalidOperationException(
+                        $"Enemy '{enemyId}' has no valid PackedScene at '{data.ModelPath}'.");
+                }
+
+                EnemyPool[index] = enemyId;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(EnemyScenePath) ||
+                 !ResourceLoader.Exists(EnemyScenePath, "PackedScene"))
+        {
+            throw new InvalidOperationException(
+                $"Enemy scene does not exist or is not a PackedScene: '{EnemyScenePath}'.");
+        }
     }
 
-    public int ActiveEnemyCount => _enemyPool?.ActiveCount ?? 0;
+    public int ActiveEnemyCount
+    {
+        get
+        {
+            int activeCount = _enemyPool?.ActiveCount ?? 0;
+            foreach (ObjectPool<EnemyController> pool in _typedEnemyPools.Values)
+                activeCount += pool.ActiveCount;
+            return activeCount;
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        DespawnAll();
+        _enemyPool?.ClearAvailable();
+        foreach (ObjectPool<EnemyController> pool in _typedEnemyPools.Values)
+            pool.ClearAvailable();
+        _typedEnemyPools.Clear();
+        _enemyPool = null;
+        _enemyScene = null;
+        _enemyFactory?.Dispose();
+        _enemyFactory = null;
+    }
 
     public override void _Process(double delta)
     {
@@ -90,7 +145,7 @@ public partial class EnemySpawner : Node3D
             return;
         }
 
-        if (_enemyScene is null && !PollEnemySceneLoad())
+        if (EnemyPool.Count == 0 && _enemyScene is null && !PollEnemySceneLoad())
         {
             return;
         }
@@ -171,13 +226,25 @@ public partial class EnemySpawner : Node3D
 
     private void SpawnOne()
     {
-        if (_player is null || _entitiesParent is null || _enemyScene is null)
+        if (_player is null ||
+            _entitiesParent is null ||
+            (EnemyPool.Count == 0 && _enemyScene is null))
         {
             throw new InvalidOperationException("EnemySpawner is not initialized.");
         }
 
-        _enemyPool ??= CreateEnemyPool();
-        EnemyController enemy = _enemyPool.Acquire();
+        EnemyController enemy;
+        if (EnemyPool.Count == 0)
+        {
+            _enemyPool ??= CreateEnemyPool();
+            enemy = _enemyPool.Acquire();
+        }
+        else
+        {
+            string enemyId = EnemyPool[(int)GD.RandRange(0, EnemyPool.Count - 1)];
+            enemy = GetOrCreateTypedEnemyPool(enemyId).Acquire();
+        }
+
         enemy.GlobalPosition = GetSpawnPosition(_player.GlobalPosition);
     }
 
@@ -185,6 +252,8 @@ public partial class EnemySpawner : Node3D
     {
         _pendingSpawns = 0;
         _enemyPool?.ReleaseAll();
+        foreach (ObjectPool<EnemyController> pool in _typedEnemyPools.Values)
+            pool.ReleaseAll();
     }
 
     private ObjectPool<EnemyController> CreateEnemyPool()
@@ -212,32 +281,82 @@ public partial class EnemySpawner : Node3D
             throw new InvalidOperationException("Enemy scene root must use EnemyController.");
         }
 
-        if (!AnimatedSpritePath.IsEmpty)
-        {
-            AnimatedSprite3D? sprite = enemy.GetNodeOrNull<AnimatedSprite3D>(AnimatedSpritePath);
-            if (sprite is null)
-            {
-                enemy.QueueFree();
-                throw new InvalidOperationException(
-                    $"Enemy scene must contain an AnimatedSprite3D at '{AnimatedSpritePath}'.");
-            }
-
-            sprite.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
-        }
+        ConfigureEnemyVisuals(enemy);
 
         _entitiesParent.AddChild(enemy);
         return enemy;
     }
 
+    private EnemyController CreatePooledEnemy(string enemyId)
+    {
+        if (_entitiesParent is null || _enemyFactory is null)
+            throw new InvalidOperationException("EnemySpawner is not initialized for typed enemy creation.");
+
+        EnemyController? enemy = _enemyFactory.Create(enemyId);
+        if (enemy is null)
+            throw new InvalidOperationException($"EnemyFactory could not create enemy '{enemyId}'.");
+
+        ConfigureEnemyVisuals(enemy);
+        _entitiesParent.AddChild(enemy);
+        return enemy;
+    }
+
+    private ObjectPool<EnemyController> GetOrCreateTypedEnemyPool(string enemyId)
+    {
+        if (_typedEnemyPools.TryGetValue(enemyId, out ObjectPool<EnemyController>? existingPool))
+            return existingPool;
+
+        ObjectPool<EnemyController>? pool = null;
+        pool = new ObjectPool<EnemyController>(
+            () => CreatePooledEnemy(enemyId),
+            enemy => OnEnemyAcquired(enemy, leasedEnemy => pool!.Release(leasedEnemy)),
+            OnEnemyReleased,
+            maxRetained: Math.Max(0, MaximumPooledEnemies / GetUniqueEnemyTypeCount()));
+        _typedEnemyPools.Add(enemyId, pool);
+        return pool;
+    }
+
+    private int GetUniqueEnemyTypeCount()
+    {
+        var uniqueTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string enemyId in EnemyPool)
+            uniqueTypes.Add(enemyId);
+
+        return Math.Max(1, uniqueTypes.Count);
+    }
+
+    private void ConfigureEnemyVisuals(EnemyController enemy)
+    {
+        if (AnimatedSpritePath.IsEmpty)
+            return;
+
+        AnimatedSprite3D? sprite = enemy.GetNodeOrNull<AnimatedSprite3D>(AnimatedSpritePath);
+        if (sprite is null)
+        {
+            enemy.QueueFree();
+            throw new InvalidOperationException(
+                $"Enemy scene must contain an AnimatedSprite3D at '{AnimatedSpritePath}'.");
+        }
+
+        sprite.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
+    }
+
     private void OnEnemyAcquired(EnemyController enemy)
+    {
+        OnEnemyAcquired(enemy, ReturnEnemyToPool);
+    }
+
+    private void OnEnemyAcquired(
+        EnemyController enemy,
+        Action<EnemyController> returnToPool)
     {
         enemy.SetPoolActive(true);
         enemy.ResetForPool();
-        int interval = _enemyPool is not null && _enemyPool.ActiveCount > FullSimulationEnemyLimit
+        int interval = ActiveEnemyCount > FullSimulationEnemyLimit
             ? ReducedSimulationTickInterval
             : 1;
         enemy.SetSimulationTickInterval(interval);
-        enemy.PoolReturnHandler = ReturnEnemyToPool;
+        enemy.PoolReturnHandler = returnToPool;
     }
 
     private void OnEnemyReleased(EnemyController enemy)

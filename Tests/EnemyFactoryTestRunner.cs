@@ -1,0 +1,73 @@
+using Godot;
+
+namespace ConquerOfDarkness;
+
+public partial class EnemyFactoryTestRunner : Node
+{
+    private int _failures;
+
+    public override void _Ready()
+    {
+        var factory = new EnemyFactory();
+        Assert(factory.LoadCatalog() == 19, "The factory did not load all 19 enemy profiles.");
+
+        int createdCount = 0;
+        foreach (string enemyId in factory.EnemyIds)
+        {
+            EnemyController? created = factory.Create(enemyId);
+            Assert(created is not null, $"Enemy profile '{enemyId}' could not be created.");
+            if (created is null)
+                continue;
+
+            Assert(created.GetEnemyId() == enemyId, $"Created profile ID mismatch for '{enemyId}'.");
+            created.Free();
+            createdCount++;
+        }
+        Assert(createdCount == 19, "Not all 19 catalog entries were creatable.");
+
+        EnemyController? scorpion = factory.Create("giant_scorpion");
+        Assert(scorpion is not null, "The giant scorpion could not be created.");
+        IKSettings? scorpionIk = factory.GetData("giant_scorpion")?.IK;
+        Assert(scorpionIk?.Segments == 8, "The scorpion IK metadata did not load from JSON.");
+        if (scorpion is not null)
+        {
+            Assert(scorpion.GetEnemyId() == "giant_scorpion", "The scorpion ID was not configured.");
+            Assert(Mathf.IsEqualApprox(scorpion.MaxHealth, 130.0f), "The scorpion health was not configured.");
+            Assert(Mathf.IsEqualApprox(scorpion.AttackDamage, 22.0f), "The scorpion damage was not configured.");
+            Assert(Mathf.IsEqualApprox(scorpion.MoveSpeed, 3.5f), "The scorpion speed was not configured.");
+            IKChain? chain = scorpion.GetNodeOrNull<IKChain>("tail_0");
+            Assert(chain is not null, "The scorpion IK chain was not attached.");
+            Assert(chain?.SegmentCount == 8, "The scorpion IK segment count was not loaded.");
+            scorpion.Free();
+        }
+
+        EnemyController? wolf = factory.Create("wolf");
+        Assert(wolf is not null, "The wolf could not be created.");
+        if (wolf is not null)
+        {
+            PredatorBehaviorController? behavior =
+                wolf.GetNodeOrNull<PredatorBehaviorController>("PredatorBehaviorController");
+            Assert(behavior is not null, "The wolf predator behavior was not attached.");
+            Assert(behavior?.BehaviorTier == nameof(PredatorTier.Wolf),
+                "The wolf behavior tier was not configured.");
+            wolf.Free();
+        }
+
+        Assert(factory.Create("id_inexistente") is null,
+            "An unknown enemy ID did not fail through the documented null result.");
+
+        GD.Print(
+            $"Enemy factory tests: {(_failures == 0 ? "PASS" : "FAIL")}; profiles={createdCount}; cases=15.");
+        factory.Dispose();
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void Assert(bool condition, string message)
+    {
+        if (!condition)
+        {
+            _failures++;
+            GD.PushError(message);
+        }
+    }
+}
