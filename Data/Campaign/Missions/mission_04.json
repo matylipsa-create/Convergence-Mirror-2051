@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  520
+                    },
+    "difficulty":  1,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "boss_warden",
+                           "isOptional":  false,
+                           "id":  "obj_04_primary",
+                           "type":  "defeat"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_04_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  "boss_warden",
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "rain",
+    "description":  "El Ãºnico puente hacia la costa estÃ¡ bloqueado por una criatura que atrae a los depredadores.",
+    "missionId":  "mission_04",
+    "rewards":  {
+                    "currency":  180,
+                    "rarities":  1,
+                    "survivors":  0,
+                    "points":  760,
+                    "dnaSamples":  0,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_03"
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "El Guardián del Puente",
+    "biome":  "costa_hundida",
+    "dialogueId":  "dialogue_mission_04",
+    "missionType":  "Boss",
+    "enemyTypes":  [
+                       "predator_hunter",
+                       "rift_brute"
+                   ],
+    "enemyCount":  7,
+    "schemaVersion":  1
+}

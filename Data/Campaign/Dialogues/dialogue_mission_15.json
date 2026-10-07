@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_15",
+                      "line":  "Cuatro relés mantienen abierto el anillo. Desactivá la contención y abrí una ventana para el equipo técnico."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_15",
+                      "line":  "La contención cedió lo suficiente para alcanzar la cámara central."
+                  }
+              ],
+    "missionId":  "mission_15",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_15",
+                           "line":  "El ciclo espacial se acorta. No entren otra vez en un pasillo repetido."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_15",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

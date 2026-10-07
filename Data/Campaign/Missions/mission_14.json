@@ -1,0 +1,58 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  1990
+                    },
+    "difficulty":  4,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  4,
+                           "target":  "safe_houses",
+                           "isOptional":  false,
+                           "id":  "obj_14_primary",
+                           "type":  "search"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_14_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  3,
+    "weather":  "ashfall",
+    "description":  "La colonia dejÃ³ de responder. RevisÃ¡ las casas marcadas y buscÃ¡ seÃ±ales de evacuaciÃ³n.",
+    "missionId":  "mission_14",
+    "rewards":  {
+                    "currency":  430,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  1910,
+                    "dnaSamples":  3,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_13"
+                      ],
+    "timeOfDay":  "evening",
+    "missionName":  "La Colonia Silenciosa",
+    "biome":  "ciudad_ceniza",
+    "dialogueId":  "dialogue_mission_14",
+    "missionType":  "Battle",
+    "enemyTypes":  [
+                       "spore_crawler",
+                       "spore_spitter",
+                       "void_howler"
+                   ],
+    "enemyCount":  20,
+    "schemaVersion":  1
+}

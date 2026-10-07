@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_06",
+                      "line":  "Una médica quedó aislada en la clínica. Recuperá los medicamentos y guiala a la salida."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_06",
+                      "line":  "La médica se unió al refugio y pudo estabilizar a los heridos."
+                  }
+              ],
+    "missionId":  "mission_06",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_06",
+                           "line":  "Los relojes de la clínica están desincronizados; la doctora está en el ala oeste."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_06",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

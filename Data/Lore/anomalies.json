@@ -1,0 +1,89 @@
+{
+    "schemaVersion":  1,
+    "anomalies":  [
+                      {
+                          "countermeasure":  "filtro_respiratorio",
+                          "description":  "Reduce visibilidad y atrae organismos sensibles al movimiento.",
+                          "name":  "Niebla de esporas",
+                          "id":  "spore_haze",
+                          "severity":  1
+                      },
+                      {
+                          "countermeasure":  "comunicacion_visual",
+                          "description":  "Repite voces y sonidos desde posiciones falsas.",
+                          "name":  "Eco acústico",
+                          "id":  "sound_echo",
+                          "severity":  2
+                      },
+                      {
+                          "countermeasure":  "ancla_gravitatoria",
+                          "description":  "Desplaza objetos y altera trayectorias.",
+                          "name":  "Cizalla gravitatoria",
+                          "id":  "gravity_shear",
+                          "severity":  3
+                      },
+                      {
+                          "countermeasure":  "anclas_de_fase",
+                          "description":  "Libera energía a intervalos y convoca entidades.",
+                          "name":  "Pulso de brecha",
+                          "id":  "rift_pulse",
+                          "severity":  3
+                      },
+                      {
+                          "countermeasure":  "reloj_mecanico",
+                          "description":  "Desincroniza relojes dentro de una zona limitada.",
+                          "name":  "Dilatación temporal",
+                          "id":  "localized_time_dilation",
+                          "severity":  3
+                      },
+                      {
+                          "countermeasure":  "marcas_fisicas",
+                          "description":  "Conecta pasillos de una estructura en ciclos cerrados.",
+                          "name":  "Bucle espacial",
+                          "id":  "spatial_loop",
+                          "severity":  4
+                      },
+                      {
+                          "countermeasure":  "verificacion_en_equipo",
+                          "description":  "Proyecta escenas del pasado como señales falsas.",
+                          "name":  "Eco de memoria",
+                          "id":  "memory_echo",
+                          "severity":  2
+                      },
+                      {
+                          "countermeasure":  "aislamiento",
+                          "description":  "Concentra descargas cerca de fuentes de energía.",
+                          "name":  "Convergencia de tormenta",
+                          "id":  "storm_convergence",
+                          "severity":  4
+                      },
+                      {
+                          "countermeasure":  "cargas_estabilizadoras",
+                          "description":  "El campo de contención colapsa materia hacia el núcleo.",
+                          "name":  "Singularidad",
+                          "id":  "singularity",
+                          "severity":  5
+                      },
+                      {
+                          "countermeasure":  "rutas_altas",
+                          "description":  "Eleva el nivel del agua de forma abrupta.",
+                          "name":  "Cambio de marea",
+                          "id":  "tidal_shift",
+                          "severity":  2
+                      },
+                      {
+                          "countermeasure":  "reguladores",
+                          "description":  "Interrumpe motores y herramientas electrónicas.",
+                          "name":  "Pulso magnético",
+                          "id":  "magnetic_surge",
+                          "severity":  2
+                      },
+                      {
+                          "countermeasure":  "sincronizacion_por_senal",
+                          "description":  "La duración local difiere de la observada fuera del campo.",
+                          "name":  "Distorsión temporal",
+                          "id":  "time_dilation",
+                          "severity":  4
+                      }
+                  ]
+}

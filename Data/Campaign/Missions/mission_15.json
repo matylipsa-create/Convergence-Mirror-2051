@@ -1,0 +1,59 @@
+{
+    "mapPosition":  {
+                        "y":  410,
+                        "x":  2095
+                    },
+    "difficulty":  4,
+    "anomalies":  [
+                      "spatial_loop",
+                      "rift_pulse"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  4,
+                           "target":  "containment_relays",
+                           "isOptional":  false,
+                           "id":  "obj_15_primary",
+                           "type":  "disable"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_15_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  3,
+    "weather":  "indoor_storm",
+    "description":  "Cuatro relÃ©s mantienen abierto el anillo. DesactivÃ¡ la contenciÃ³n y abrÃ­ una ventana para el equipo tÃ©cnico.",
+    "missionId":  "mission_15",
+    "rewards":  {
+                    "currency":  455,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  2025,
+                    "dnaSamples":  3,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_14"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "Asalto al Anillo",
+    "biome":  "complejo_cern",
+    "dialogueId":  "dialogue_mission_15",
+    "missionType":  "Breach",
+    "enemyTypes":  [
+                       "cern_sentinel",
+                       "rift_brute",
+                       "elite_enforcer"
+                   ],
+    "enemyCount":  22,
+    "schemaVersion":  1
+}

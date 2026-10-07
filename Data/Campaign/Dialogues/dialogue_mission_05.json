@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_05",
+                      "line":  "El humo cubre un refugio improvisado. Encontrá a sus habitantes y escoltalos hasta la zona segura."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_05",
+                      "line":  "Cinco personas se sumaron al campamento y una mecánica ofreció reparar el equipo."
+                  }
+              ],
+    "missionId":  "mission_05",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_05",
+                           "line":  "Se abrió el acceso. Revisen las habitaciones antes de avanzar."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_05",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

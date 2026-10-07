@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  1570
+                    },
+    "difficulty":  3,
+    "anomalies":  [
+                      "tidal_shift"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  3,
+                           "target":  "pump_station",
+                           "isOptional":  false,
+                           "id":  "obj_11_primary",
+                           "type":  "defend"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_11_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  "vehicle_amphibious",
+    "waveCount":  3,
+    "weather":  "tide",
+    "description":  "La estaciÃ³n de bombeo mantiene seca la ruta. DefendÃ© sus vÃ¡lvulas hasta completar el drenaje.",
+    "missionId":  "mission_11",
+    "rewards":  {
+                    "currency":  355,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  1565,
+                    "dnaSamples":  2,
+                    "items":  [
+                                  "vehicle_blueprint_amphibious"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_10"
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "Cruce de Mareas",
+    "biome":  "costa_hundida",
+    "dialogueId":  "dialogue_mission_11",
+    "missionType":  "Battle",
+    "enemyTypes":  [
+                       "predator_hunter",
+                       "rift_brute"
+                   ],
+    "enemyCount":  18,
+    "schemaVersion":  1
+}

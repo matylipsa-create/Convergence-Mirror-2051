@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_13",
+                      "line":  "Los planos de la moto hover están en el taller de Varela. Recuperalos y probá el vehículo en la salida."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_13",
+                      "line":  "La moto hover está operativa y una ingeniera aceptó acompañarnos."
+                  }
+              ],
+    "missionId":  "mission_13",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_13",
+                           "line":  "El pulso magnético interfiere con el motor. Desactiven los dos reguladores."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_13",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

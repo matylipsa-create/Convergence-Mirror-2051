@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  310
+                    },
+    "difficulty":  1,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  8,
+                           "target":  "predator_basic",
+                           "isOptional":  false,
+                           "id":  "obj_02_primary",
+                           "type":  "kill"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_02_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "windy",
+    "description":  "Un convoy quedÃ³ atrapado entre dos cortes de ruta. EliminÃ¡ la amenaza y mantenÃ© abierto el corredor.",
+    "missionId":  "mission_02",
+    "rewards":  {
+                    "currency":  130,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  530,
+                    "dnaSamples":  0,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_01"
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "La Ruta Cortada",
+    "biome":  "pampa_mutada",
+    "dialogueId":  "dialogue_mission_02",
+    "missionType":  "Battle",
+    "enemyTypes":  [
+                       "predator_basic",
+                       "predator_hunter"
+                   ],
+    "enemyCount":  10,
+    "schemaVersion":  1
+}

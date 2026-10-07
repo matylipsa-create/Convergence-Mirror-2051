@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  1360
+                    },
+    "difficulty":  3,
+    "anomalies":  [
+                      "spore_haze"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  3,
+                           "target":  "research_team",
+                           "isOptional":  false,
+                           "id":  "obj_10_primary",
+                           "type":  "rescue"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_10_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "fog",
+    "description":  "Un equipo cientÃ­fico transmite desde el lÃ­mite del bosque. RespondÃ© antes de que la seÃ±al se apague.",
+    "missionId":  "mission_10",
+    "rewards":  {
+                    "currency":  330,
+                    "rarities":  0,
+                    "survivors":  3,
+                    "points":  1450,
+                    "dnaSamples":  2,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_09"
+                      ],
+    "timeOfDay":  "morning",
+    "missionName":  "Señales de Auxilio",
+    "biome":  "bosque_ciego",
+    "dialogueId":  "dialogue_mission_10",
+    "missionType":  "Event",
+    "enemyTypes":  [
+                       "spore_spitter",
+                       "rift_stalker"
+                   ],
+    "enemyCount":  11,
+    "schemaVersion":  1
+}

@@ -1,0 +1,32 @@
+{
+    "terrains":  [
+                     "air",
+                     "space"
+                 ],
+    "slots":  {
+                  "armor":  4,
+                  "weapons":  4,
+                  "gadgets":  3,
+                  "engine":  1,
+                  "shield":  2
+              },
+    "baseStats":  {
+                      "armor":  50,
+                      "firepower":  40,
+                      "speed":  100,
+                      "shield":  30
+                  },
+    "name":  "Nave Gummy",
+    "type":  "space",
+    "customization":  {
+                          "headShape":  "default",
+                          "tailShape":  "default",
+                          "wingShape":  "default",
+                          "colorPrimary":  "#4A90D9",
+                          "colorSecondary":  "#FFFFFF",
+                          "decal":  null
+                      },
+    "role":  "Transporte de brecha y apoyo orbital.",
+    "schemaVersion":  1,
+    "vehicleId":  "vehicle_gummy"
+}

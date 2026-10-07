@@ -1,0 +1,56 @@
+{
+    "mapPosition":  {
+                        "y":  590,
+                        "x":  205
+                    },
+    "difficulty":  1,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "radio_beacon",
+                           "isOptional":  false,
+                           "id":  "obj_01_primary",
+                           "type":  "reach"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_01_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "clear",
+    "description":  "La seÃ±al viene del puesto de la ruta. EncontrÃ¡ la baliza y revisÃ¡ si queda alguien con vida.",
+    "missionId":  "mission_01",
+    "rewards":  {
+                    "currency":  105,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  415,
+                    "dnaSamples":  0,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+
+                      ],
+    "timeOfDay":  "day",
+    "missionName":  "Primer Contacto",
+    "biome":  "pampa_mutada",
+    "dialogueId":  "dialogue_mission_01",
+    "missionType":  "Tutorial",
+    "enemyTypes":  [
+                       "predator_basic"
+                   ],
+    "enemyCount":  4,
+    "schemaVersion":  1
+}

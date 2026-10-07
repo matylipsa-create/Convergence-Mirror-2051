@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_09",
+                      "line":  "La señal del CERN repite una orden de evacuación. Entrá al anillo de servicio y localizá al emisor."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_09",
+                      "line":  "La transmisión cesó; encontramos un mapa de brechas y una orden de la directora Varela."
+                  }
+              ],
+    "missionId":  "mission_09",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_09",
+                           "line":  "La sala se repite en bucle. El guardián protege el panel que lo mantiene."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_09",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

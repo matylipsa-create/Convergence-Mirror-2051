@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_12",
+                      "line":  "La tormenta converge sobre la presa y sigue cada señal eléctrica. Derribá a la criatura que la dirige."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_12",
+                      "line":  "La tormenta perdió fuerza y hallamos el acceso al complejo de control."
+                  }
+              ],
+    "missionId":  "mission_12",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_12",
+                           "line":  "Busquen cobertura hasta que el núcleo cargado quede expuesto."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_12",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

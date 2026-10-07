@@ -1,0 +1,58 @@
+{
+    "mapPosition":  {
+                        "y":  680,
+                        "x":  1150
+                    },
+    "difficulty":  2,
+    "anomalies":  [
+                      "rift_pulse",
+                      "gravity_shear"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  3,
+                           "target":  "rift_anchors",
+                           "isOptional":  false,
+                           "id":  "obj_08_primary",
+                           "type":  "stabilize"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_08_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "storm",
+    "description":  "Una brecha se abre sobre el rompeolas. InstalÃ¡ tres anclas antes de que el pulso alcance el puerto.",
+    "missionId":  "mission_08",
+    "rewards":  {
+                    "currency":  280,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  1220,
+                    "dnaSamples":  1,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_07"
+                      ],
+    "timeOfDay":  "dusk",
+    "missionName":  "La Brecha Menor",
+    "biome":  "costa_hundida",
+    "dialogueId":  "dialogue_mission_08",
+    "missionType":  "Breach",
+    "enemyTypes":  [
+                       "rift_stalker",
+                       "rift_brute"
+                   ],
+    "enemyCount":  16,
+    "schemaVersion":  1
+}

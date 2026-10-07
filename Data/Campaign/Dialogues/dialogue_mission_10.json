@@ -1,0 +1,30 @@
+{
+    "intro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "commander",
+                      "voice":  "voice_commander_10",
+                      "line":  "Un equipo científico transmite desde el límite del bosque. Respondé antes de que la señal se apague."
+                  }
+              ],
+    "outro":  [
+                  {
+                      "duration":  5,
+                      "speaker":  "scout",
+                      "voice":  "voice_debrief_10",
+                      "line":  "El equipo fue evacuado y sus mediciones predicen el próximo pulso."
+                  }
+              ],
+    "missionId":  "mission_10",
+    "midMission":  [
+                       {
+                           "duration":  4,
+                           "speaker":  "scout",
+                           "voice":  "voice_scout_10",
+                           "line":  "Los científicos están en el observatorio. No sigan siluetas en la niebla."
+                       }
+                   ],
+    "dialogueId":  "dialogue_mission_10",
+    "schemaVersion":  1,
+    "locale":  "es-AR"
+}

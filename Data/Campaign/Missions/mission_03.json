@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  410,
+                        "x":  415
+                    },
+    "difficulty":  1,
+    "anomalies":  [
+                      "spore_haze"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  2,
+                           "target":  "relay_towers",
+                           "isOptional":  false,
+                           "id":  "obj_03_primary",
+                           "type":  "activate"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_03_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "fog",
+    "description":  "Dos repetidores pueden devolver la comunicaciÃ³n al valle. En el bosque los ecos llegan antes que los sonidos.",
+    "missionId":  "mission_03",
+    "rewards":  {
+                    "currency":  155,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  645,
+                    "dnaSamples":  0,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_02"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "Ecos del Monte",
+    "biome":  "bosque_ciego",
+    "dialogueId":  "dialogue_mission_03",
+    "missionType":  "Battle",
+    "enemyTypes":  [
+                       "spore_crawler",
+                       "spore_spitter"
+                   ],
+    "enemyCount":  13,
+    "schemaVersion":  1
+}

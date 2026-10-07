@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  410,
+                        "x":  1675
+                    },
+    "difficulty":  3,
+    "anomalies":  [
+                      "storm_convergence"
+                  ],
+    "objectives":  [
+                       {
+                           "count":  1,
+                           "target":  "boss_stormmother",
+                           "isOptional":  false,
+                           "id":  "obj_12_primary",
+                           "type":  "defeat"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_12_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  "boss_stormmother",
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "lightning",
+    "description":  "La tormenta converge sobre la presa y sigue cada seÃ±al elÃ©ctrica. DerribÃ¡ a la criatura que la dirige.",
+    "missionId":  "mission_12",
+    "rewards":  {
+                    "currency":  380,
+                    "rarities":  1,
+                    "survivors":  0,
+                    "points":  1680,
+                    "dnaSamples":  2,
+                    "items":  [
+                                  "medkit_small"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_11"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "La Madre de la Tormenta",
+    "biome":  "pampa_mutada",
+    "dialogueId":  "dialogue_mission_12",
+    "missionType":  "Boss",
+    "enemyTypes":  [
+                       "void_howler",
+                       "rift_stalker"
+                   ],
+    "enemyCount":  14,
+    "schemaVersion":  1
+}

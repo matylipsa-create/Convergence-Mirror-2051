@@ -1,0 +1,57 @@
+{
+    "mapPosition":  {
+                        "y":  500,
+                        "x":  940
+                    },
+    "difficulty":  2,
+    "anomalies":  [
+
+                  ],
+    "objectives":  [
+                       {
+                           "count":  3,
+                           "target":  "medical_cache",
+                           "isOptional":  false,
+                           "id":  "obj_06_primary",
+                           "type":  "recover"
+                       },
+                       {
+                           "count":  1,
+                           "target":  "squad",
+                           "isOptional":  true,
+                           "id":  "obj_06_extract",
+                           "type":  "extract"
+                       }
+                   ],
+    "isSecondary":  false,
+    "bossId":  null,
+    "vehicleReward":  null,
+    "waveCount":  2,
+    "weather":  "clear",
+    "description":  "Una mÃ©dica quedÃ³ aislada en la clÃ­nica. RecuperÃ¡ los medicamentos y guiala a la salida.",
+    "missionId":  "mission_06",
+    "rewards":  {
+                    "currency":  230,
+                    "rarities":  0,
+                    "survivors":  0,
+                    "points":  990,
+                    "dnaSamples":  1,
+                    "items":  [
+                                  "ammo_basic"
+                              ]
+                },
+    "prerequisites":  [
+                          "mission_05"
+                      ],
+    "timeOfDay":  "night",
+    "missionName":  "Una Mano Amiga",
+    "biome":  "ciudad_ceniza",
+    "dialogueId":  "dialogue_mission_06",
+    "missionType":  "Event",
+    "enemyTypes":  [
+                       "predator_basic",
+                       "void_howler"
+                   ],
+    "enemyCount":  8,
+    "schemaVersion":  1
+}

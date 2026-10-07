@@ -1,0 +1,32 @@
+{
+    "terrains":  [
+                     "water",
+                     "land",
+                     "air"
+                 ],
+    "slots":  {
+                  "armor":  3,
+                  "weapons":  2,
+                  "gadgets":  2,
+                  "engine":  1,
+                  "shield":  2
+              },
+    "baseStats":  {
+                      "armor":  58,
+                      "firepower":  55,
+                      "speed":  72,
+                      "shield":  42
+                  },
+    "name":  "Anfibio Hover",
+    "type":  "hovercraft",
+    "customization":  {
+                          "colorPrimary":  "#2C8C78",
+                          "canopyShape":  "panoramic",
+                          "skirtShape":  "sealed",
+                          "decal":  null,
+                          "colorSecondary":  "#D6E5DA"
+                      },
+    "role":  "Cruce de costas inundadas y evacuación.",
+    "schemaVersion":  1,
+    "vehicleId":  "vehicle_amphibious"
+}
