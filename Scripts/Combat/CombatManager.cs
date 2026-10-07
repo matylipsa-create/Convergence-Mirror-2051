@@ -1,8 +1,10 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Resilience;
 
 namespace Sinerys.Vision.Combat
 {
@@ -47,6 +49,8 @@ namespace Sinerys.Vision.Combat
         private float _waveTimer = 0f;
         private float _spawnTimer = 0f;
         private List<EnemyEntity> _activeEnemies = new();
+        private readonly CircuitBreaker _spawnCircuitBreaker = new("combat-enemy-spawn");
+        private bool _spawnCircuitOpenReported;
 
         public override void _Ready()
         {
@@ -129,8 +133,30 @@ namespace Sinerys.Vision.Combat
                         var wave = _waves[CurrentWave - 1];
                         if (_spawnTimer >= wave.SpawnInterval && EnemiesKilledThisWave + _activeEnemies.Count < wave.EnemyCount)
                         {
-                            _spawnTimer = 0f;
-                            SpawnEnemy(wave.EnemyTypes[GD.RandRange(0, wave.EnemyTypes.Count - 1)]);
+                            if (wave.EnemyTypes.Count == 0)
+                            {
+                                GD.PushError("[CombatManager] Cannot spawn a wave with no configured enemy types.");
+                                SetPhase(CombatPhase.MissionFailed);
+                                EmitSignal(SignalName.CombatComplete, false);
+                                break;
+                            }
+
+                            string enemyType = wave.EnemyTypes[GD.RandRange(0, wave.EnemyTypes.Count - 1)];
+                            if (_spawnCircuitBreaker.TryExecute(() => SpawnEnemy(enemyType), out Exception? failure))
+                            {
+                                _spawnTimer = 0f;
+                                _spawnCircuitOpenReported = false;
+                            }
+                            else if (failure is not null)
+                            {
+                                GD.PushError($"[CombatManager] Enemy spawn failed: {failure.Message}");
+                            }
+                            else if (_spawnCircuitBreaker.State == CircuitState.Open && !_spawnCircuitOpenReported)
+                            {
+                                _spawnCircuitOpenReported = true;
+                                GD.PushError(
+                                    $"[CombatManager] Enemy spawn circuit is open for {_spawnCircuitBreaker.ResetTimeoutSeconds:0.##} seconds.");
+                            }
                         }
                     }
                     if (EnemiesRemaining == 0 && EnemiesKilledThisWave >= GetCurrentWaveTarget())

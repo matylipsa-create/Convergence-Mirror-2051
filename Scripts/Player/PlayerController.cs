@@ -1,5 +1,6 @@
 using Godot;
 using Sinerys.Visuals;
+using Sinerys.Vision.Systems;
 
 namespace ConquerOfDarkness;
 
@@ -19,6 +20,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
 
     [Export(PropertyHint.Range, "0.1,20.0,0.1,or_greater")]
     public float JumpVelocity { get; set; } = 4.5f;
+
+    [Export(PropertyHint.Range, "0.0,0.5,0.01")]
+    public float CoyoteTimeSeconds { get; set; } = 0.1f;
 
     [Export(PropertyHint.Range, "0.0001,0.02,0.0001")]
     public float MouseSensitivity { get; set; } = 0.0025f;
@@ -54,8 +58,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
     private TacticalCamera? _tacticalCamera;
     private Node3D? _cameraPivot;
     private WeaponController? _weapon;
+    private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
+    private float _coyoteTimeRemaining;
     private bool _isDead;
     private bool _isThirdPersonCameraActive;
     private static readonly StringName InputTag = new("player.movement");
@@ -80,6 +86,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
+        _inputBuffer = new InputBuffer();
+        AddChild(_inputBuffer);
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -101,6 +109,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(JumpAction))
+            _inputBuffer?.RegisterPress(JumpAction.ToString());
+        if (@event.IsActionPressed("fire"))
+            _inputBuffer?.RegisterPress("fire");
+
         if (@event is InputEventKey tacticalToggle &&
             tacticalToggle.Pressed &&
             !tacticalToggle.Echo &&
@@ -172,14 +185,24 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
     {
         float deltaSeconds = (float)delta;
         Vector3 velocity = Velocity;
+        bool onFloor = IsOnFloor();
 
-        if (!IsOnFloor())
+        if (onFloor)
+        {
+            _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
+        }
+        else
         {
             velocity.Y -= _gravity * deltaSeconds;
+            _coyoteTimeRemaining = Mathf.Max(0.0f, _coyoteTimeRemaining - deltaSeconds);
         }
-        else if (Input.IsActionJustPressed(JumpAction))
+
+        if (_inputBuffer?.WasPressedRecently(JumpAction.ToString()) == true &&
+            (onFloor || _coyoteTimeRemaining > 0.0f))
         {
             velocity.Y = JumpVelocity;
+            _coyoteTimeRemaining = 0.0f;
+            _inputBuffer.Consume(JumpAction.ToString());
         }
 
         Vector2 input = Input.GetVector(
@@ -188,7 +211,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
             MoveForwardAction,
             MoveBackAction);
 
-        if (Input.IsActionJustPressed("fire") && _camera is not null && _weapon is not null)
+        if (_camera is not null &&
+            _weapon is not null &&
+            _inputBuffer?.ConsumeIfPressedRecently("fire") == true)
         {
             _weapon.Fire(-_camera.GlobalBasis.Z);
         }
@@ -210,5 +235,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver
 
         Velocity = velocity;
         MoveAndSlide();
+        if (IsOnFloor())
+            _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -29,6 +30,12 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	[Export(PropertyHint.Range, "0.05,60.0,0.05")]
 	public float AttackCooldown { get; set; } = 1.0f;
 
+	[Export(PropertyHint.Range, "0.02,1.0,0.02")]
+	public float AttackSearchInterval { get; set; } = 0.1f;
+
+	[Export(PropertyHint.Range, "1,8,1")]
+	public int SimulationTickInterval { get; set; } = 1;
+
 	[Export]
 	public StringName PlayerGroup { get; set; } = "Player";
 
@@ -39,6 +46,16 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private float _gravity;
 	private float _health;
 	private float _attackTimer;
+	private float _attackSearchTimer;
+	private Node.ProcessModeEnum _poolProcessMode;
+	private uint _poolCollisionLayer;
+	private uint _poolCollisionMask;
+	private bool _poolWasInEnemiesGroup;
+	private ulong _nextSimulationFrame;
+	private double _accumulatedSimulationDelta;
+	private bool _simulationFrameInitialized;
+
+	internal Action<EnemyController>? PoolReturnHandler { get; set; }
 
 	[Signal]
 	public delegate void HealthChangedEventHandler(float current, float maximum);
@@ -57,9 +74,15 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		AttackRequested += OnAttackRequested;
 		_gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
 		_health = Mathf.Max(1.0f, MaxHealth);
+		_poolProcessMode = ProcessMode;
+		_poolCollisionLayer = CollisionLayer;
+		_poolCollisionMask = CollisionMask;
+		_poolWasInEnemiesGroup = IsInGroup("Enemies");
 		AttackRange = Mathf.Max(0.0f, AttackRange);
 		AttackDamage = Mathf.Max(0.0f, AttackDamage);
 		AttackCooldown = Mathf.Max(0.05f, AttackCooldown);
+		AttackSearchInterval = Mathf.Max(0.02f, AttackSearchInterval);
+		SimulationTickInterval = Mathf.Clamp(SimulationTickInterval, 1, 8);
 		_player = FindPlayer();
 
 		if (_player is null)
@@ -91,8 +114,42 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		if (_health <= 0.0f)
 		{
 			EmitSignal(SignalName.Destroyed);
-			QueueFree();
+			if (PoolReturnHandler is { } returnToPool)
+				returnToPool(this);
+			else
+				QueueFree();
 		}
+	}
+
+	internal void ResetForPool()
+	{
+		_health = Mathf.Max(1.0f, MaxHealth);
+		Velocity = Vector3.Zero;
+		_attackTimer = 0.0f;
+		_attackSearchTimer = 0.0f;
+		_accumulatedSimulationDelta = 0.0;
+		_simulationFrameInitialized = false;
+		_player = FindPlayer();
+	}
+
+	internal void SetSimulationTickInterval(int interval)
+	{
+		SimulationTickInterval = Mathf.Clamp(interval, 1, 8);
+		_simulationFrameInitialized = false;
+		_accumulatedSimulationDelta = 0.0;
+	}
+
+	internal void SetPoolActive(bool active)
+	{
+		Visible = active;
+		ProcessMode = active ? _poolProcessMode : Node.ProcessModeEnum.Disabled;
+		SetDeferred("collision_layer", active ? _poolCollisionLayer : 0u);
+		SetDeferred("collision_mask", active ? _poolCollisionMask : 0u);
+
+		if (active && _poolWasInEnemiesGroup)
+			AddToGroup("Enemies");
+		else
+			RemoveFromGroup("Enemies");
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -102,19 +159,45 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			return;
 		}
 
-		float deltaSeconds = (float)delta;
+		if (_player is null || !GodotObject.IsInstanceValid(_player))
+			_player = FindPlayer();
+
+		double simulationDelta = delta;
+		if (SimulationTickInterval > 1)
+		{
+			ulong physicsFrame = Engine.GetPhysicsFrames();
+			if (!_simulationFrameInitialized)
+			{
+				ulong phase = GetInstanceId() % (ulong)SimulationTickInterval;
+				_nextSimulationFrame = physicsFrame + phase;
+				_simulationFrameInitialized = true;
+			}
+
+			if (physicsFrame < _nextSimulationFrame)
+			{
+				_accumulatedSimulationDelta += delta;
+				return;
+			}
+
+			simulationDelta += _accumulatedSimulationDelta;
+			_accumulatedSimulationDelta = 0.0;
+			_nextSimulationFrame = physicsFrame + (ulong)SimulationTickInterval;
+		}
+		else if (_accumulatedSimulationDelta > 0.0)
+		{
+			simulationDelta += _accumulatedSimulationDelta;
+			_accumulatedSimulationDelta = 0.0;
+		}
+
+		float deltaSeconds = (float)simulationDelta;
 		float timeScale = TemporalScaleState.GetEffectiveTimeScale(GlobalPosition);
-		_attackTimer = Mathf.Max(0.0f, _attackTimer - (float)delta);
+		_attackTimer = Mathf.Max(0.0f, _attackTimer - deltaSeconds);
+		_attackSearchTimer = Mathf.Max(0.0f, _attackSearchTimer - deltaSeconds);
 		Vector3 velocity = Velocity;
 
 		if (!IsOnFloor())
 		{
 			velocity.Y -= _gravity * deltaSeconds;
-		}
-
-		if (_player is null || !GodotObject.IsInstanceValid(_player))
-		{
-			_player = FindPlayer();
 		}
 
 		if (_player is not null)
@@ -153,17 +236,14 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		MoveAndSlide();
 		Velocity /= timeScale;
 
-		if (_attackTimer <= 0.0f)
+		if (_attackTimer <= 0.0f && _attackSearchTimer <= 0.0f)
 		{
-			foreach (Node node in GetTree().GetNodesInGroup("Player"))
+			_attackSearchTimer = AttackSearchInterval;
+			if (_player is not null &&
+				_player.GlobalPosition.DistanceSquaredTo(GlobalPosition) <= AttackRange * AttackRange)
 			{
-				if (node is Node3D target &&
-					target.GlobalPosition.DistanceSquaredTo(GlobalPosition) <= AttackRange * AttackRange)
-				{
-					_attackTimer = AttackCooldown;
-					EmitSignal(SignalName.AttackRequested, target);
-					break;
-				}
+				_attackTimer = AttackCooldown;
+				EmitSignal(SignalName.AttackRequested, _player);
 			}
 		}
 	}

@@ -1,5 +1,6 @@
 using Godot;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Systems;
 
 namespace Sinerys.Vision.Combat
 {
@@ -10,17 +11,24 @@ namespace Sinerys.Vision.Combat
         [Export] public float MouseSensitivity { get; set; } = 0.002f;
         [Export] public float AttackDamage { get; set; } = 25.0f;
         [Export] public float AttackRange { get; set; } = 50.0f;
+        [Export(PropertyHint.Range, "0.0,2.0,0.05")] public float AttackCooldownSeconds { get; set; } = 0.35f;
+        [Export(PropertyHint.Range, "0.0,0.5,0.01")] public float CoyoteTimeSeconds { get; set; } = 0.1f;
 
         private Camera3D _camera = null!;
+        private InputBuffer _inputBuffer = null!;
         private Vector3 _velocity = Vector3.Zero;
         private float _gravity = 9.8f;
         private float _yaw = 0f;
         private float _pitch = 0f;
+        private float _coyoteTimeRemaining;
+        private float _attackCooldownRemaining;
 
         public override void _Ready()
         {
             _camera = new Camera3D { Current = true };
             AddChild(_camera);
+            _inputBuffer = new InputBuffer();
+            AddChild(_inputBuffer);
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
             var collision = new CollisionShape3D();
@@ -33,11 +41,37 @@ namespace Sinerys.Vision.Combat
 
         public override void _PhysicsProcess(double delta)
         {
+            float deltaSeconds = (float)delta;
+            bool onFloor = IsOnFloor();
+            _attackCooldownRemaining = Mathf.Max(0.0f, _attackCooldownRemaining - deltaSeconds);
+
+            if (onFloor)
+            {
+                _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
+            }
+            else
+            {
+                _velocity.Y -= _gravity * deltaSeconds;
+                _coyoteTimeRemaining = Mathf.Max(0.0f, _coyoteTimeRemaining - deltaSeconds);
+            }
+
+            if (_inputBuffer.WasPressedRecently("jump") &&
+                (onFloor || _coyoteTimeRemaining > 0.0f))
+            {
+                _velocity.Y = JumpVelocity;
+                _coyoteTimeRemaining = 0.0f;
+                _inputBuffer.Consume("jump");
+            }
+
+            if (_attackCooldownRemaining <= 0.0f &&
+                _inputBuffer.ConsumeIfPressedRecently("attack"))
+            {
+                Attack();
+                _attackCooldownRemaining = Mathf.Max(0.0f, AttackCooldownSeconds);
+            }
+
             var inputDir = Input.GetVector("move_left", "move_right", "move_up", "move_down");
             var direction = (Transform.Basis * new Vector3(inputDir.X, 0, inputDir.Y)).Normalized();
-
-            if (!IsOnFloor())
-                _velocity.Y -= _gravity * (float)delta;
 
             if (direction != Vector3.Zero)
             {
@@ -52,6 +86,8 @@ namespace Sinerys.Vision.Combat
 
             Velocity = _velocity;
             MoveAndSlide();
+            if (IsOnFloor())
+                _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
         }
 
         public override void _Input(InputEvent @event)
@@ -65,8 +101,10 @@ namespace Sinerys.Vision.Combat
                 _camera.Rotation = new Vector3(_pitch, 0, 0);
             }
 
+            if (@event.IsActionPressed("jump"))
+                _inputBuffer.RegisterPress("jump");
             if (@event.IsActionPressed("attack"))
-                Attack();
+                _inputBuffer.RegisterPress("attack");
         }
 
         private void Attack()

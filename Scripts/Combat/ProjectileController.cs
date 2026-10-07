@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 namespace ConquerOfDarkness;
 
@@ -22,6 +23,8 @@ public partial class ProjectileController : Node3D
     private float _lifeTimer;
     private Rid _ownerRid;
 
+    internal Action<ProjectileController>? PoolReturnHandler { get; set; }
+
     public override void _Ready()
     {
         _previousPosition = GlobalPosition;
@@ -36,6 +39,7 @@ public partial class ProjectileController : Node3D
         }
 
         _direction = direction.Normalized();
+        _previousPosition = GlobalPosition;
     }
 
     public void SetOwnerRid(Rid ownerRid)
@@ -43,12 +47,26 @@ public partial class ProjectileController : Node3D
         _ownerRid = ownerRid;
     }
 
+    internal void ResetForPool()
+    {
+        _direction = Vector3.Forward;
+        _previousPosition = GlobalPosition;
+        _lifeTimer = Mathf.Max(0.1f, Lifetime);
+        _ownerRid = default;
+    }
+
+    internal void SetPoolActive(bool active)
+    {
+        Visible = active;
+        ProcessMode = active ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Disabled;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         _lifeTimer -= (float)delta;
         if (_lifeTimer <= 0.0f)
         {
-            QueueFree();
+            ReturnToPoolOrFree();
             return;
         }
 
@@ -66,7 +84,7 @@ public partial class ProjectileController : Node3D
             colliderVariant.AsGodotObject() is Node collider)
         {
             DamageTarget(collider);
-            QueueFree();
+            ReturnToPoolOrFree();
             return;
         }
 
@@ -87,5 +105,13 @@ public partial class ProjectileController : Node3D
 
             current = current.GetParent();
         }
+    }
+
+    private void ReturnToPoolOrFree()
+    {
+        if (PoolReturnHandler is { } returnToPool)
+            returnToPool(this);
+        else
+            QueueFree();
     }
 }

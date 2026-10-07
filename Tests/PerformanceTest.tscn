@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/Enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" path="res://Tests/PerformanceTest.cs" id="2_test"]
+
+[node name="PerformanceTest" type="Node"]
+script = ExtResource("2_test")
+EnemyScene = ExtResource("1_enemy")

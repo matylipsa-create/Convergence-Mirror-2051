@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Sinerys.Vision.Core.Resilience;
 
 namespace Sinerys.Core.Persistence;
 
@@ -34,6 +35,7 @@ public partial class SaveManager : Node
 
 	private readonly object _slotLocksGate = new();
 	private readonly Dictionary<int, SemaphoreSlim> _slotLocks = new();
+	private readonly CircuitBreaker _storageCircuitBreaker = new("save-storage");
 
 	public GameSaveData CurrentData { get; private set; } = new();
 
@@ -100,15 +102,9 @@ public partial class SaveManager : Node
 				return FailLoad(slot, "slot_empty");
 			}
 
-			string json;
-			using (FileAccess? file = FileAccess.Open(savePath, FileAccess.ModeFlags.Read))
+			if (!TryReadText(savePath, out string json, out string readError))
 			{
-				if (file is null)
-				{
-					return FailLoad(slot, $"open_failed:{FileAccess.GetOpenError()}");
-				}
-
-				json = file.GetAsText();
+				return FailLoad(slot, readError);
 			}
 
 			GameSaveData? loaded;
@@ -252,6 +248,64 @@ public partial class SaveManager : Node
 	}
 
 	private bool TryWriteAtomically(string savePath, string json, out string reason)
+	{
+		if (!_storageCircuitBreaker.CanExecute())
+		{
+			reason = $"circuit_open:{_storageCircuitBreaker.Name}";
+			return false;
+		}
+
+		try
+		{
+			bool written = TryWriteAtomicallyCore(savePath, json, out reason);
+			if (written)
+				_storageCircuitBreaker.RecordSuccess();
+			else
+				_storageCircuitBreaker.RecordFailure();
+
+			return written;
+		}
+		catch (Exception exception)
+		{
+			_storageCircuitBreaker.RecordFailure();
+			reason = $"io_exception:{exception.Message}";
+			return false;
+		}
+	}
+
+	private bool TryReadText(string path, out string text, out string reason)
+	{
+		text = string.Empty;
+		if (!_storageCircuitBreaker.CanExecute())
+		{
+			reason = $"circuit_open:{_storageCircuitBreaker.Name}";
+			return false;
+		}
+
+		try
+		{
+			using FileAccess? file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+			if (file is null)
+			{
+				_storageCircuitBreaker.RecordFailure();
+				reason = $"open_failed:{path}:{FileAccess.GetOpenError()}";
+				return false;
+			}
+
+			text = file.GetAsText();
+			_storageCircuitBreaker.RecordSuccess();
+			reason = string.Empty;
+			return true;
+		}
+		catch (Exception exception)
+		{
+			_storageCircuitBreaker.RecordFailure();
+			reason = $"read_exception:{exception.Message}";
+			return false;
+		}
+	}
+
+	private bool TryWriteAtomicallyCore(string savePath, string json, out string reason)
 	{
 		string temporaryPath = $"{savePath}.tmp";
 		string backupPath = $"{savePath}.bak";

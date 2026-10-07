@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Sinerys.Vision.Core.Pooling;
+
+public sealed class ObjectPool<T> where T : Node
+{
+    private readonly Func<T> _factory;
+    private readonly Action<T> _onAcquire;
+    private readonly Action<T> _onRelease;
+    private readonly Stack<T> _available = new();
+    private readonly HashSet<T> _leased = new();
+    private readonly int _maxRetained;
+
+    public ObjectPool(
+        Func<T> factory,
+        Action<T> onAcquire,
+        Action<T> onRelease,
+        int initialCapacity = 0,
+        int maxRetained = 256)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(onAcquire);
+        ArgumentNullException.ThrowIfNull(onRelease);
+        if (initialCapacity < 0 || maxRetained < initialCapacity)
+            throw new ArgumentOutOfRangeException(nameof(maxRetained), "Pool capacity must cover its initial size.");
+
+        _factory = factory;
+        _onAcquire = onAcquire;
+        _onRelease = onRelease;
+        _maxRetained = maxRetained;
+
+        for (int i = 0; i < initialCapacity; i++)
+        {
+            T item = CreateItem();
+            _onRelease(item);
+            _available.Push(item);
+        }
+    }
+
+    public int ActiveCount => _leased.Count;
+
+    public int AvailableCount => _available.Count;
+
+    public T Acquire()
+    {
+        T item = _available.Count > 0 ? _available.Pop() : CreateItem();
+        if (!_leased.Add(item))
+            throw new InvalidOperationException("Pool attempted to lease an item that is already active.");
+
+        _onAcquire(item);
+        return item;
+    }
+
+    public bool Release(T item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!GodotObject.IsInstanceValid(item) || !_leased.Remove(item))
+            return false;
+
+        _onRelease(item);
+        if (_available.Count >= _maxRetained)
+        {
+            item.QueueFree();
+            return true;
+        }
+
+        _available.Push(item);
+        return true;
+    }
+
+    public void ReleaseAll()
+    {
+        var activeItems = new T[_leased.Count];
+        _leased.CopyTo(activeItems);
+        foreach (T item in activeItems)
+            Release(item);
+    }
+
+    public void ClearAvailable()
+    {
+        while (_available.TryPop(out T? item))
+        {
+            if (GodotObject.IsInstanceValid(item))
+                item.QueueFree();
+        }
+    }
+
+    private T CreateItem()
+    {
+        T item = _factory();
+        if (item is null || !GodotObject.IsInstanceValid(item))
+            throw new InvalidOperationException("Object pool factory returned an invalid node.");
+
+        return item;
+    }
+}
