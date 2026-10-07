@@ -11,6 +11,7 @@ namespace Sinerys.Vision.Core
     public class MissionData
     {
         public int Id { get; set; }
+        public string MissionId { get; set; } = "";
         public string Name { get; set; } = "";
         public string Description { get; set; } = "";
         public string Type { get; set; } = "combat";
@@ -35,6 +36,13 @@ namespace Sinerys.Vision.Core
 
     public class CampaignJSON
     {
+        public int SchemaVersion { get; set; } = 1;
+        public string CampaignId { get; set; } = "";
+        public string CampaignName { get; set; } = "";
+        public int TotalNodes { get; set; }
+        public int StartNodeId { get; set; }
+        public int FinalNodeId { get; set; }
+        public List<CampaignNodeData> Nodes { get; set; } = new();
         public string Version { get; set; } = "1.0.0";
         public int TotalMissions { get; set; } = 30;
         public List<MissionData> Missions { get; set; } = new();
@@ -43,12 +51,30 @@ namespace Sinerys.Vision.Core
         public Dictionary<string, JsonElement> AdditionalData { get; set; } = new();
     }
 
+    public class CampaignNodeData
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Type { get; set; } = "";
+        public CampaignMapPositionData MapPosition { get; set; } = new();
+        public List<int> Connections { get; set; } = new();
+        public bool IsUnlocked { get; set; }
+        public bool IsCompleted { get; set; }
+        public string? MissionId { get; set; }
+    }
+
+    public class CampaignMapPositionData
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+    }
+
     public partial class JSONSyncManager : Node
     {
         public static JSONSyncManager Instance { get; private set; }
 
-        private string _jsonPath = "res://data/json/campaign.json";
-        private string _configPath = "res://data/configs/";
+        private string _jsonPath = "res://Data/Json/campaign.json";
+        private string _configPath = "res://Data/Configs/";
 
         public CampaignJSON Campaign { get; private set; } = new();
         public Godot.Collections.Dictionary<string, Variant> Configs { get; private set; } = new();
@@ -80,7 +106,8 @@ namespace Sinerys.Vision.Core
 
             foreach (var m in Campaign.Missions)
             {
-                if (m.Id == 0) m.IsUnlocked = true;
+                if (Campaign.Nodes.Count == 0 && m.Id == 0)
+                    m.IsUnlocked = true;
             }
 
             EmitSignal(SignalName.CampaignLoaded, Campaign.Missions.Count);
@@ -118,6 +145,11 @@ namespace Sinerys.Vision.Core
             return Campaign.Missions[index];
         }
 
+        public MissionData? GetMissionByCampaignId(string missionId)
+        {
+            return Campaign.Missions.Find(m => m.MissionId == missionId);
+        }
+
         public List<MissionData> GetAllMissions() => Campaign.Missions;
 
         public void SetMissionCompleted(int missionId, bool completed)
@@ -127,11 +159,51 @@ namespace Sinerys.Vision.Core
             mission.IsCompleted = completed;
             if (completed)
             {
-                var next = Campaign.Missions.FirstOrDefault(m => m.Id == missionId + 1);
-                if (next != null) next.IsUnlocked = true;
+                var campaignNode = FindCampaignNodeForMission(mission);
+                if (campaignNode != null)
+                {
+                    CompleteCampaignNode(campaignNode);
+                }
+                else
+                {
+                    var next = Campaign.Missions.FirstOrDefault(m => m.Id == missionId + 1);
+                    if (next != null) next.IsUnlocked = true;
+                }
             }
             EmitSignal(SignalName.MissionSynced, missionId, completed);
             SaveCampaign();
+        }
+
+        public void CompleteCampaignNode(int campaignNodeId)
+        {
+            var campaignNode = Campaign.Nodes.Find(node => node.Id == campaignNodeId);
+            if (campaignNode == null) return;
+
+            CompleteCampaignNode(campaignNode);
+            SaveCampaign();
+        }
+
+        private void CompleteCampaignNode(CampaignNodeData campaignNode)
+        {
+            campaignNode.IsCompleted = true;
+            foreach (var connectedNodeId in campaignNode.Connections)
+            {
+                var connectedNode = Campaign.Nodes.Find(node => node.Id == connectedNodeId);
+                if (connectedNode == null) continue;
+
+                connectedNode.IsUnlocked = true;
+                var connectedMission = Campaign.Missions.Find(mission => mission.MissionId == connectedNode.MissionId);
+                if (connectedMission != null)
+                    connectedMission.IsUnlocked = true;
+            }
+        }
+
+        private CampaignNodeData? FindCampaignNodeForMission(MissionData mission)
+        {
+            if (int.TryParse(mission.CampaignNode, out var campaignNodeId))
+                return Campaign.Nodes.Find(node => node.Id == campaignNodeId);
+
+            return Campaign.Nodes.Find(node => node.MissionId == mission.MissionId);
         }
 
         public void SaveCampaign()

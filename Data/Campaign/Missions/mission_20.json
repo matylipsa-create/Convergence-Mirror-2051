@@ -30,7 +30,7 @@
     "vehicleReward":  null,
     "waveCount":  3,
     "weather":  "rift_storm",
-    "description":  "La brecha colapsa sobre la cÃ¡mara. ProtegÃ© al equipo hasta que Varela active el cierre manual.",
+    "description":  "La brecha colapsa sobre la cámara. Protegé al equipo hasta que Varela active el cierre manual.",
     "missionId":  "mission_20",
     "rewards":  {
                     "currency":  580,

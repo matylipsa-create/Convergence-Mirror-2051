@@ -28,7 +28,7 @@
     "vehicleReward":  null,
     "waveCount":  2,
     "weather":  "clear",
-    "description":  "La seÃ±al viene del puesto de la ruta. EncontrÃ¡ la baliza y revisÃ¡ si queda alguien con vida.",
+    "description":  "La señal viene del puesto de la ruta. Encontrá la baliza y revisá si queda alguien con vida.",
     "missionId":  "mission_01",
     "rewards":  {
                     "currency":  105,

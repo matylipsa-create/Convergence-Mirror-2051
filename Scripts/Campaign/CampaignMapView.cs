@@ -1,7 +1,5 @@
 using Godot;
-using System.Collections.Generic;
 using System.Linq;
-using Sinerys.Vision.Core;
 
 namespace Sinerys.Vision.Campaign
 {
@@ -9,35 +7,45 @@ namespace Sinerys.Vision.Campaign
     {
         private Camera2D _camera = null!;
         private Node2D _nodesContainer = null!;
-        private Line2D _connectionsLine = null!;
+        private Node2D _connectionsContainer = null!;
+        private CanvasLayer _uiLayer = null!;
         private Godot.Collections.Dictionary<int, Sprite2D> _nodeSprites = new();
         private Sprite2D? _selectedSprite;
         private Label _infoLabel = null!;
 
-        private const float NodeSpacing = 120.0f;
         private const float NodeRadius = 30.0f;
 
         public override void _Ready()
         {
-            _camera = new Camera2D { Zoom = new Vector2(1, 1), Enabled = true };
+            _camera = new Camera2D { Enabled = true };
             AddChild(_camera);
 
-            _connectionsLine = new Line2D { Width = 3, DefaultColor = new Color(0.4f, 0.5f, 0.8f, 0.6f) };
-            AddChild(_connectionsLine);
+            _connectionsContainer = new Node2D();
+            AddChild(_connectionsContainer);
 
             _nodesContainer = new Node2D();
             AddChild(_nodesContainer);
 
+            _uiLayer = new CanvasLayer();
+            AddChild(_uiLayer);
             _infoLabel = new Label
             {
                 Position = new Vector2(20, 20),
                 Size = new Vector2(400, 80),
                 Text = "Campaign Map — Select a node"
             };
-            AddChild(_infoLabel);
+            _uiLayer.AddChild(_infoLabel);
 
-            CampaignManager.Instance.MapReady += OnMapReady;
-            if (CampaignManager.Instance.Nodes.Count > 0)
+            var campaignManager = CampaignManager.Instance;
+            if (campaignManager == null)
+            {
+                GD.PushError("[CampaignMapView] CampaignManager is not available.");
+                return;
+            }
+
+            campaignManager.MapReady += OnMapReady;
+            campaignManager.CampaignMapUpdated += OnMapReady;
+            if (campaignManager.Nodes.Count > 0)
                 OnMapReady();
         }
 
@@ -45,13 +53,18 @@ namespace Sinerys.Vision.Campaign
         {
             RenderNodes();
             RenderConnections();
+            FitCameraToNodes();
         }
 
         private void RenderNodes()
         {
+            foreach (Node child in _nodesContainer.GetChildren())
+                child.QueueFree();
+            _nodeSprites.Clear();
+
             foreach (var (id, node) in CampaignManager.Instance.Nodes)
             {
-                var pos = new Vector2(node.MapPosition.X * NodeSpacing, node.MapPosition.Y * NodeSpacing);
+                var pos = new Vector2(node.MapPosition.X, node.MapPosition.Y);
                 var sprite = new Sprite2D();
                 var tex = CreateNodeTexture(node.Type, node.IsUnlocked, node.IsCompleted);
                 sprite.Texture = tex;
@@ -64,18 +77,44 @@ namespace Sinerys.Vision.Campaign
 
         private void RenderConnections()
         {
-            _connectionsLine.ClearPoints();
+            foreach (Node child in _connectionsContainer.GetChildren())
+                child.QueueFree();
+
             foreach (var (id, node) in CampaignManager.Instance.Nodes)
             {
-                var fromPos = new Vector2(node.MapPosition.X * NodeSpacing, node.MapPosition.Y * NodeSpacing);
+                var fromPos = new Vector2(node.MapPosition.X, node.MapPosition.Y);
                 foreach (var connId in node.Connections)
                 {
                     if (!CampaignManager.Instance.Nodes.TryGetValue(connId, out var connNode)) continue;
-                    var toPos = new Vector2(connNode.MapPosition.X * NodeSpacing, connNode.MapPosition.Y * NodeSpacing);
-                    _connectionsLine.AddPoint(fromPos);
-                    _connectionsLine.AddPoint(toPos);
+                    var toPos = new Vector2(connNode.MapPosition.X, connNode.MapPosition.Y);
+                    var connectionLine = new Line2D
+                    {
+                        Width = 3,
+                        DefaultColor = new Color(0.4f, 0.5f, 0.8f, 0.6f)
+                    };
+                    connectionLine.AddPoint(fromPos);
+                    connectionLine.AddPoint(toPos);
+                    _connectionsContainer.AddChild(connectionLine);
                 }
             }
+        }
+
+        private void FitCameraToNodes()
+        {
+            if (CampaignManager.Instance.Nodes.Count == 0)
+                return;
+
+            var nodes = CampaignManager.Instance.Nodes.Values;
+            var minX = nodes.Min(node => node.MapPosition.X);
+            var maxX = nodes.Max(node => node.MapPosition.X);
+            var minY = nodes.Min(node => node.MapPosition.Y);
+            var maxY = nodes.Max(node => node.MapPosition.Y);
+            var graphSize = new Vector2(Mathf.Max(1, maxX - minX), Mathf.Max(1, maxY - minY));
+            var viewportSize = GetViewportRect().Size;
+            var zoom = Mathf.Min(viewportSize.X / graphSize.X, viewportSize.Y / graphSize.Y) / 1.2f;
+
+            _camera.Position = new Vector2((minX + maxX) / 2.0f, (minY + maxY) / 2.0f);
+            _camera.Zoom = new Vector2(zoom, zoom);
         }
 
         private ImageTexture CreateNodeTexture(CampaignNodeType type, bool unlocked, bool completed)
@@ -83,10 +122,16 @@ namespace Sinerys.Vision.Campaign
             var image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
             Color baseColor = type switch
             {
+                CampaignNodeType.Start => new Color(0.1f, 0.85f, 0.25f),
                 CampaignNodeType.Boss => new Color(0.9f, 0.2f, 0.2f),
                 CampaignNodeType.VehicleBonus => new Color(0.2f, 0.8f, 0.4f),
                 CampaignNodeType.GummyShip => new Color(0.3f, 0.6f, 0.9f),
                 CampaignNodeType.Story => new Color(0.8f, 0.7f, 0.2f),
+                CampaignNodeType.Event => new Color(0.95f, 0.8f, 0.2f),
+                CampaignNodeType.Shop => new Color(0.2f, 0.8f, 0.85f),
+                CampaignNodeType.Camp => new Color(0.2f, 0.65f, 0.3f),
+                CampaignNodeType.Breach => new Color(0.85f, 0.2f, 0.8f),
+                CampaignNodeType.Bonus => new Color(1.0f, 0.6f, 0.15f),
                 CampaignNodeType.Hub => new Color(0.6f, 0.6f, 0.6f),
                 _ => new Color(0.3f, 0.5f, 0.9f)
             };
@@ -123,7 +168,7 @@ namespace Sinerys.Vision.Campaign
                         if (node != null && node.IsUnlocked && !node.IsCompleted)
                         {
                             _selectedSprite = sprite;
-                            _infoLabel.Text = $"Mission {id + 1}: {node.Name}\nType: {node.Type}";
+                            _infoLabel.Text = $"{node.Name}\nType: {node.Type}";
                             CampaignManager.Instance.SelectNode(id);
                         }
                         break;

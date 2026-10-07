@@ -30,7 +30,7 @@
     "vehicleReward":  "vehicle_gummy",
     "waveCount":  3,
     "weather":  "rift_storm",
-    "description":  "La nave Gummy puede alcanzar el centro de la brecha. InstalÃ¡ cargas mientras el piloto mantiene posiciÃ³n.",
+    "description":  "La nave Gummy puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
     "missionId":  "mission_18",
     "rewards":  {
                     "currency":  530,

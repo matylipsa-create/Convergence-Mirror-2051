@@ -29,7 +29,7 @@
     "vehicleReward":  null,
     "waveCount":  2,
     "weather":  "indoor_storm",
-    "description":  "La seÃ±al del CERN repite una orden de evacuaciÃ³n. EntrÃ¡ al anillo de servicio y localizÃ¡ al emisor.",
+    "description":  "La señal del CERN repite una orden de evacuación. Entrá al anillo de servicio y localizá al emisor.",
     "missionId":  "mission_09",
     "rewards":  {
                     "currency":  305,
