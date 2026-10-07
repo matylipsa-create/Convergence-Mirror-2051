@@ -12,6 +12,14 @@ public partial class GraphicsQualityTestRunner : Node
 
         try
         {
+            AssertHardwareCeiling(nameof(RenderingDevice.DeviceType.DiscreteGpu), 2);
+            AssertHardwareCeiling(nameof(RenderingDevice.DeviceType.IntegratedGpu), 1);
+            AssertHardwareCeiling(nameof(RenderingDevice.DeviceType.VirtualGpu), 0);
+            AssertHardwareCeiling(nameof(RenderingDevice.DeviceType.Cpu), 0);
+            AssertHardwareCeiling(nameof(RenderingDevice.DeviceType.Other), 0);
+            AssertHardwareCeiling(string.Empty, 0);
+            AssertHardwareCeiling("UnknownAdapter", 0);
+
             AssertTier(
                 graphics,
                 viewport,
@@ -43,6 +51,16 @@ public partial class GraphicsQualityTestRunner : Node
             GD.PushError($"GRAPHICS_QUALITY_TEST_RESULT=FAIL {exception.Message}");
             graphics.SetQualityMode(GraphicsQualityMode.Auto);
             GetTree().Quit(1);
+        }
+    }
+
+    private static void AssertHardwareCeiling(string adapterType, int expectedCeiling)
+    {
+        int ceiling = AdaptiveGraphicsManager.GetHardwareCeiling(adapterType);
+        if (ceiling != expectedCeiling)
+        {
+            throw new InvalidOperationException(
+                $"Adapter '{adapterType}' quality ceiling was {ceiling}, expected {expectedCeiling}.");
         }
     }
 
