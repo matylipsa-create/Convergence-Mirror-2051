@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Core/Orchestrator.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Core/SynerisDaemon.cs" id="2"]
 [ext_resource type="Script" path="res://Scripts/Core/SynerisDirector.cs" id="3"]
 [ext_resource type="Script" path="res://Scripts/Audio/MusicManager.cs" id="4"]
 [ext_resource type="Script" path="res://Scripts/Core/CampaignDirector.cs" id="5"]
+[ext_resource type="Script" path="res://Scripts/Audio/MusicDirector.cs" id="6"]
 
 [node name="Orchestrator" type="Node"]
 script = ExtResource("1")
@@ -28,3 +29,6 @@ script = ExtResource("4")
 [node name="PercussionLayer" type="AudioStreamPlayer" parent="MusicManager"]
 
 [node name="DistortionLayer" type="AudioStreamPlayer" parent="MusicManager"]
+
+[node name="MusicDirector" type="Node" parent="MusicManager"]
+script = ExtResource("6")
