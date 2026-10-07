@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "coordinateSystem": "WGS84",
+  "populationNote": "Approximate city or metro population estimates; Antarctic station figures vary seasonally.",
+  "zones": [
+    { "id": "buenos_aires", "name": "Buenos Aires", "country": "Argentina", "latitude": -34.6037, "longitude": -58.3816, "population": 15625000 },
+    { "id": "rio_de_janeiro", "name": "Rio de Janeiro", "country": "Brazil", "latitude": -22.9068, "longitude": -43.1729, "population": 13728000 },
+    { "id": "cairo", "name": "Cairo", "country": "Egypt", "latitude": 30.0444, "longitude": 31.2357, "population": 22624000 },
+    { "id": "tokyo", "name": "Tokyo", "country": "Japan", "latitude": 35.6762, "longitude": 139.6503, "population": 37194000 },
+    { "id": "nevada", "name": "Nevada Test Range", "country": "United States", "latitude": 37.2431, "longitude": -116.0120, "population": 0 },
+    { "id": "australian_outback", "name": "Australian Outback", "country": "Australia", "latitude": -25.0, "longitude": 133.0, "population": 200000 },
+    { "id": "berlin", "name": "Berlin", "country": "Germany", "latitude": 52.5200, "longitude": 13.4050, "population": 6000000 },
+    { "id": "paris", "name": "Paris", "country": "France", "latitude": 48.8566, "longitude": 2.3522, "population": 11346000 },
+    { "id": "london", "name": "London", "country": "United Kingdom", "latitude": 51.5072, "longitude": -0.1276, "population": 9540000 },
+    { "id": "chernobyl", "name": "Chernobyl Exclusion Zone", "country": "Ukraine", "latitude": 51.2763, "longitude": 30.2219, "population": 0 },
+    { "id": "hong_kong", "name": "Hong Kong", "country": "China", "latitude": 22.3193, "longitude": 114.1694, "population": 7490000 },
+    { "id": "mumbai", "name": "Mumbai", "country": "India", "latitude": 19.0760, "longitude": 72.8777, "population": 22348000 },
+    { "id": "mexico_city", "name": "Mexico City", "country": "Mexico", "latitude": 19.4326, "longitude": -99.1332, "population": 21805000 },
+    { "id": "atacama", "name": "Atacama Desert", "country": "Chile", "latitude": -23.8634, "longitude": -69.1328, "population": 100000 },
+    { "id": "cape_town", "name": "Cape Town", "country": "South Africa", "latitude": -33.9249, "longitude": 18.4241, "population": 4770000 },
+    { "id": "toronto", "name": "Toronto", "country": "Canada", "latitude": 43.6532, "longitude": -79.3832, "population": 7123000 },
+    { "id": "venice", "name": "Venice", "country": "Italy", "latitude": 45.4408, "longitude": 12.3155, "population": 260000 },
+    { "id": "fiordland", "name": "Fiordland", "country": "New Zealand", "latitude": -45.4167, "longitude": 167.7167, "population": 0 },
+    { "id": "machu_picchu", "name": "Machu Picchu", "country": "Peru", "latitude": -13.1631, "longitude": -72.5450, "population": 0 },
+    { "id": "vostok_station", "name": "Vostok Station", "country": "Antarctica", "latitude": -78.4644, "longitude": 106.8370, "population": 25 }
+  ]
+}

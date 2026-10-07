@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "es-AR",
+  "locales": [
+    { "code": "es-AR", "name": "Español (Argentina)", "nativeName": "Español", "file": "res://Data/Localization/es-AR.json" },
+    { "code": "en-US", "name": "English (United States)", "nativeName": "English", "file": "res://Data/Localization/en-US.json" },
+    { "code": "pt-BR", "name": "Português (Brasil)", "nativeName": "Português", "file": "res://Data/Localization/pt-BR.json" }
+  ]
+}

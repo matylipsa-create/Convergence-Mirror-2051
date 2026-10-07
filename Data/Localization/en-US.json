@@ -1,0 +1,26 @@
+{
+  "locale": "en-US",
+  "strings": {
+    "menu.start": "Start",
+    "menu.continue": "Continue",
+    "menu.settings": "Settings",
+    "menu.quit": "Quit",
+    "settings.language": "Language",
+    "settings.graphics": "Graphics",
+    "settings.audio": "Audio",
+    "settings.controls": "Controls",
+    "settings.apply": "Apply",
+    "mission.1.title": "First Contact",
+    "mission.1.description": "Find the beacon and check for survivors.",
+    "mission.2.title": "Echoes in the Fog",
+    "mission.2.description": "Follow the signal through the forest echoes.",
+    "mission.3.title": "Sunken Coast",
+    "mission.3.description": "Rescue the team before the tide comes in.",
+    "mission.4.title": "Ash City",
+    "mission.4.description": "Secure the shelter and recover supplies.",
+    "mission.5.title": "Exclusion Zone",
+    "mission.5.description": "Reach the complex and cut the transmission.",
+    "npc.medic.name": "Medic",
+    "npc.scout.name": "Scout"
+  }
+}

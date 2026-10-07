@@ -1,0 +1,26 @@
+{
+  "locale": "pt-BR",
+  "strings": {
+    "menu.start": "Começar",
+    "menu.continue": "Continuar",
+    "menu.settings": "Configurações",
+    "menu.quit": "Sair",
+    "settings.language": "Idioma",
+    "settings.graphics": "Gráficos",
+    "settings.audio": "Áudio",
+    "settings.controls": "Controles",
+    "settings.apply": "Aplicar",
+    "mission.1.title": "Primeiro contato",
+    "mission.1.description": "Encontre o sinalizador e procure sobreviventes.",
+    "mission.2.title": "Ecos na névoa",
+    "mission.2.description": "Siga o sinal pelos ecos da floresta.",
+    "mission.3.title": "Costa submersa",
+    "mission.3.description": "Resgate a equipe antes que a maré suba.",
+    "mission.4.title": "Cidade de cinzas",
+    "mission.4.description": "Proteja o abrigo e recupere suprimentos.",
+    "mission.5.title": "Zona de exclusão",
+    "mission.5.description": "Chegue ao complexo e interrompa a transmissão.",
+    "npc.medic.name": "Médica",
+    "npc.scout.name": "Batedor"
+  }
+}
