@@ -16,12 +16,12 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="Can you Survive"
 run/main_scene="res://Scenes/World/Main.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
-TimeManager="*res://Scripts/Systems/TimeManager.cs"
 
+TimeManager="*res://Scripts/Systems/TimeManager.cs"
 Orchestrator="*res://Scenes/Autoload/Orchestrator.tscn"
 
 [display]
@@ -44,6 +44,7 @@ theme/default_font_multichannel_signed_distance_field=true
 theme/default_font_generate_mipmaps=true
 
 [input]
+
 aim_up={
 "deadzone": 0.2,
 "events": []
@@ -68,7 +69,6 @@ dodge={
 "deadzone": 0.2,
 "events": []
 }
-
 move_forward={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":87,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
