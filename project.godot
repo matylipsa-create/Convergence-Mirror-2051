@@ -23,6 +23,7 @@ config/icon="res://icon.svg"
 
 TimeManager="*res://Scripts/Systems/TimeManager.cs"
 SaveManager="*res://Scripts/Core/Persistence/SaveManager.cs"
+GlobalManager="*res://Scripts/Core/GlobalManager.cs"
 Orchestrator="*res://Scenes/Autoload/Orchestrator.tscn"
 AdaptiveGraphics="*res://Scripts/Visuals/AdaptiveGraphicsManager.cs"
 StyleManager="*res://Scripts/Visuals/StyleManager.cs"
