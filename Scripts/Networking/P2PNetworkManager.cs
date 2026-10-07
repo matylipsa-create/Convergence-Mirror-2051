@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Sinerys.Systems;
+using Sinerys.Vision.Core.Resilience;
 
 namespace ConquerOfDarkness;
 
@@ -56,6 +57,8 @@ public partial class P2PNetworkManager : Node
 	private readonly Dictionary<long, RemotePlayerAvatar> _remotePlayers = new();
 	private readonly Dictionary<long, float> _lastShotGameTimes = new();
 	private readonly RpcRejectionTracker _rejectionTracker = new();
+	private readonly CircuitBreaker _rpcCircuitBreaker = new("p2p-rpc-send");
+	private bool _rpcCircuitOpenReported;
 
 	public static P2PNetworkManager? Instance => _instance;
 	public bool IsHost => IsNetworkActive && Multiplayer.IsServer();
@@ -176,7 +179,9 @@ public partial class P2PNetworkManager : Node
 			return;
 		}
 
-		RpcId(1, MethodName.RequestHitscanRpc, Multiplayer.GetUniqueId(), origin, direction);
+		TrySendRpc(
+			() => RpcId(1, MethodName.RequestHitscanRpc, Multiplayer.GetUniqueId(), origin, direction),
+			"hitscan request");
 	}
 
 	public override void _Process(double delta)
@@ -223,7 +228,9 @@ public partial class P2PNetworkManager : Node
 		}
 		else
 		{
-			RpcId(1, MethodName.SubmitPlayerStateRpc, Multiplayer.GetUniqueId(), position, yaw, sequence);
+			TrySendRpc(
+				() => RpcId(1, MethodName.SubmitPlayerStateRpc, Multiplayer.GetUniqueId(), position, yaw, sequence),
+				"player snapshot");
 		}
 	}
 
@@ -349,7 +356,9 @@ public partial class P2PNetworkManager : Node
 
 	private void BroadcastPlayerState(long peerId, Vector3 position, float yaw, uint sequence)
 	{
-		Rpc(MethodName.ReceivePlayerStateRpc, peerId, position, yaw, sequence);
+		TrySendRpc(
+			() => Rpc(MethodName.ReceivePlayerStateRpc, peerId, position, yaw, sequence),
+			"player state broadcast");
 	}
 
 	private void ResolveHitscan(long shooterPeerId, Vector3 origin, Vector3 direction, float damage, float range)
@@ -498,8 +507,9 @@ public partial class P2PNetworkManager : Node
 			return Error.InvalidParameter;
 		}
 
-		Rpc(MethodName.ReceiveCampaignStateRpc, stateJson);
-		return Error.Ok;
+		return TrySendRpc(() => Rpc(MethodName.ReceiveCampaignStateRpc, stateJson), "campaign snapshot")
+			? Error.Ok
+			: Error.Failed;
 	}
 
 	private void SendCampaignState(long peerId, string stateJson)
@@ -510,7 +520,33 @@ public partial class P2PNetworkManager : Node
 			return;
 		}
 
-		RpcId(peerId, MethodName.ReceiveCampaignStateRpc, stateJson);
+		TrySendRpc(
+			() => RpcId(peerId, MethodName.ReceiveCampaignStateRpc, stateJson),
+			"campaign state delivery");
+	}
+
+	private bool TrySendRpc(Action send, string operation)
+	{
+		bool sent = _rpcCircuitBreaker.TryExecute(send, out Exception? failure);
+		if (sent)
+		{
+			_rpcCircuitOpenReported = false;
+			return true;
+		}
+
+		if (failure is not null)
+		{
+			GD.PushError($"[P2PNetworkManager] RPC send failed ({operation}): {failure.Message}");
+			EmitSignal(SignalName.NetworkError, $"RPC send failed ({operation}): {failure.Message}");
+		}
+		else if (_rpcCircuitBreaker.State == CircuitState.Open && !_rpcCircuitOpenReported)
+		{
+			_rpcCircuitOpenReported = true;
+			GD.PushWarning(
+				$"[P2PNetworkManager] RPC circuit is open; suppressing sends for {_rpcCircuitBreaker.ResetTimeoutSeconds:0.##} seconds.");
+		}
+
+		return false;
 	}
 
 	[Rpc(

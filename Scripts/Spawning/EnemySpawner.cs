@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Sinerys.Vision.Core.Pooling;
 
 namespace ConquerOfDarkness;
 
@@ -29,9 +30,25 @@ public partial class EnemySpawner : Node3D
     [Export(PropertyHint.Range, "0,10,0.05,or_greater")]
     public float SecondsBetweenSpawns { get; set; } = 0.25f;
 
+    [Export(PropertyHint.Range, "0,256,1")]
+    public int InitialEnemyPoolSize { get; set; } = 16;
+
+    [Export(PropertyHint.Range, "1,10000,1")]
+    public int MaximumPooledEnemies { get; set; } = 128;
+
+    [Export(PropertyHint.Range, "1,256,1")]
+    public int MaximumSpawnsPerFrame { get; set; } = 1;
+
+    [Export(PropertyHint.Range, "1,10000,1")]
+    public int FullSimulationEnemyLimit { get; set; } = 100;
+
+    [Export(PropertyHint.Range, "1,8,1")]
+    public int ReducedSimulationTickInterval { get; set; } = 4;
+
     private Node3D? _player;
     private Node3D? _entitiesParent;
     private PackedScene? _enemyScene;
+    private ObjectPool<EnemyController>? _enemyPool;
     private int _pendingSpawns;
     private float _spawnTimer;
     private bool _loadRequested;
@@ -57,7 +74,14 @@ public partial class EnemySpawner : Node3D
         SpawnRadius = Mathf.Max(SpawnRadius, 0.0f);
         MinimumPlayerDistance = Mathf.Clamp(MinimumPlayerDistance, 0.0f, SpawnRadius);
         SecondsBetweenSpawns = Mathf.Max(SecondsBetweenSpawns, 0.0f);
+        MaximumPooledEnemies = Math.Max(1, MaximumPooledEnemies);
+        InitialEnemyPoolSize = Math.Clamp(InitialEnemyPoolSize, 0, MaximumPooledEnemies);
+        MaximumSpawnsPerFrame = Math.Max(1, MaximumSpawnsPerFrame);
+        FullSimulationEnemyLimit = Math.Max(1, FullSimulationEnemyLimit);
+        ReducedSimulationTickInterval = Math.Clamp(ReducedSimulationTickInterval, 1, 8);
     }
+
+    public int ActiveEnemyCount => _enemyPool?.ActiveCount ?? 0;
 
     public override void _Process(double delta)
     {
@@ -77,9 +101,14 @@ public partial class EnemySpawner : Node3D
             return;
         }
 
-        SpawnOne();
-        _pendingSpawns--;
-        _spawnTimer = SecondsBetweenSpawns;
+        int spawnBudget = MaximumSpawnsPerFrame;
+        while (_pendingSpawns > 0 && spawnBudget > 0 && _spawnTimer <= 0.0f)
+        {
+            SpawnOne();
+            _pendingSpawns--;
+            spawnBudget--;
+            _spawnTimer = SecondsBetweenSpawns;
+        }
     }
 
     public void RequestSpawn(int count = 1)
@@ -147,11 +176,40 @@ public partial class EnemySpawner : Node3D
             throw new InvalidOperationException("EnemySpawner is not initialized.");
         }
 
+        _enemyPool ??= CreateEnemyPool();
+        EnemyController enemy = _enemyPool.Acquire();
+        enemy.GlobalPosition = GetSpawnPosition(_player.GlobalPosition);
+    }
+
+    public void DespawnAll()
+    {
+        _pendingSpawns = 0;
+        _enemyPool?.ReleaseAll();
+    }
+
+    private ObjectPool<EnemyController> CreateEnemyPool()
+    {
+        if (_enemyScene is null || _entitiesParent is null)
+            throw new InvalidOperationException("EnemySpawner cannot create a pool before scene loading completes.");
+
+        return new ObjectPool<EnemyController>(
+            CreatePooledEnemy,
+            OnEnemyAcquired,
+            OnEnemyReleased,
+            InitialEnemyPoolSize,
+            MaximumPooledEnemies);
+    }
+
+    private EnemyController CreatePooledEnemy()
+    {
+        if (_enemyScene is null || _entitiesParent is null)
+            throw new InvalidOperationException("EnemySpawner is not initialized.");
+
         Node instance = _enemyScene.Instantiate();
-        if (instance is not Node3D enemy)
+        if (instance is not EnemyController enemy)
         {
             instance.QueueFree();
-            throw new InvalidOperationException("Enemy scene root must inherit Node3D.");
+            throw new InvalidOperationException("Enemy scene root must use EnemyController.");
         }
 
         if (!AnimatedSpritePath.IsEmpty)
@@ -168,7 +226,31 @@ public partial class EnemySpawner : Node3D
         }
 
         _entitiesParent.AddChild(enemy);
-        enemy.GlobalPosition = GetSpawnPosition(_player.GlobalPosition);
+        return enemy;
+    }
+
+    private void OnEnemyAcquired(EnemyController enemy)
+    {
+        enemy.SetPoolActive(true);
+        enemy.ResetForPool();
+        int interval = _enemyPool is not null && _enemyPool.ActiveCount > FullSimulationEnemyLimit
+            ? ReducedSimulationTickInterval
+            : 1;
+        enemy.SetSimulationTickInterval(interval);
+        enemy.PoolReturnHandler = ReturnEnemyToPool;
+    }
+
+    private void OnEnemyReleased(EnemyController enemy)
+    {
+        enemy.PoolReturnHandler = null;
+        enemy.ResetForPool();
+        enemy.SetSimulationTickInterval(1);
+        enemy.SetPoolActive(false);
+    }
+
+    private void ReturnEnemyToPool(EnemyController enemy)
+    {
+        _enemyPool?.Release(enemy);
     }
 
     private Vector3 GetSpawnPosition(Vector3 playerPosition)
