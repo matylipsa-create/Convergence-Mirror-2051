@@ -31,6 +31,7 @@ position = Vector3(0.32, -0.24, -0.45)
 
 [node name="DynamicCamera3D" type="Node3D" parent="."]
 script = ExtResource("3")
+CameraOffset = Vector3(0.55, 2.5, 4)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="DynamicCamera3D"]
 
@@ -41,6 +42,7 @@ fov = 75.0
 [node name="TacticalCamera3D" type="Camera3D" parent="."]
 script = ExtResource("4")
 TargetPath = NodePath("..")
+TargetOffset = Vector3(8, 12, 8)
 current = false
 fov = 75.0
 

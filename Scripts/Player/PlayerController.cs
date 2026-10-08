@@ -11,6 +11,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 {
     private const string GravitySetting = "physics/3d/default_gravity";
 
+    private enum CameraMode
+    {
+        FirstPerson,
+        Shoulder,
+        Isometric
+    }
+
     [Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
     public float MoveSpeed { get; set; } = 5.0f;
 
@@ -89,7 +96,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _coyoteTimeRemaining;
     private bool _isDead;
     private bool _isCrouching;
-    private bool _isThirdPersonCameraActive;
+    private CameraMode _cameraMode = CameraMode.FirstPerson;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -103,6 +110,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public bool IsCrouching => _isCrouching;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
+
+    internal Vector3 GetMovementDirection(Vector2 input) =>
+        (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
 
     public float Heal(float amount)
     {
@@ -237,18 +247,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             !tacticalToggle.Echo &&
             tacticalToggle.Keycode == Key.C)
         {
-            if (_tacticalCamera is not null)
-            {
-                if (_tacticalCamera.Current)
-                {
-                    _camera?.MakeCurrent();
-                }
-                else
-                {
-                    _tacticalCamera.MakeCurrent();
-                }
-            }
-
+            SetCameraMode(_cameraMode == CameraMode.Isometric
+                ? CameraMode.FirstPerson
+                : CameraMode.Isometric);
             return;
         }
 
@@ -257,16 +258,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             !cameraToggle.Echo &&
             cameraToggle.Keycode == Key.V)
         {
-            _isThirdPersonCameraActive = !_isThirdPersonCameraActive;
-            if (_isThirdPersonCameraActive)
+            CameraMode nextMode = _cameraMode switch
             {
-                _dynamicCamera?.Activate();
-            }
-            else
-            {
-                _camera?.MakeCurrent();
-            }
-
+                CameraMode.FirstPerson => CameraMode.Shoulder,
+                CameraMode.Shoulder => CameraMode.Isometric,
+                _ => CameraMode.FirstPerson
+            };
+            SetCameraMode(nextMode);
             return;
         }
 
@@ -347,8 +345,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _synerisAnchor?.PublishInput(InputTag, input.Length(), new Vector3(input.X, 0.0f, input.Y));
         }
 
-        Vector3 localDirection = new(input.X, 0.0f, input.Y);
-        Vector3 direction = (GlobalBasis * localDirection).Normalized();
+        Vector3 direction = GetMovementDirection(input);
         float acceleration = input == Vector2.Zero ? GroundDeceleration : GroundAcceleration;
         float movementSpeed = CurrentMovementSpeed;
 
@@ -361,6 +358,25 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         MoveAndSlide();
         if (IsOnFloor())
             _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
+    }
+
+    private void SetCameraMode(CameraMode mode)
+    {
+        Camera3D? camera = mode switch
+        {
+            CameraMode.FirstPerson => _camera,
+            CameraMode.Shoulder => _thirdPersonCamera,
+            CameraMode.Isometric => _tacticalCamera,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), "Unsupported camera mode.")
+        };
+        if (camera is null)
+        {
+            GD.PushError($"Player camera mode '{mode}' has no configured camera.");
+            return;
+        }
+
+        camera.MakeCurrent();
+        _cameraMode = mode;
     }
 
     private Node3D? FindNearestEnemy()

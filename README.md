@@ -80,6 +80,15 @@ For step-by-step local setup, see [GETTING_STARTED.md](./GETTING_STARTED.md).
 3. Build the C# project before running or exporting.
 4. Use the project scene and runtime autoloads to initialize the main orchestration flow.
 
+## Player controls
+
+- `W`, `A`, `S`, `D`: move; `W` advances in the direction the player faces.
+- `Space`: jump; `Ctrl`: crouch.
+- `V`: cycle first-person, over-the-shoulder third-person, and isometric cameras.
+- `C`: toggle the tactical/isometric camera.
+- `Q`: cycle the selected mutagen; right mouse button: cast it.
+- Left mouse button: fire; `Escape`: release or recapture the mouse.
+
 ## Build commands
 
 From the project root:
@@ -144,6 +153,14 @@ The engine-backed visual performance runner can be run with:
 & "C:\path\to\Godot_v4.7.2-stable_mono_win64_console.exe" --headless --audio-driver Dummy --path . "res://Tests/PerformanceTest.tscn"
 & "C:\path\to\Godot_v4.7.2-stable_mono_win64_console.exe" --headless --audio-driver Dummy --path . "res://Tests/GraphicsQualityTestRunner.tscn"
 ```
+
+The performance runner uses a 120 FPS frame budget of 8.333 ms. It reports p95
+elapsed frame time, p95 engine processing time, managed allocations and heap
+size, and process working set. Headless runs can validate the engine-processing
+budget, but do not validate rendered frame pacing or GPU performance; run the
+same scene without `--headless` on the target device for those measurements.
+The memory values describe the benchmark process and are measurements, not a
+guarantee that the complete game fits within a particular system RAM budget.
 
 ## Notes
 
