@@ -1,0 +1,31 @@
+{
+  "points": [
+    { "pos": [-1.0, 0.0, -1.0], "color": "#d5a66cff", "size": 0.18 },
+    { "pos": [1.0, 0.0, -1.0], "color": "#d5a66cff", "size": 0.18 },
+    { "pos": [1.0, 0.0, 1.0], "color": "#d5a66cff", "size": 0.18 },
+    { "pos": [-1.0, 0.0, 1.0], "color": "#d5a66cff", "size": 0.18 },
+    { "pos": [-1.0, 1.8, -1.0], "color": "#bd8056ff", "size": 0.18 },
+    { "pos": [1.0, 1.8, -1.0], "color": "#bd8056ff", "size": 0.18 },
+    { "pos": [1.0, 1.8, 1.0], "color": "#bd8056ff", "size": 0.18 },
+    { "pos": [-1.0, 1.8, 1.0], "color": "#bd8056ff", "size": 0.18 },
+    { "pos": [0.0, 2.8, 0.0], "color": "#884b3dff", "size": 0.22 }
+  ],
+  "lines": [
+    { "from": 0, "to": 1, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 1, "to": 2, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 2, "to": 3, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 3, "to": 0, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 4, "to": 5, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 5, "to": 6, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 6, "to": 7, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 7, "to": 4, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 0, "to": 4, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 1, "to": 5, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 2, "to": 6, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 3, "to": 7, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 4, "to": 8, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 5, "to": 8, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 6, "to": 8, "color": "#28242aff", "thickness": 0.055 },
+    { "from": 7, "to": 8, "color": "#28242aff", "thickness": 0.055 }
+  ]
+}
