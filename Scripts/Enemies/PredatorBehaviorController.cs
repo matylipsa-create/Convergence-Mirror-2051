@@ -181,6 +181,12 @@ public partial class PredatorBehaviorController : Node3D
         IsRetreating = true;
     }
 
+    internal void ResetForPool()
+    {
+        IsRetreating = false;
+        _retreatRemaining = 0.0f;
+    }
+
     public int GetBurstCount() =>
         ParseTier(BehaviorTier) == PredatorTier.Raptor ? Mathf.Max(1, BurstCount) : 1;
 

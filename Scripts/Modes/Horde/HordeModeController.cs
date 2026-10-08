@@ -4,6 +4,7 @@ using Godot;
 using ConquerOfDarkness;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
+using Sinerys.Vision.Core.Pooling;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace Sinerys.Vision.Modes.Horde;
@@ -13,6 +14,8 @@ public partial class HordeModeController : Node3D
     public const int MaximumWave = 1000;
     public const int MaximumConcurrentEnemies = 64;
     public const int MaximumSpawnsPerFrame = 4;
+    private const int MaximumRetainedEnemiesPerType = 12;
+    private const float LodRefreshInterval = 0.25f;
     private const int LeaderWaveInterval = 10;
     private const int PermanentBossInterval = 100;
     private const string BossEnemyId = "elite_enforcer";
@@ -34,6 +37,13 @@ public partial class HordeModeController : Node3D
         "rift_brute"
     };
 
+    private static readonly string[] PermanentUpgradeIds =
+    {
+        "vitality",
+        "weapon_calibration",
+        "field_training"
+    };
+
     private static readonly SquadRole[] SquadRoles =
     {
         SquadRole.Support,
@@ -42,12 +52,15 @@ public partial class HordeModeController : Node3D
         SquadRole.FlankerRight
     };
 
-    private readonly List<EnemyController> _activeEnemies = new();
+    private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
+    private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
+        new(StringComparer.Ordinal);
     private readonly List<Node3D> _defenses = new();
     private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
     private Node3D? _enemiesRoot;
     private SquadController? _squadController;
+    private Node3D? _player;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private Label? _statusLabel;
     private Button? _nextWaveButton;
@@ -62,6 +75,7 @@ public partial class HordeModeController : Node3D
     private bool _pausedForPermanentReward;
     private int _squadOrder;
     private int _squadRole;
+    private float _lodRefreshTimer;
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -91,6 +105,16 @@ public partial class HordeModeController : Node3D
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public int PendingEnemyCount => _pendingEnemies;
     public int ActiveEnemyCount => _activeEnemies.Count;
+    public int PooledEnemyCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (ObjectPool<EnemyController> pool in _enemyPools.Values)
+                count += pool.AvailableCount;
+            return count;
+        }
+    }
     public int SpawnedEnemyCount => _spawnedInWave;
     public int Difficulty => Mathf.Max(1, CurrentWave);
     public int AttackFrontCount => AttackFronts.Length;
@@ -110,14 +134,15 @@ public partial class HordeModeController : Node3D
         BuildPlayerSquad();
         _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
         _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
+        _permanentRewardPanel.RewardOpened += PauseForPermanentReward;
         AddChild(_permanentRewardPanel);
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived += OnModeEventReceived;
-        OpenPendingPermanentReward();
         _enemyFactory = new EnemyFactory();
         _enemyFactory.LoadCatalog();
         ValidateEnemyProfiles();
+        PrewarmEnemyPools();
     }
 
     public override void _ExitTree()
@@ -131,11 +156,48 @@ public partial class HordeModeController : Node3D
         foreach (EnemyController enemy in _activeEnemies)
         {
             if (GodotObject.IsInstanceValid(enemy))
+            {
                 enemy.Destroyed -= OnEnemyDestroyed;
+                enemy.PoolReturnHandler = null;
+            }
         }
+        foreach (ObjectPool<EnemyController> pool in _enemyPools.Values)
+        {
+            pool.ReleaseAll();
+            pool.ClearAvailable();
+        }
+        _enemyPools.Clear();
         _activeEnemies.Clear();
         _enemyFactory?.Dispose();
         _enemyFactory = null;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        _lodRefreshTimer += (float)delta;
+        if (_lodRefreshTimer < LodRefreshInterval)
+            return;
+
+        _lodRefreshTimer -= LodRefreshInterval;
+        if (_player is null || !GodotObject.IsInstanceValid(_player))
+            _player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+        if (_player is null)
+            return;
+
+        Vector3 playerPosition = _player.GlobalPosition;
+        for (int index = 0; index < _activeEnemies.Count; index++)
+        {
+            EnemyController enemy = _activeEnemies[index];
+            if (!GodotObject.IsInstanceValid(enemy))
+                continue;
+
+            float distanceSquared = enemy.GlobalPosition.DistanceSquaredTo(playerPosition);
+            int tickInterval = distanceSquared <= 625.0f ? 1
+                : distanceSquared <= 2500.0f ? 2
+                : distanceSquared <= 7225.0f ? 4
+                : 8;
+            enemy.SetSimulationTickInterval(tickInterval);
+        }
     }
 
     public static int GetEnemyCountForWave(int wave)
@@ -408,9 +470,7 @@ public partial class HordeModeController : Node3D
             spawnBudget-- > 0)
         {
             string enemyId = GetEnemyIdForSpawn(_spawnedInWave);
-            EnemyController? enemy = _enemyFactory.Create(enemyId);
-            if (enemy is null)
-                throw new InvalidOperationException($"EnemyFactory failed to create '{enemyId}'.");
+            EnemyController enemy = AcquireEnemy(enemyId);
 
             int frontIndex = _nextFront;
             _nextFront = (_nextFront + 1) % AttackFronts.Length;
@@ -496,6 +556,18 @@ public partial class HordeModeController : Node3D
             _progress.DefeatedLeaderWaves.Sort();
         }
 
+        string leaderRewardId = $"horde_leader_{CurrentWave}";
+        GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(
+            new PermanentBossRewardPayload
+            {
+                Mode = "horde",
+                BossId = BossEnemyId,
+                RewardId = leaderRewardId,
+                DefeatCount = _progress.DefeatedLeaderWaves.Count,
+                HighestWave = CurrentWave,
+                PassiveUpgradeId = GetLeaderUpgradeId(CurrentWave)
+            }));
+
         if (CurrentWave % PermanentBossInterval == 0 &&
             !_progress.DefeatedBossMilestones.Contains(CurrentWave))
         {
@@ -517,7 +589,6 @@ public partial class HordeModeController : Node3D
             PersistProgress();
             string rewardJson = GamePayloadJson.Serialize(reward);
             EmitSignal(SignalName.PermanentBossRewardGranted, rewardJson);
-            OpenPendingPermanentReward();
             return;
         }
 
@@ -577,22 +648,104 @@ public partial class HordeModeController : Node3D
                     HighestWave = rewardWave
                 }));
         }
-        OpenPendingPermanentReward();
+        foreach (int leaderWave in _progress.DefeatedLeaderWaves)
+        {
+            GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(
+                new PermanentBossRewardPayload
+                {
+                    Mode = "horde",
+                    BossId = BossEnemyId,
+                    RewardId = $"horde_leader_{leaderWave}",
+                    DefeatCount = _progress.DefeatedLeaderWaves.Count,
+                    HighestWave = leaderWave,
+                    PassiveUpgradeId = GetLeaderUpgradeId(leaderWave)
+                }));
+        }
         UpdateHordeHud();
     }
 
-    private void OpenPendingPermanentReward()
+    private void PrewarmEnemyPools()
     {
-        PermanentBossRewardPayload? reward = GlobalManager.Instance.GetPendingHordeUpgradeReward();
-        if (reward is not null)
-        {
-            _permanentRewardPanel?.Open(reward);
-            if (!GetTree().Paused)
+        foreach (string enemyId in EnemyRotation)
+            PrewarmEnemyPool(enemyId, 4);
+        PrewarmEnemyPool(BossEnemyId, 8);
+    }
+
+    private EnemyController AcquireEnemy(string enemyId)
+    {
+        ObjectPool<EnemyController> pool = GetEnemyPool(enemyId);
+        return pool.Acquire();
+    }
+
+    private ObjectPool<EnemyController> GetEnemyPool(string enemyId)
+    {
+        if (_enemyPools.TryGetValue(enemyId, out ObjectPool<EnemyController>? existingPool))
+            return existingPool;
+
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized.");
+        ObjectPool<EnemyController>? pool = null;
+        pool = new ObjectPool<EnemyController>(
+            () =>
             {
-                GetTree().Paused = true;
-                _pausedForPermanentReward = true;
-            }
+                EnemyController enemy = factory.Create(enemyId)
+                    ?? throw new InvalidOperationException($"EnemyFactory failed to create '{enemyId}'.");
+                AttachPoolReturnHandler(enemy, pool
+                    ?? throw new InvalidOperationException("Enemy pool factory ran before initialization."));
+                return enemy;
+            },
+            enemy =>
+            {
+                if (!enemy.IsInsideTree())
+                    return;
+                enemy.ResetForPool();
+                enemy.SetPoolActive(true);
+            },
+            enemy =>
+            {
+                if (enemy.IsInsideTree())
+                    enemy.SetPoolActive(false);
+            },
+            maxRetained: MaximumRetainedEnemiesPerType);
+        _enemyPools.Add(enemyId, pool);
+        return pool;
+    }
+
+    private void PrewarmEnemyPool(string enemyId, int count)
+    {
+        ObjectPool<EnemyController> pool = GetEnemyPool(enemyId);
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized.");
+        Node3D enemiesRoot = _enemiesRoot
+            ?? throw new InvalidOperationException("Horde enemy root is not initialized.");
+        for (int index = 0; index < count; index++)
+        {
+            EnemyController enemy = factory.Create(enemyId)
+                ?? throw new InvalidOperationException($"EnemyFactory failed to prewarm '{enemyId}'.");
+            AttachPoolReturnHandler(enemy, pool);
+            enemiesRoot.AddChild(enemy);
+            if (!pool.Retain(enemy))
+                throw new InvalidOperationException($"Enemy pool '{enemyId}' could not retain its prewarmed instance.");
         }
+    }
+
+    private static void AttachPoolReturnHandler(
+        EnemyController enemy,
+        ObjectPool<EnemyController> pool)
+    {
+        enemy.PoolReturnHandler = released =>
+        {
+            if (!pool.Release(released))
+                GD.PushWarning($"Horde enemy '{released.GetEnemyId()}' was returned to its pool more than once.");
+        };
+    }
+
+    private void PauseForPermanentReward()
+    {
+        if (GetTree().Paused)
+            return;
+        GetTree().Paused = true;
+        _pausedForPermanentReward = true;
     }
 
     private void OnHordeUpgradeApplied()
@@ -602,8 +755,13 @@ public partial class HordeModeController : Node3D
             GetTree().Paused = false;
             _pausedForPermanentReward = false;
         }
-        OpenPendingPermanentReward();
         UpdateHordeHud();
+    }
+
+    private static string GetLeaderUpgradeId(int wave)
+    {
+        int upgradeIndex = (wave / LeaderWaveInterval - 1) % PermanentUpgradeIds.Length;
+        return PermanentUpgradeIds[upgradeIndex];
     }
 
     private static bool IsLeaderWave(int wave) =>

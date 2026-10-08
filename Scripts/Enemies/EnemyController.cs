@@ -193,6 +193,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_accumulatedSimulationDelta = 0.0;
 		_simulationFrameInitialized = false;
 		_player = FindPlayer();
+		_predatorBehavior?.ResetForPool();
+		_movementComponent?.ResetForPool();
 	}
 
 	internal void SetSimulationTickInterval(int interval)

@@ -53,7 +53,8 @@ namespace Sinerys.Vision.Combat
                 Mode = "campaign",
                 BossId = enemyType,
                 RewardId = rewardId,
-                DefeatCount = 1
+                DefeatCount = 1,
+                PassiveUpgradeId = "weapon_calibration"
             };
             reward.Validate();
             GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));

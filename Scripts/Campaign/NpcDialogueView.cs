@@ -1,22 +1,35 @@
 using Godot;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
+using Orchestrator = ConquerOfDarkness.Orchestrator;
 
 namespace Sinerys.Vision.Campaign;
 
 public partial class NpcDialogueView : Control
 {
-    private MissionResultPayload _result = null!;
+    private MissionResultPayload? _result;
+    private Label? _speakerLabel;
+    private Label? _messageLabel;
+    private Button? _continueButton;
+    private Orchestrator _eventBus = null!;
 
     public override void _Ready()
     {
-        string resultJson = GlobalManager.Instance.LastMissionResultJson;
+        _eventBus = Orchestrator.Instance
+            ?? throw new System.InvalidOperationException("NPC dialogue requires the Orchestrator event bus.");
+        _eventBus.MissionResultPublished += OnMissionResultPublished;
+        string resultJson = _eventBus.LastMissionResultJson;
         if (string.IsNullOrWhiteSpace(resultJson))
             throw new System.InvalidOperationException("NPC dialogue requires a recorded mission result.");
 
-        _result = GamePayloadJson.Deserialize<MissionResultPayload>(resultJson);
-        _result.Validate();
+        SetMissionResult(resultJson);
         BuildView();
+    }
+
+    public override void _ExitTree()
+    {
+        if (_eventBus is not null && GodotObject.IsInstanceValid(_eventBus))
+            _eventBus.MissionResultPublished -= OnMissionResultPublished;
     }
 
     private void BuildView()
@@ -43,37 +56,35 @@ public partial class NpcDialogueView : Control
         content.AddThemeConstantOverride("separation", 18);
         panel.AddChild(content);
 
-        (string speaker, string message) = GetDialogue();
         content.AddChild(new Label
         {
             Text = "AFTER-ACTION REPORT",
             HorizontalAlignment = HorizontalAlignment.Center
         });
-        content.AddChild(new Label
+        _speakerLabel = new Label
         {
-            Text = speaker,
+            Text = string.Empty,
             HorizontalAlignment = HorizontalAlignment.Center
-        });
-        content.AddChild(new Label
+        };
+        content.AddChild(_speakerLabel);
+        _messageLabel = new Label
         {
-            Text = message,
+            Text = string.Empty,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(620.0f, 120.0f),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
-        });
+        };
+        content.AddChild(_messageLabel);
 
-        string continueText = IsCampaignBonusAwaitingLandingZone()
-            ? "CONTINUE TO LANDING ZONE"
-            : "CONTINUE TO CAMPAIGN MAP";
-        var continueButton = new Button
+        _continueButton = new Button
         {
-            Text = continueText,
+            Text = string.Empty,
             CustomMinimumSize = new Vector2(400.0f, 44.0f),
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter
         };
-        continueButton.Pressed += ContinueCampaign;
-        content.AddChild(continueButton);
+        _continueButton.Pressed += ContinueCampaign;
+        content.AddChild(_continueButton);
 
         var menuButton = new Button
         {
@@ -83,30 +94,57 @@ public partial class NpcDialogueView : Control
         };
         menuButton.Pressed += ReturnToMainMenu;
         content.AddChild(menuButton);
+        RefreshDialogue();
     }
 
     private (string Speaker, string Message) GetDialogue()
     {
-        string resultSummary = _result.Mode == "campaign"
-            ? $"SCORE +{_result.Score}     SCRAP +{_result.Scrap}     WAVES {_result.WaveReached}"
-            : $"SCORE +{_result.Score}     SCRAP +{_result.Scrap}";
+        MissionResultPayload result = _result
+            ?? throw new System.InvalidOperationException("Mission result is unavailable.");
+        string resultSummary = result.Mode == "campaign"
+            ? $"SCORE +{result.Score}     SCRAP +{result.Scrap}     WAVES {result.WaveReached}"
+            : $"SCORE +{result.Score}     SCRAP +{result.Scrap}";
 
-        if (_result.Mode is "campaign_bonus" or "vehicle_bonus")
+        if (result.Mode is "campaign_bonus" or "vehicle_bonus")
         {
-            string message = _result.Success
+            string message = result.Success
                 ? $"Quartermaster Karn: Good haul. The crew has logged every salvage crate for the next operation.\n\n{resultSummary}"
                 : $"Quartermaster Karn: The run went sideways, but we recovered what we could. Regroup and plan the next route.\n\n{resultSummary}";
             return ("QUARTERMASTER KARN", message);
         }
 
-        string tacticalMessage = _result.Success
+        string tacticalMessage = result.Success
             ? $"Tech Lead Valerie: Mission telemetry is in. Your team secured the objective; I'll turn this data into an advantage for the next deployment.\n\n{resultSummary}"
             : $"Quartermaster Karn: We lost the field, not the campaign. Take a breath, review the route, and head back when you're ready.\n\n{resultSummary}";
-        return (_result.Success ? "TECH LEAD VALERIE" : "QUARTERMASTER KARN", tacticalMessage);
+        return (result.Success ? "TECH LEAD VALERIE" : "QUARTERMASTER KARN", tacticalMessage);
     }
 
     private bool IsCampaignBonusAwaitingLandingZone() =>
-        _result.Mode == "campaign_bonus" && CampaignManager.Instance.HasActiveNodeFlow;
+        _result?.Mode == "campaign_bonus" && CampaignManager.Instance.HasActiveNodeFlow;
+
+    private void OnMissionResultPublished(string payloadJson) => SetMissionResult(payloadJson);
+
+    private void SetMissionResult(string payloadJson)
+    {
+        MissionResultPayload result = GamePayloadJson.Deserialize<MissionResultPayload>(payloadJson);
+        result.Validate();
+        _result = result;
+        if (_speakerLabel is not null)
+            RefreshDialogue();
+    }
+
+    private void RefreshDialogue()
+    {
+        if (_result is null || _speakerLabel is null || _messageLabel is null || _continueButton is null)
+            return;
+
+        (string speaker, string message) = GetDialogue();
+        _speakerLabel.Text = speaker;
+        _messageLabel.Text = message;
+        _continueButton.Text = IsCampaignBonusAwaitingLandingZone()
+            ? "CONTINUE TO LANDING ZONE"
+            : "CONTINUE TO CAMPAIGN MAP";
+    }
 
     private void ContinueCampaign()
     {
