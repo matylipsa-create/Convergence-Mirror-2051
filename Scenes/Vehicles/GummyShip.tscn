@@ -1,6 +1,17 @@
-[gd_scene load_steps=2 format=3 uid="uid://gummy_ship_scene"]
+[gd_scene load_steps=3 format=3 uid="uid://gummy_ship_scene"]
 
 [ext_resource type="Script" path="res://scripts/Vehicles/GummyShipController.cs" id="1"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(0.05, 0.05, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.2, 0.15, 0.3, 1)
+ambient_light_energy = 0.4
+fog_enabled = true
+fog_light_color = Color(0.08, 0.06, 0.12, 1)
+fog_light_energy = 0.2
+fog_density = 0.008
 
 [node name="GummyShip" type="Node3D"]
 script = ExtResource("1")
