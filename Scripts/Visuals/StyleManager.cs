@@ -105,19 +105,32 @@ public partial class StyleManager : Node
 
         if (node is MeshInstance3D meshInstance)
         {
-            ulong instanceId = meshInstance.GetInstanceId();
-            if (!_originalMaterials.ContainsKey(instanceId))
-                _originalMaterials.Add(instanceId, meshInstance.MaterialOverride);
-
-            ShaderMaterial perMeshMaterial = (ShaderMaterial)material.Duplicate();
-            if (outline is not null)
+            if (meshInstance.IsInGroup("MutagenVisual"))
             {
-                ShaderMaterial outlinePass = (ShaderMaterial)outline.Duplicate();
-                if (bloom is not null)
-                    outlinePass.NextPass = (ShaderMaterial)bloom.Duplicate();
-                perMeshMaterial.NextPass = outlinePass;
+                if (meshInstance.MaterialOverride is ShaderMaterial mutationMaterial)
+                {
+                    mutationMaterial.SetShaderParameter(
+                        "style_mode",
+                        GetPointLineStyleMode(_currentStyle));
+                }
             }
-            meshInstance.MaterialOverride = perMeshMaterial;
+            else
+            {
+                ulong instanceId = meshInstance.GetInstanceId();
+                if (!_originalMaterials.ContainsKey(instanceId))
+                    _originalMaterials.Add(instanceId, meshInstance.MaterialOverride);
+
+                ShaderMaterial perMeshMaterial = (ShaderMaterial)material.Duplicate();
+                if (outline is not null)
+                {
+                    ShaderMaterial outlinePass = (ShaderMaterial)outline.Duplicate();
+                    if (bloom is not null)
+                        outlinePass.NextPass = (ShaderMaterial)bloom.Duplicate();
+                    perMeshMaterial.NextPass = outlinePass;
+                }
+
+                meshInstance.MaterialOverride = perMeshMaterial;
+            }
         }
 
         foreach (Node child in node.GetChildren())

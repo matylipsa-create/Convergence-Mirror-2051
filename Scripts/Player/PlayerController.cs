@@ -3,6 +3,7 @@ using Godot;
 using Sinerys.Visuals;
 using Sinerys.Vision.Systems;
 using Sinerys.Vision.Combat;
+using Sinerys.Vision.Progression;
 
 namespace ConquerOfDarkness;
 
@@ -81,6 +82,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private Camera3D? _thirdPersonCamera;
     private DynamicCamera3D? _dynamicCamera;
     private TacticalCamera? _tacticalCamera;
+    private MutagenMutationVisual? _mutationVisual;
     private Node3D? _cameraPivot;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
@@ -136,6 +138,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
         _thirdPersonCamera = GetNodeOrNull<Camera3D>("DynamicCamera3D/SpringArm3D/Camera3D");
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
+        _mutationVisual = GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
         if (_collisionShape?.Shape is not CapsuleShape3D capsule)
@@ -377,6 +380,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         camera.MakeCurrent();
         _cameraMode = mode;
+        _mutationVisual?.SetThirdPersonVisible(mode != CameraMode.FirstPerson);
     }
 
     private Node3D? FindNearestEnemy()
