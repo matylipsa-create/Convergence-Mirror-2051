@@ -45,8 +45,16 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	[Export(PropertyHint.Range, "1.0,1000.0,1.0")]
 	public float MaxHealth { get; set; } = 80.0f;
 
+	public bool MovementCircle { get; set; }
+	public int Stability { get; set; } = 10;
+	public bool MovementGlitch { get; set; }
+	public bool ShockwaveStep { get; set; }
+	public bool GroupBiasHigh { get; set; }
+	public float PauseDuration { get; set; }
+
 	private Node3D? _player;
 	private PredatorBehaviorController? _predatorBehavior;
+	private MovementComponent? _movementComponent;
 	private float _gravity;
 	private float _health;
 	private float _attackTimer;
@@ -74,22 +82,28 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	[Signal]
 	public delegate void AttackResolvedEventHandler(Godot.Collections.Array<Node3D> targets);
 
+	[Signal]
+	public delegate void ShockwaveStepTriggeredEventHandler(Vector3 position);
+
 	public override void _Ready()
 	{
 		AttackRequested += OnAttackRequested;
 		_gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
 		_health = Mathf.Max(1.0f, MaxHealth);
+		GetNodeOrNull<MemoryComponent>("MemoryComponent")?.Bind(this);
 		_poolProcessMode = ProcessMode;
 		_poolCollisionLayer = CollisionLayer;
 		_poolCollisionMask = CollisionMask;
 		_poolWasInEnemiesGroup = IsInGroup("Enemies");
 		_predatorBehavior = GetNodeOrNull<PredatorBehaviorController>("PredatorBehaviorController");
+		_movementComponent = GetNodeOrNull<MovementComponent>("MovementComponent");
 		_predatorBehavior?.InitializeBehaviorForTier();
 		if (_predatorBehavior is not null)
 		{
 			MoveSpeed = _predatorBehavior.BaseMovementSpeed;
 			BaseAggression = _predatorBehavior.Aggression;
 		}
+		_movementComponent?.ApplyToEnemy();
 		AttackRange = Mathf.Max(0.0f, AttackRange);
 		AttackDamage = Mathf.Max(0.0f, AttackDamage);
 		AttackCooldown = Mathf.Max(0.05f, AttackCooldown);
@@ -116,6 +130,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	public string GetEnemyId() => _enemyData?.Id ?? "default";
 	public EnemyData? ProfileData => _enemyData;
+	public float CurrentHealth => _health;
 
 	public void Configure(EnemyData data)
 	{
@@ -239,6 +254,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 		float deltaSeconds = (float)simulationDelta;
 		float timeScale = TemporalScaleState.GetEffectiveTimeScale(GlobalPosition);
+		bool wasOnFloor = IsOnFloor();
 		_attackTimer = Mathf.Max(0.0f, _attackTimer - deltaSeconds);
 		_attackSearchTimer = Mathf.Max(0.0f, _attackSearchTimer - deltaSeconds);
 		Vector3 velocity = Velocity;
@@ -257,15 +273,28 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 					? 0.65f
 					: 1.0f;
 			bool cautious = aggression < 0.8f;
-			Vector3 offset = _player.GlobalPosition - GlobalPosition;
+			Vector3 targetPosition = GetCommandedMovementTarget(_player.GlobalPosition);
+			Vector3 offset = targetPosition - GlobalPosition;
 			offset.Y = 0.0f;
 			float distanceSquared = offset.LengthSquared();
 			float stoppingDistance = Mathf.Max(StoppingDistance, 0.0f);
 
-			if (!cautious && distanceSquared > stoppingDistance * stoppingDistance &&
+			bool paused = _movementComponent?.ShouldPause(deltaSeconds) == true;
+			if (!paused && !cautious && distanceSquared > stoppingDistance * stoppingDistance &&
 				distanceSquared > RotationEpsilonSquared)
 			{
 				Vector3 direction = offset / Mathf.Sqrt(distanceSquared);
+				if (MovementCircle)
+				{
+					Vector3 tangent = new(-direction.Z, 0.0f, direction.X);
+					direction = (direction * 0.7f + tangent * 0.3f * (_movementComponent?.GetCircleDirection() ?? 1.0f)).Normalized();
+				}
+
+				float glitch = _movementComponent?.GetMovementGlitch(deltaSeconds) ?? 0.0f;
+				if (glitch != 0.0f)
+					direction = direction.Rotated(Vector3.Up, glitch);
+				if (GroupBiasHigh)
+					direction = ApplyGroupCohesion(direction);
 				velocity.X = direction.X * MoveSpeed * movementMultiplier;
 				velocity.Z = direction.Z * MoveSpeed * movementMultiplier;
 
@@ -290,6 +319,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		Velocity = velocity * timeScale;
 		MoveAndSlide();
 		Velocity /= timeScale;
+		if (ShockwaveStep && !wasOnFloor && IsOnFloor())
+			EmitSignal(SignalName.ShockwaveStepTriggered, GlobalPosition);
 
 		if (_attackTimer <= 0.0f && _attackSearchTimer <= 0.0f)
 		{
@@ -312,6 +343,53 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		}
 
 		return GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Player");
+	}
+
+	private Vector3 ApplyGroupCohesion(Vector3 direction)
+	{
+		if (!IsInsideTree())
+			return direction;
+
+		Vector3 center = Vector3.Zero;
+		int count = 0;
+		foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+		{
+			if (node is not EnemyController enemy || enemy == this ||
+				!GodotObject.IsInstanceValid(enemy) ||
+				GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > 144.0f)
+			{
+				continue;
+			}
+
+			center += enemy.GlobalPosition;
+			count++;
+		}
+
+		if (count == 0)
+			return direction;
+
+		Vector3 cohesion = center / count - GlobalPosition;
+		cohesion.Y = 0.0f;
+		return cohesion.LengthSquared() <= RotationEpsilonSquared
+			? direction
+			: (direction * 0.75f + cohesion.Normalized() * 0.25f).Normalized();
+	}
+
+	private Vector3 GetCommandedMovementTarget(Vector3 fallback)
+	{
+		if (HasMeta("SquadMoveTarget") &&
+			GetMeta("SquadMoveTarget").VariantType == Variant.Type.Vector3)
+		{
+			return GetMeta("SquadMoveTarget").AsVector3();
+		}
+
+		if (HasMeta("GambitMoveTarget") &&
+			GetMeta("GambitMoveTarget").VariantType == Variant.Type.Vector3)
+		{
+			return GetMeta("GambitMoveTarget").AsVector3();
+		}
+
+		return fallback;
 	}
 
 	private void Decelerate(ref Vector3 velocity, float deltaSeconds, float timeScale)

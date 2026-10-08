@@ -28,6 +28,8 @@ public partial class MusicDirector : Node
     private float _boss;
     private float _mode;
     private MusicMood? _moodOverride;
+    private MusicMood? _gambitMood;
+    private float _gambitMoodRemaining;
 
     public override void _Ready()
     {
@@ -41,6 +43,7 @@ public partial class MusicDirector : Node
         _crisis = _orchestrator.CrisisTension;
         _orchestrator.CrisisTensionChanged += OnCrisisTensionChanged;
         _orchestrator.GameEventRaised += OnGameEventRaised;
+        AddToGroup("MusicDirector");
 
         var synth = new SynthEngine { Name = "SynthEngine" };
         AddChild(synth);
@@ -68,6 +71,13 @@ public partial class MusicDirector : Node
 
     public override void _Process(double delta)
     {
+        if (_gambitMoodRemaining > 0.0f)
+        {
+            _gambitMoodRemaining = Mathf.Max(0.0f, _gambitMoodRemaining - (float)delta);
+            if (_gambitMoodRemaining == 0.0f)
+                _gambitMood = null;
+        }
+
         float targetIntensity = Mathf.Clamp(
             _crisis * 0.72f + _combat * 0.32f + _mode + _boss * 0.22f,
             0.0f,
@@ -75,7 +85,7 @@ public partial class MusicDirector : Node
         float blend = 1.0f - Mathf.Exp(-MoodTransitionSpeed * (float)delta);
         Intensity = Mathf.Lerp(Intensity, targetIntensity, blend);
 
-        MusicMood nextMood = _moodOverride ?? SelectMood(Intensity, _boss);
+        MusicMood nextMood = _moodOverride ?? _gambitMood ?? SelectMood(Intensity, _boss);
         if (nextMood != CurrentMood)
         {
             ApplyMood(nextMood);
@@ -113,6 +123,26 @@ public partial class MusicDirector : Node
     public void ClearMoodOverride()
     {
         _moodOverride = null;
+    }
+
+    public void NotifyGambitAction(StringName actionId)
+    {
+        MusicMood? mood = actionId.ToString() switch
+        {
+            "cover" => MusicMood.Pursuit,
+            "heal" => MusicMood.Ominous,
+            "grenade" => MusicMood.Combat,
+            "star_gate" => MusicMood.LastEmber,
+            _ => null
+        };
+
+        if (mood is null)
+            return;
+
+        _gambitMood = mood;
+        _gambitMoodRemaining = 4.0f;
+        if (_moodOverride is null)
+            ApplyMood(mood.Value);
     }
 
     private void ApplyMood(MusicMood mood)

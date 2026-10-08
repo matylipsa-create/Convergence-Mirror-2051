@@ -133,6 +133,13 @@ public sealed class EnemyFactory : IDisposable
         }
 
         enemy.Configure(data);
+        enemy.AddChild(new MemoryComponent { Name = "MemoryComponent" });
+        if (!string.IsNullOrWhiteSpace(data.MovementProfile))
+        {
+            enemy.AddChild(new MovementComponent { Name = "MovementComponent" });
+            enemy.GetNode<MovementComponent>("MovementComponent")
+                .SetProfile(MovementProfileCatalog.Get(data.MovementProfile));
+        }
         ConfigureIk(enemy, data.IK);
         ConfigureBehavior(enemy, data);
         return enemy;

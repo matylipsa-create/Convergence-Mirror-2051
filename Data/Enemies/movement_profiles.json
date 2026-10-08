@@ -1,0 +1,66 @@
+{
+  "profiles": [
+    {
+      "id": "STALKER",
+      "speed": 600,
+      "turnRate": 8,
+      "aggression": 5,
+      "stability": 7,
+      "circle": true,
+      "groupBias": "NONE",
+      "movementGlitch": false,
+      "shockwaveStep": false,
+      "pause": "Short"
+    },
+    {
+      "id": "BRUTE",
+      "speed": 350,
+      "turnRate": 3,
+      "aggression": 8,
+      "stability": 9,
+      "circle": false,
+      "groupBias": "NONE",
+      "movementGlitch": false,
+      "shockwaveStep": false,
+      "pause": "Medium"
+    },
+    {
+      "id": "SWARM",
+      "speed": 500,
+      "turnRate": 10,
+      "aggression": 6,
+      "stability": 2,
+      "circle": false,
+      "groupBias": "HIGH",
+      "movementGlitch": false,
+      "shockwaveStep": false,
+      "pause": "None"
+    },
+    {
+      "id": "ABERRANT",
+      "speed": 0,
+      "speedRange": [200, 550],
+      "turnRate": 0,
+      "turnRateRange": [2, 9],
+      "aggression": 6,
+      "stability": 2,
+      "circle": false,
+      "groupBias": "NONE",
+      "movementGlitch": true,
+      "shockwaveStep": false,
+      "pause": "None"
+    },
+    {
+      "id": "COLOSSAL",
+      "speed": 200,
+      "turnRate": 2,
+      "aggression": 9,
+      "stability": 10,
+      "circle": false,
+      "groupBias": "NONE",
+      "movementGlitch": false,
+      "shockwaveStep": true,
+      "pause": "Long"
+    }
+  ]
+}

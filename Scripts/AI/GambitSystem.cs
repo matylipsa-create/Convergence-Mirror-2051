@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -14,7 +15,8 @@ public enum GambitAction
     UseBossTactic,
     EscortVip,
     SabotageObjective,
-    CloseStarGate
+    CloseStarGate,
+    DefendAlly
 }
 
 public readonly record struct GambitContext(
@@ -26,12 +28,28 @@ public readonly record struct GambitContext(
     bool BossPresent,
     bool VipNeedsEscort,
     bool SabotageTargetAvailable,
-    int OpenStarGateCount);
+    int OpenStarGateCount)
+{
+    public string NpcId { get; init; } = "legacy";
+    public float MemoryPriorityModifier { get; init; }
+    public MemoryComponent? Memory { get; init; }
+    public bool AllyUnderAttack { get; init; }
+}
 
 public readonly record struct GambitDecision(
     StringName Id,
     GambitAction Action,
-    int Priority);
+    int Priority)
+{
+    public float Score { get; init; } = Priority;
+    public string NpcId { get; init; } = "legacy";
+}
+
+public readonly record struct GambitDecisionLogEntry(
+    StringName ActionId,
+    float Score,
+    StringName NpcId,
+    ulong TimestampUsec);
 
 public interface IGambitActionExecutor
 {
@@ -42,98 +60,262 @@ public interface IGambitActionExecutor
 [GlobalClass]
 public partial class GambitSystem : Node
 {
+    private const ulong EvaluationIntervalUsec = 500_000;
+    private const int MaximumDecisionLogEntries = 100;
+
     private readonly record struct Rule(
         StringName Id,
         GambitAction Action,
         int Priority,
+        float CooldownSeconds,
         Func<GambitContext, bool> Condition);
 
     private static readonly Rule[] Rules =
     {
-        new("gambit_agro", GambitAction.AttackNearbyEnemy, 5,
+        new("gambit_agro", GambitAction.AttackNearbyEnemy, 6, 1.0f,
             context => context.NearbyEnemyCount > 0 && context.NearestEnemyDistance < 15.0f),
-        new("gambit_defense", GambitAction.TakeCover, 8,
+        new("gambit_defense", GambitAction.TakeCover, 8, 3.0f,
             context => context.PlayerHealthRatio < 0.4f),
-        new("gambit_heal", GambitAction.UseMedkit, 10,
+        new("gambit_heal", GambitAction.UseMedkit, 10, 10.0f,
             context => context.PlayerHealthRatio < 0.3f && context.MedkitAvailable),
-        new("gambit_gadget", GambitAction.ThrowGrenade, 7,
+        new("gambit_gadget", GambitAction.ThrowGrenade, 7, 8.0f,
             context => context.NearbyEnemyCount >= 3 && context.GadgetAvailable),
-        new("gambit_group_attack", GambitAction.UseAreaAttack, 6,
+        new("gambit_group_attack", GambitAction.UseAreaAttack, 7, 3.0f,
             context => context.NearbyEnemyCount >= 3),
-        new("gambit_solo_attack", GambitAction.AttackSingleEnemy, 4,
+        new("gambit_solo_attack", GambitAction.AttackSingleEnemy, 5, 1.0f,
             context => context.NearbyEnemyCount == 1),
-        new("gambit_boss", GambitAction.UseBossTactic, 9,
+        new("gambit_boss", GambitAction.UseBossTactic, 9, 5.0f,
             context => context.BossPresent),
-        new("gambit_vip_escort", GambitAction.EscortVip, 3,
+        new("gambit_defend_ally", GambitAction.DefendAlly, 8, 2.0f,
+            context => context.AllyUnderAttack),
+        new("gambit_vip_escort", GambitAction.EscortVip, 4, 5.0f,
             context => context.VipNeedsEscort),
-        new("gambit_sabotage", GambitAction.SabotageObjective, 2,
+        new("gambit_sabotage", GambitAction.SabotageObjective, 3, 5.0f,
             context => context.SabotageTargetAvailable),
-        new("gambit_close_star_gate", GambitAction.CloseStarGate, 1,
+        new("gambit_close_star_gate", GambitAction.CloseStarGate, 2, 5.0f,
             context => context.OpenStarGateCount > 0)
     };
+
+    private readonly Dictionary<string, ulong> _lastEvaluationUsec = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ulong> _lastActionUsec = new(StringComparer.Ordinal);
+    private readonly Queue<GambitDecisionLogEntry> _decisionLog = new();
+    private ulong _simulationUsec;
 
     [Signal]
     public delegate void GambitRequestedEventHandler(StringName gambitId, int action, int priority);
 
-    public GambitDecision? Evaluate(in GambitContext context)
+    [Signal]
+    public delegate void DecisionMadeEventHandler(StringName actionId, float score, StringName npcId);
+
+    public IReadOnlyCollection<GambitDecisionLogEntry> DecisionLog => _decisionLog.ToArray();
+
+    public override void _Process(double delta)
     {
-        return Evaluate(in context, null);
+        if (delta > 0.0)
+            _simulationUsec += (ulong)(delta * 1_000_000.0);
     }
 
-    private static GambitDecision? Evaluate(
-        in GambitContext context,
-        IGambitActionExecutor? executor)
+    public GambitDecision? Evaluate(in GambitContext context) =>
+        Evaluate(in context, null, context.NpcId, applyCooldowns: false);
+
+    public GambitDecision? EvaluateForNpc(string npcId, in GambitContext context)
     {
-        Rule? bestRule = null;
-        foreach (Rule rule in Rules)
+        if (string.IsNullOrWhiteSpace(npcId))
+            throw new ArgumentException("NPC id cannot be empty.", nameof(npcId));
+
+        ulong now = _simulationUsec;
+        if (_lastEvaluationUsec.TryGetValue(npcId, out ulong previous) &&
+            now >= previous && now - previous < EvaluationIntervalUsec)
         {
-            if (rule.Condition(context) &&
-                (executor is null || executor.CanExecuteGambitAction(rule.Action)) &&
-                (bestRule is null || rule.Priority > bestRule.Value.Priority))
-            {
-                bestRule = rule;
-            }
+            return null;
         }
 
-        return bestRule is { } selected
-            ? new GambitDecision(selected.Id, selected.Action, selected.Priority)
-            : null;
+        _lastEvaluationUsec[npcId] = now;
+        GambitDecision? decision = Evaluate(
+            in context,
+            executor: null,
+            npcId,
+            applyCooldowns: true);
+        if (decision is { } selected)
+            RecordDecision(selected, now);
+        return decision;
+    }
+
+    public GambitDecision? EvaluateForNpc(Node npc, in GambitContext context)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        EnsureNpcValid(npc);
+
+        string npcId = GetNpcId(npc);
+        GambitContext npcContext = ApplyNpcMemory(npc, in context);
+        return EvaluateForNpc(npcId, in npcContext);
     }
 
     public bool TryRequestBest(in GambitContext context)
+        => TryRequestBestForNpc(context.NpcId, in context);
+
+    public bool TryRequestBestForNpc(string npcId, in GambitContext context)
     {
-        GambitDecision? decision = Evaluate(context);
+        GambitDecision? decision = EvaluateForNpc(npcId, in context);
         if (decision is not { } selected)
             return false;
 
-        EmitSignal(
-            SignalName.GambitRequested,
-            selected.Id,
-            (int)selected.Action,
-            selected.Priority);
+        EmitRequested(selected);
         return true;
+    }
+
+    public bool TryRequestBestForNpc(Node npc, in GambitContext context)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        EnsureNpcValid(npc);
+        GambitContext npcContext = ApplyNpcMemory(npc, in context);
+        return TryRequestBestForNpc(GetNpcId(npc), in npcContext);
     }
 
     public bool TryExecuteBest(
         in GambitContext context,
         IGambitActionExecutor executor,
         out GambitDecision executedDecision)
+        => TryExecuteBestForNpc(context.NpcId, in context, executor, out executedDecision);
+
+    public bool TryExecuteBestForNpc(
+        string npcId,
+        in GambitContext context,
+        IGambitActionExecutor executor,
+        out GambitDecision executedDecision)
     {
         ArgumentNullException.ThrowIfNull(executor);
-        GambitDecision? decision = Evaluate(in context, executor);
-        if (decision is not { } selected ||
-            !executor.TryExecuteGambitAction(selected.Action))
+        GambitDecision? decision = EvaluateForNpc(npcId, in context, executor);
+        if (decision is not { } selected || !executor.TryExecuteGambitAction(selected.Action))
         {
             executedDecision = default;
             return false;
         }
 
         executedDecision = selected;
-        EmitSignal(
-            SignalName.GambitRequested,
-            selected.Id,
-            (int)selected.Action,
-            selected.Priority);
+        _lastActionUsec[ActionKey(npcId, selected.Action)] = _simulationUsec;
+        EmitRequested(selected);
         return true;
+    }
+
+    public bool TryExecuteBestForNpc(
+        Node npc,
+        in GambitContext context,
+        IGambitActionExecutor executor,
+        out GambitDecision executedDecision)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        EnsureNpcValid(npc);
+        GambitContext npcContext = ApplyNpcMemory(npc, in context);
+        return TryExecuteBestForNpc(
+            GetNpcId(npc),
+            in npcContext,
+            executor,
+            out executedDecision);
+    }
+
+    private GambitDecision? EvaluateForNpc(
+        string npcId,
+        in GambitContext context,
+        IGambitActionExecutor? executor = null)
+    {
+        if (string.IsNullOrWhiteSpace(npcId))
+            throw new ArgumentException("NPC id cannot be empty.", nameof(npcId));
+
+        ulong now = _simulationUsec;
+        if (_lastEvaluationUsec.TryGetValue(npcId, out ulong previous) &&
+            now >= previous && now - previous < EvaluationIntervalUsec)
+        {
+            return null;
+        }
+
+        _lastEvaluationUsec[npcId] = now;
+        GambitDecision? decision = Evaluate(in context, executor, npcId, applyCooldowns: true);
+        if (decision is { } selected)
+            RecordDecision(selected, now);
+        return decision;
+    }
+
+    private GambitDecision? Evaluate(
+        in GambitContext context,
+        IGambitActionExecutor? executor,
+        string npcId,
+        bool applyCooldowns)
+    {
+        Rule? bestRule = null;
+        float bestScore = float.NegativeInfinity;
+        ulong bestActionAge = 0;
+        ulong now = _simulationUsec;
+        foreach (Rule rule in Rules)
+        {
+            if (!rule.Condition(context) ||
+                (executor is not null && !executor.CanExecuteGambitAction(rule.Action)))
+                continue;
+
+            float memoryModifier = context.Memory?.GetPriorityModifier(rule.Action) ?? 0.0f;
+            float score = Mathf.Clamp(
+                rule.Priority + context.MemoryPriorityModifier + memoryModifier,
+                1.0f,
+                10.0f);
+            string key = ActionKey(npcId, rule.Action);
+            ulong age = _lastActionUsec.TryGetValue(key, out ulong lastAction) && now >= lastAction
+                ? now - lastAction
+                : ulong.MaxValue;
+            if (applyCooldowns && age < (ulong)(rule.CooldownSeconds * 1_000_000.0f))
+                continue;
+
+            if (bestRule is null || score > bestScore || (Mathf.IsEqualApprox(score, bestScore) && age > bestActionAge))
+            {
+                bestRule = rule;
+                bestScore = score;
+                bestActionAge = age;
+            }
+        }
+
+        if (bestRule is not { } selected)
+            return null;
+
+        return new GambitDecision(selected.Id, selected.Action, selected.Priority)
+        {
+            Score = bestScore,
+            NpcId = npcId
+        };
+    }
+
+    private void RecordDecision(GambitDecision decision, ulong timestamp)
+    {
+        _decisionLog.Enqueue(new GambitDecisionLogEntry(
+            decision.Id,
+            decision.Score,
+            new StringName(decision.NpcId),
+            timestamp));
+        while (_decisionLog.Count > MaximumDecisionLogEntries)
+            _decisionLog.Dequeue();
+
+        EmitSignal(SignalName.DecisionMade, decision.Id, decision.Score, new StringName(decision.NpcId));
+    }
+
+    private void EmitRequested(GambitDecision decision)
+    {
+        EmitSignal(SignalName.GambitRequested, decision.Id, (int)decision.Action, decision.Priority);
+    }
+
+    private static string ActionKey(string npcId, GambitAction action) => $"{npcId}:{action}";
+
+    private static string GetNpcId(Node npc) =>
+        string.IsNullOrWhiteSpace(npc.Name.ToString())
+            ? npc.GetInstanceId().ToString()
+            : npc.Name.ToString();
+
+    private static GambitContext ApplyNpcMemory(Node npc, in GambitContext context)
+    {
+        MemoryComponent? memory = npc.GetNodeOrNull<MemoryComponent>("MemoryComponent");
+        return memory is null ? context : context with { Memory = memory };
+    }
+
+    private static void EnsureNpcValid(Node npc)
+    {
+        if (!GodotObject.IsInstanceValid(npc))
+            throw new ArgumentException("NPC is no longer valid.", nameof(npc));
     }
 }

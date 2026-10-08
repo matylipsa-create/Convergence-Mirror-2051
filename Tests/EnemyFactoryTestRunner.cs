@@ -20,6 +20,8 @@ public partial class EnemyFactoryTestRunner : Node
                 continue;
 
             Assert(created.GetEnemyId() == enemyId, $"Created profile ID mismatch for '{enemyId}'.");
+            Assert(created.GetNodeOrNull<MovementComponent>("MovementComponent") is not null,
+                $"Enemy profile '{enemyId}' did not receive its movement component.");
             created.Free();
             createdCount++;
         }
@@ -34,7 +36,8 @@ public partial class EnemyFactoryTestRunner : Node
             Assert(scorpion.GetEnemyId() == "giant_scorpion", "The scorpion ID was not configured.");
             Assert(Mathf.IsEqualApprox(scorpion.MaxHealth, 130.0f), "The scorpion health was not configured.");
             Assert(Mathf.IsEqualApprox(scorpion.AttackDamage, 22.0f), "The scorpion damage was not configured.");
-            Assert(Mathf.IsEqualApprox(scorpion.MoveSpeed, 3.5f), "The scorpion speed was not configured.");
+            Assert(scorpion.MoveSpeed is >= 2.0f and <= 5.5f,
+                "The scorpion's ABERRANT movement speed was outside its configured random range.");
             IKChain? chain = scorpion.GetNodeOrNull<IKChain>("tail_0");
             Assert(chain is not null, "The scorpion IK chain was not attached.");
             Assert(chain?.SegmentCount == 8, "The scorpion IK segment count was not loaded.");
