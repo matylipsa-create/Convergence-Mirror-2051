@@ -54,7 +54,7 @@ namespace Sinerys.Vision.Vehicles
 
         public override void _Process(double delta)
         {
-            var input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+            var input = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
             _ship.Position += new Vector3(input.X * MoveSpeed * (float)delta, -input.Y * MoveSpeed * (float)delta, 0);
             _ship.Rotation = new Vector3(-input.Y * RollSpeed, 0, -input.X * RollSpeed);
 

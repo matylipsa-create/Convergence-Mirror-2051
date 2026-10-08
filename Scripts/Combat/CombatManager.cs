@@ -208,20 +208,21 @@ namespace Sinerys.Vision.Combat
         {
             var enemy = new EnemyEntity(enemyType);
             _activeEnemies.Add(enemy);
-            EnemiesRemaining = _activeEnemies.Count + (GetCurrentWaveTarget() - EnemiesKilledThisWave - _activeEnemies.Count);
+            EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             GD.Print($"[CombatManager] Spawned {enemyType} — active: {_activeEnemies.Count}");
         }
 
         public void KillEnemy(string enemyType)
         {
-            if (_activeEnemies.Count > 0)
-                _activeEnemies.RemoveAt(0);
+            int index = _activeEnemies.FindIndex(e => e.EnemyType == enemyType);
+            if (index >= 0)
+                _activeEnemies.RemoveAt(index);
             EnemiesKilledThisWave++;
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             EmitSignal(SignalName.EnemyKilled, enemyType);
             GlobalManager.Instance.PlayerScore += 100;
 
-            if (GlobalManager.Instance.PlayerHealth <= 0)
+            if (GlobalManager.Instance.PlayerHealth <= 0 && CurrentPhase != CombatPhase.MissionFailed)
             {
                 SetPhase(CombatPhase.MissionFailed);
                 EmitSignal(SignalName.CombatComplete, false);

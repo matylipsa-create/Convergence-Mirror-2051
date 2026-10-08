@@ -58,9 +58,11 @@ namespace Sinerys.Vision.Combat
 
         public void TakeDamage(int amount)
         {
+            if (State == EnemyState.Dying || amount <= 0) return;
             Health -= amount;
             if (Health <= 0)
             {
+                Health = 0;
                 State = EnemyState.Dying;
                 CombatManager.Instance?.KillEnemy(EnemyType);
             }
@@ -70,6 +72,7 @@ namespace Sinerys.Vision.Combat
         {
             if (_currentCooldown > 0) return;
             _currentCooldown = AttackCooldown;
+            if (GlobalManager.Instance.PlayerHealth <= 0) return;
             GlobalManager.Instance.PlayerHealth -= Damage;
             GD.Print($"[EnemyEntity] {EnemyType} dealt {Damage} damage — player HP: {GlobalManager.Instance.PlayerHealth}");
         }

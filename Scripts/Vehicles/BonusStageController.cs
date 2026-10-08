@@ -48,7 +48,7 @@ namespace Sinerys.Vision.Vehicles
 
         public override void _PhysicsProcess(double delta)
         {
-            var input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+            var input = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
             float boost = Input.IsActionPressed("interact") ? BoostMultiplier : 1.0f;
 
             _vehicle.LinearVelocity = new Vector3(

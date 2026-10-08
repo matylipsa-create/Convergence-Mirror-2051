@@ -70,7 +70,7 @@ namespace Sinerys.Vision.Combat
                 _attackCooldownRemaining = Mathf.Max(0.0f, AttackCooldownSeconds);
             }
 
-            var inputDir = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+            var inputDir = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
             var direction = (Transform.Basis * new Vector3(inputDir.X, 0, inputDir.Y)).Normalized();
 
             if (direction != Vector3.Zero)
