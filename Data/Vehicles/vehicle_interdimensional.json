@@ -16,8 +16,8 @@
                       "speed":  100,
                       "shield":  30
                   },
-    "name":  "Nave Gummy",
-    "type":  "space",
+    "name":  "Rift Runner",
+    "type":  "interdimensional",
     "customization":  {
                           "headShape":  "default",
                           "tailShape":  "default",
@@ -26,7 +26,7 @@
                           "colorSecondary":  "#FFFFFF",
                           "decal":  null
                       },
-    "role":  "Transporte de brecha y apoyo orbital.",
+    "role":  "Interdimensional transport for unstable breach corridors.",
     "schemaVersion":  1,
-    "vehicleId":  "vehicle_gummy"
+    "vehicleId":  "vehicle_interdimensional"
 }

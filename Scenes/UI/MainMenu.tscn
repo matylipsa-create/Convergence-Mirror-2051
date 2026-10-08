@@ -1,8 +1,9 @@
 [gd_scene load_steps=1 format=3 uid="uid://main_menu_scene"]
 
-[ext_resource type="Script" path="res://scripts/Core/GlobalManager.cs" id="1"]
+[ext_resource type="Script" path="res://Scripts/UI/MainMenuController.cs" id="1"]
 
 [node name="MainMenu" type="Control"]
+script = ExtResource("1")
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -49,9 +50,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100
-offset_top = 300
+offset_top = 270
 offset_right = 100
-offset_bottom = 340
+offset_bottom = 320
 text = "Start Campaign"
 
 [node name="ExitButton" type="Button" parent="."]
@@ -60,10 +61,18 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100
-offset_top = 360
+offset_top = 400
 offset_right = 100
-offset_bottom = 400
+offset_bottom = 440
 text = "Exit"
 
-[connection signal="pressed" from="StartButton" to="." method="_on_start_pressed"]
-[connection signal="pressed" from="ExitButton" to="." method="_on_exit_pressed"]
+[node name="ShelterButton" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100
+offset_top = 335
+offset_right = 100
+offset_bottom = 390
+text = "Enter Shelter"

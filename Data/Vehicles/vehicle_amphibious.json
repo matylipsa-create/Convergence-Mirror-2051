@@ -17,8 +17,8 @@
                       "speed":  72,
                       "shield":  42
                   },
-    "name":  "Anfibio Hover",
-    "type":  "hovercraft",
+    "name":  "Amphibious Heavy",
+    "type":  "amphibious",
     "customization":  {
                           "colorPrimary":  "#2C8C78",
                           "canopyShape":  "panoramic",
@@ -26,7 +26,7 @@
                           "decal":  null,
                           "colorSecondary":  "#D6E5DA"
                       },
-    "role":  "Cruce de costas inundadas y evacuación.",
+    "role":  "Armored transport for flooded coasts and evacuation.",
     "schemaVersion":  1,
     "vehicleId":  "vehicle_amphibious"
 }

@@ -72,27 +72,32 @@ namespace Sinerys.Vision.Core
         public void TransitionToMission(int missionIndex, TransitionType type = TransitionType.PortalSwirl)
         {
             GD.Print($"[SceneTransitionManager] Entering mission {missionIndex + 1} via {type}");
-            TransitionTo("res://scenes/Levels/CombatLevel.tscn", type, 1.0f);
+            TransitionTo("res://Scenes/Levels/CombatLevel.tscn", type, 1.0f);
         }
 
         public void TransitionToCampaignMap(TransitionType type = TransitionType.IrisWipe)
         {
-            TransitionTo("res://scenes/Levels/CampaignMap.tscn", type, 0.6f);
+            TransitionTo("res://Scenes/Levels/CampaignMap.tscn", type, 0.6f);
         }
 
         public void TransitionToVehicleBonus(TransitionType type = TransitionType.VehicleLaunch)
         {
-            TransitionTo("res://scenes/Vehicles/BonusStage.tscn", type, 1.2f);
+            TransitionTo("res://Scenes/Vehicles/BonusStage.tscn", type, 1.2f);
         }
 
-        public void TransitionToGummyShip(TransitionType type = TransitionType.VehicleLaunch)
+        public void TransitionToInterdimensionalRun(TransitionType type = TransitionType.VehicleLaunch)
         {
-            TransitionTo("res://scenes/Vehicles/GummyShip.tscn", type, 1.2f);
+            TransitionTo("res://Scenes/Vehicles/BonusStage.tscn", type, 1.2f);
+        }
+
+        public void TransitionToShelterCamp(TransitionType type = TransitionType.IrisWipe)
+        {
+            TransitionTo("res://Scenes/World/ShelterCamp.tscn", type, 0.8f);
         }
 
         public void TransitionToMainMenu(TransitionType type = TransitionType.FadeToBlack)
         {
-            TransitionTo("res://scenes/UI/MainMenu.tscn", type, 0.5f);
+            TransitionTo("res://Scenes/UI/MainMenu.tscn", type, 0.5f);
         }
     }
 }

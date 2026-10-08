@@ -3,7 +3,7 @@
                    {
                        "vehicles":  [
                                         "vehicle_agile",
-                                        "vehicle_tank"
+                                        "vehicle_hover"
                                     ],
                        "description":  "Llanuras abiertas y pastizales alterados por esporas.",
                        "name":  "Pampa Mutada",
@@ -39,7 +39,7 @@
                    },
                    {
                        "vehicles":  [
-                                        "vehicle_tank"
+                                        "vehicle_amphibious"
                                     ],
                        "description":  "Barrios evacuados bajo ceniza y polvo industrial.",
                        "name":  "Ciudad de Ceniza",
@@ -51,7 +51,7 @@
                    },
                    {
                        "vehicles":  [
-                                        "vehicle_gummy"
+                                        "vehicle_interdimensional"
                                     ],
                        "description":  "Túneles y cámaras de contención deformados por la brecha.",
                        "name":  "Complejo CERN",

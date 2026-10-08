@@ -125,7 +125,7 @@ namespace Sinerys.Vision.Campaign
                 CampaignNodeType.Start => new Color(0.1f, 0.85f, 0.25f),
                 CampaignNodeType.Boss => new Color(0.9f, 0.2f, 0.2f),
                 CampaignNodeType.VehicleBonus => new Color(0.2f, 0.8f, 0.4f),
-                CampaignNodeType.GummyShip => new Color(0.3f, 0.6f, 0.9f),
+                CampaignNodeType.InterdimensionalRun => new Color(0.3f, 0.6f, 0.9f),
                 CampaignNodeType.Story => new Color(0.8f, 0.7f, 0.2f),
                 CampaignNodeType.Event => new Color(0.95f, 0.8f, 0.2f),
                 CampaignNodeType.Shop => new Color(0.2f, 0.8f, 0.85f),

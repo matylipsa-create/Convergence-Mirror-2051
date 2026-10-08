@@ -2,6 +2,7 @@ using Godot;
 using System.Collections.Generic;
 using System.Linq;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Vehicles;
 
 namespace Sinerys.Vision.Campaign
 {
@@ -17,7 +18,7 @@ namespace Sinerys.Vision.Campaign
         Breach,
         Bonus,
         VehicleBonus,
-        GummyShip,
+        InterdimensionalRun,
         Hub
     }
 
@@ -132,12 +133,12 @@ namespace Sinerys.Vision.Campaign
                 "Shop" => CampaignNodeType.Shop,
                 "Camp" => CampaignNodeType.Camp,
                 "Breach" => CampaignNodeType.Breach,
-                "Bonus" when mission?.VehicleType == "vehicle_gummy" => CampaignNodeType.GummyShip,
+                "Bonus" when mission?.VehicleType == "vehicle_interdimensional" => CampaignNodeType.InterdimensionalRun,
                 "Bonus" => CampaignNodeType.VehicleBonus,
                 "boss" => CampaignNodeType.Boss,
-                "vehicle" when mission?.VehicleType == "vehicle_gummy" => CampaignNodeType.GummyShip,
+                "vehicle" when mission?.VehicleType == "vehicle_interdimensional" => CampaignNodeType.InterdimensionalRun,
                 "vehicle" => CampaignNodeType.VehicleBonus,
-                "gummy_ship" => CampaignNodeType.GummyShip,
+                "interdimensional_run" => CampaignNodeType.InterdimensionalRun,
                 "story" => CampaignNodeType.Story,
                 "hub" => CampaignNodeType.Hub,
                 _ => CampaignNodeType.Combat
@@ -179,18 +180,35 @@ namespace Sinerys.Vision.Campaign
                     break;
                 case CampaignNodeType.VehicleBonus:
                     CompleteOptionalNode(node);
+                    VehicleManager.Instance?.SetReturnToShelterAfterStage(false);
                     GlobalManager.Instance.StartVehicleBonus();
                     SceneTransitionManager.Instance.TransitionToVehicleBonus();
                     break;
-                case CampaignNodeType.GummyShip:
+                case CampaignNodeType.InterdimensionalRun:
                     CompleteOptionalNode(node);
-                    GlobalManager.Instance.StartGummyShip();
-                    SceneTransitionManager.Instance.TransitionToGummyShip();
+                    VehicleManager.Instance?.TrySelectVehicle("vehicle_interdimensional");
+                    VehicleManager.Instance?.SetReturnToShelterAfterStage(false);
+                    GlobalManager.Instance.StartInterdimensionalRun();
+                    SceneTransitionManager.Instance.TransitionToInterdimensionalRun();
                     break;
                 case CampaignNodeType.Story:
                 case CampaignNodeType.Event:
                 case CampaignNodeType.Shop:
+                    var eventMission = GetMissionForNode(node);
+                    if (eventMission != null && eventMission.EnemyTypes.Count > 0)
+                    {
+                        StartCampaignMission(node);
+                    }
+                    else
+                    {
+                        CompleteOptionalNode(node);
+                    }
+                    break;
                 case CampaignNodeType.Camp:
+                    CompleteOptionalNode(node);
+                    GlobalManager.Instance.OpenShelterCamp();
+                    SceneTransitionManager.Instance.TransitionToShelterCamp();
+                    break;
                 case CampaignNodeType.Hub:
                     var mission = GetMissionForNode(node);
                     if (mission != null && mission.EnemyTypes.Count > 0)

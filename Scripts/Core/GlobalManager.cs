@@ -10,6 +10,7 @@ namespace Sinerys.Vision.Core
         CampaignMap,
         Combat,
         VehicleBonus,
+        ShelterCamp,
         Paused,
         GameOver
     }
@@ -19,7 +20,7 @@ namespace Sinerys.Vision.Core
         FFTCampaign,
         PortalCombat,
         VehicleBonusStage,
-        GummyShip,
+        InterdimensionalRun,
         Transition
     }
 
@@ -84,10 +85,16 @@ namespace Sinerys.Vision.Core
             SetState(GameState.VehicleBonus);
         }
 
-        public void StartGummyShip()
+        public void StartInterdimensionalRun()
         {
-            SetMode(GameMode.GummyShip);
+            SetMode(GameMode.InterdimensionalRun);
             SetState(GameState.VehicleBonus);
+        }
+
+        public void OpenShelterCamp()
+        {
+            SetMode(GameMode.FFTCampaign);
+            SetState(GameState.ShelterCamp);
         }
 
         public void MissionCompleted(int index)

@@ -36,7 +36,7 @@
       "boostMultiplier": 2.0,
       "timeLimit": 60.0
     },
-    "gummyShip": {
+    "interdimensional": {
       "moveSpeed": 15.0,
       "rollSpeed": 3.0,
       "fireRate": 0.15,
