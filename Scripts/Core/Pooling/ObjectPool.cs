@@ -56,7 +56,10 @@ public sealed class ObjectPool<T> where T : Node
     public bool Release(T item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (!GodotObject.IsInstanceValid(item) || !_leased.Remove(item))
+        if (!_leased.Remove(item))
+            return false;
+
+        if (!GodotObject.IsInstanceValid(item))
             return false;
 
         _onRelease(item);
