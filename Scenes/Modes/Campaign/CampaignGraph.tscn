@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Modes/Campaign/CampaignGraphController.cs" id="1_graph"]
+[ext_resource type="Script" path="res://Scripts/Core/JSONSyncManager.cs" id="2_json"]
+[ext_resource type="Script" path="res://Scripts/Campaign/CampaignManager.cs" id="3_campaign"]
+[ext_resource type="Script" path="res://Scripts/Visuals/PointLineSystem/PointCloudRenderer.cs" id="4_points"]
+[ext_resource type="Script" path="res://Scripts/Visuals/PointLineSystem/LineChainRenderer.cs" id="5_lines"]
+
+[node name="CampaignGraph" type="Node3D"]
+script = ExtResource("1_graph")
+
+[node name="JSONSyncManager" type="Node" parent="."]
+script = ExtResource("2_json")
+
+[node name="CampaignManager" type="Node" parent="."]
+script = ExtResource("3_campaign")
+
+[node name="TacticalCamera3D" type="Camera3D" parent="."]
+position = Vector3(0, 48, 48)
+rotation = Vector3(-0.785398, 0, 0)
+projection = 1
+size = 60.0
+current = true
+
+[node name="CampaignNodes" type="Node3D" parent="."]
+rotation = Vector3(1.570796, 0, 0)
+
+[node name="PointCloudRenderer" type="MultiMeshInstance3D" parent="CampaignNodes"]
+script = ExtResource("4_points")
+MaximumInstances = 64
+
+[node name="CampaignConnections" type="Node3D" parent="."]
+rotation = Vector3(1.570796, 0, 0)
+
+[node name="LineChainRenderer" type="MultiMeshInstance3D" parent="CampaignConnections"]
+script = ExtResource("5_lines")
+MaximumInstances = 128
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="StatusLabel" type="Label" parent="Interface"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 480.0
+offset_bottom = 88.0
+theme_override_font_sizes/font_size = 22
