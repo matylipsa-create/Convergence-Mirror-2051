@@ -5,6 +5,7 @@ using System.Linq;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Resilience;
+using Sinerys.Vision.Core.Payloads;
 
 namespace Sinerys.Vision.Combat
 {
@@ -38,8 +39,26 @@ namespace Sinerys.Vision.Combat
         [Signal] public delegate void WaveStartedEventHandler(int waveNumber, int enemyCount);
         [Signal] public delegate void WaveClearedEventHandler(int waveNumber);
         [Signal] public delegate void EnemyKilledEventHandler(string enemyType);
+        [Signal] public delegate void LeaderSpawnedEventHandler(int wave, string enemyId);
+        [Signal] public delegate void LeaderDefeatedEventHandler(string payloadJson);
         [Signal] public delegate void PortalOpenedEventHandler(Vector3 position);
         [Signal] public delegate void CombatCompleteEventHandler(bool success);
+
+        private void RecordLeaderReward(string enemyType)
+        {
+            int missionId = GlobalManager.Instance.CurrentMissionIndex;
+            string rewardId = $"campaign_leader_{missionId}_{CurrentWave}";
+            var reward = new PermanentBossRewardPayload
+            {
+                Mode = "campaign",
+                BossId = enemyType,
+                RewardId = rewardId,
+                DefeatCount = 1
+            };
+            reward.Validate();
+            GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
+            EmitSignal(SignalName.LeaderDefeated, GamePayloadJson.Serialize(reward));
+        }
 
         public CombatPhase CurrentPhase { get; private set; } = CombatPhase.WaitingForPortal;
         public int CurrentWave { get; private set; } = 0;
@@ -53,6 +72,10 @@ namespace Sinerys.Vision.Combat
         private List<EnemyEntity> _activeEnemies = new();
         private readonly CircuitBreaker _spawnCircuitBreaker = new("combat-enemy-spawn");
         private bool _spawnCircuitOpenReported;
+        private int _missionStartingScore;
+        private bool _missionResultHandled;
+        private string _currentWaveBossId = string.Empty;
+        private bool _waveBossSpawned;
 
         public override void _Ready()
         {
@@ -75,9 +98,12 @@ namespace Sinerys.Vision.Combat
             if (mission == null) return;
 
             TotalWaves = mission.WaveCount;
+            int difficulty = GlobalManager.Instance.CampaignDifficulty;
             CurrentWave = 0;
             _activeEnemies.Clear();
             _waves.Clear();
+            _missionStartingScore = GlobalManager.Instance.PlayerScore;
+            _missionResultHandled = false;
 
             for (int i = 0; i < TotalWaves; i++)
             {
@@ -85,10 +111,11 @@ namespace Sinerys.Vision.Combat
                 {
                     WaveNumber = i + 1,
                     EnemyTypes = mission.EnemyTypes,
-                    EnemyCount = 5 + i * 3,
-                    SpawnInterval = Mathf.Max(0.3f, 1.5f - i * 0.2f),
+                    EnemyCount = (5 + i * 3) * difficulty,
+                    SpawnInterval = Mathf.Max(0.2f, (1.5f - i * 0.2f) / Mathf.Sqrt(difficulty)),
                     BossId = (i == TotalWaves - 1 && !string.IsNullOrEmpty(mission.BossId))
-                        ? mission.BossId : ""
+                        ? mission.BossId
+                        : i % 3 == 2 ? "elite_enforcer" : ""
                 });
             }
 
@@ -140,10 +167,20 @@ namespace Sinerys.Vision.Combat
                                 GD.PushError("[CombatManager] Cannot spawn a wave with no configured enemy types.");
                                 SetPhase(CombatPhase.MissionFailed);
                                 EmitSignal(SignalName.CombatComplete, false);
+                                FinishMission(false);
                                 break;
                             }
 
-                            string enemyType = wave.EnemyTypes[GD.RandRange(0, wave.EnemyTypes.Count - 1)];
+                            string enemyType;
+                            if (!_waveBossSpawned && !string.IsNullOrEmpty(wave.BossId))
+                            {
+                                enemyType = wave.BossId;
+                                _waveBossSpawned = true;
+                            }
+                            else
+                            {
+                                enemyType = wave.EnemyTypes[GD.RandRange(0, wave.EnemyTypes.Count - 1)];
+                            }
                             if (_spawnCircuitBreaker.TryExecute(() => SpawnEnemy(enemyType), out Exception? failure))
                             {
                                 _spawnTimer = 0f;
@@ -177,7 +214,7 @@ namespace Sinerys.Vision.Combat
                         {
                             SetPhase(CombatPhase.MissionComplete);
                             EmitSignal(SignalName.CombatComplete, true);
-                            OnMissionComplete();
+                            FinishMission(true);
                         }
                         else
                         {
@@ -201,9 +238,13 @@ namespace Sinerys.Vision.Combat
             var wave = _waves[CurrentWave - 1];
             EnemiesKilledThisWave = 0;
             EnemiesRemaining = wave.EnemyCount;
+            _currentWaveBossId = wave.BossId;
+            _waveBossSpawned = false;
             SetPhase(CombatPhase.WaveIncoming);
             EmitSignal(SignalName.WaveStarted, wave.WaveNumber, wave.EnemyCount);
             GD.Print($"[CombatManager] Wave {wave.WaveNumber}/{TotalWaves} — {wave.EnemyCount} enemies.");
+            if (!string.IsNullOrEmpty(_currentWaveBossId))
+                EmitSignal(SignalName.LeaderSpawned, wave.WaveNumber, _currentWaveBossId);
         }
 
         private void SpawnEnemy(string enemyType)
@@ -223,21 +264,30 @@ namespace Sinerys.Vision.Combat
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             EmitSignal(SignalName.EnemyKilled, enemyType);
             GlobalManager.Instance.PlayerScore += 100;
+            if (enemyType == _currentWaveBossId && !string.IsNullOrEmpty(_currentWaveBossId))
+                RecordLeaderReward(enemyType);
 
             if (GlobalManager.Instance.PlayerHealth <= 0 && CurrentPhase != CombatPhase.MissionFailed)
             {
                 SetPhase(CombatPhase.MissionFailed);
                 EmitSignal(SignalName.CombatComplete, false);
+                FinishMission(false);
             }
         }
 
-        private void OnMissionComplete()
+        private void FinishMission(bool success)
         {
-            GD.Print("[CombatManager] All waves cleared — mission complete!");
-            CampaignManager.Instance?.CompleteNode(GlobalManager.Instance.CurrentMissionIndex);
+            if (_missionResultHandled)
+                return;
+            _missionResultHandled = true;
+
+            CampaignManager campaign = CampaignManager.Instance;
+            bool hadCampaignFlow = campaign.HasActiveNodeFlow;
+            int score = Math.Max(0, GlobalManager.Instance.PlayerScore - _missionStartingScore);
+            campaign.CompleteTacticalMission(success, score, 0, CurrentWave);
 
             var mission = JSONSyncManager.Instance?.GetMission(GlobalManager.Instance.CurrentMissionIndex);
-            if (mission != null && mission.HasVehicleBonus)
+            if (success && !hadCampaignFlow && mission != null && mission.HasVehicleBonus)
             {
                 GD.Print($"[CombatManager] Vehicle bonus unlocked: {mission.VehicleType}");
                 GlobalManager.Instance.StartVehicleBonus();
@@ -245,8 +295,14 @@ namespace Sinerys.Vision.Combat
             }
             else
             {
-                GlobalManager.Instance.MissionCompleted(GlobalManager.Instance.CurrentMissionIndex);
-                SceneTransitionManager.Instance.TransitionToCampaignMap();
+                if (success)
+                    GlobalManager.Instance.MissionCompleted(GlobalManager.Instance.CurrentMissionIndex);
+                else
+                {
+                    GlobalManager.Instance.SetMode(GameMode.FFTCampaign);
+                    GlobalManager.Instance.SetState(GameState.CampaignMap);
+                }
+                SceneTransitionManager.Instance.TransitionToNpcDialogue();
             }
         }
 
@@ -258,6 +314,7 @@ namespace Sinerys.Vision.Combat
             EnemiesRemaining = 0;
             EnemiesKilledThisWave = 0;
             SetPhase(CombatPhase.WaitingForPortal);
+            _missionResultHandled = false;
         }
     }
 }

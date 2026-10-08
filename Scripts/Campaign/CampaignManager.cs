@@ -2,6 +2,7 @@ using Godot;
 using System.Collections.Generic;
 using System.Linq;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Vehicles;
 
 namespace Sinerys.Vision.Campaign
@@ -36,6 +37,8 @@ namespace Sinerys.Vision.Campaign
         public Godot.Collections.Dictionary<int, CampaignNode> Nodes { get; private set; } = new();
         public int CurrentNodeId { get; private set; } = 0;
         private bool _vehicleBonusNodeActive;
+        public string ActiveNodeFlowJson { get; private set; } = string.Empty;
+        public bool HasActiveNodeFlow => !string.IsNullOrEmpty(ActiveNodeFlowJson);
 
         public override void _Ready()
         {
@@ -179,7 +182,7 @@ namespace Sinerys.Vision.Campaign
                 case CampaignNodeType.Combat:
                 case CampaignNodeType.Boss:
                 case CampaignNodeType.Breach:
-                    StartCampaignMission(node);
+                    BeginCampaignNodeSequence(node);
                     break;
                 case CampaignNodeType.VehicleBonus:
                     _vehicleBonusNodeActive = true;
@@ -236,6 +239,116 @@ namespace Sinerys.Vision.Campaign
 
             CompleteMapNode(node);
             GD.Print($"[CampaignManager] Node {node.Id} completed — {node.Name}.");
+        }
+
+        private void BeginCampaignNodeSequence(CampaignNode node)
+        {
+            MissionData? mission = GetMissionForNode(node);
+            if (mission is null)
+            {
+                GD.PushError($"[CampaignManager] Node {node.Id} has no valid mission '{node.MissionId}'.");
+                return;
+            }
+
+            int difficulty = GlobalManager.Instance.CampaignDifficulty;
+            var flow = new CampaignNodeFlowPayload
+            {
+                NodeId = node.Id,
+                MissionIndex = mission.Id,
+                Difficulty = difficulty,
+                Stage = CampaignNodeStage.Bonus
+            };
+            flow.Validate();
+            ActiveNodeFlowJson = GamePayloadJson.Serialize(flow);
+            GlobalManager.Instance.CurrentMissionIndex = mission.Id;
+            VehicleManager vehicleManager = VehicleManager.Instance
+                ?? throw new System.InvalidOperationException("VehicleManager is required for the campaign bonus phase.");
+            vehicleManager.SetReturnToShelterAfterStage(false);
+            vehicleManager.ConfigureNextStageDuration(30.0f);
+            GlobalManager.Instance.StartVehicleBonus();
+            SceneTransitionManager.Instance.TransitionToVehicleBonus();
+        }
+
+        public void CompleteCampaignBonusStage(bool success, int score, int scrap)
+        {
+            CampaignNodeFlowPayload flow = ReadActiveFlow();
+            if (flow.Stage != CampaignNodeStage.Bonus)
+                throw new System.InvalidOperationException("Campaign bonus phase completed out of sequence.");
+
+            flow.BonusScore = checked(flow.BonusScore + score);
+            flow.BonusScrap = checked(flow.BonusScrap + scrap);
+            flow.Stage = CampaignNodeStage.LandingZone;
+            ActiveNodeFlowJson = GamePayloadJson.Serialize(flow);
+
+            var result = new MissionResultPayload
+            {
+                Mode = "campaign_bonus",
+                MissionId = flow.MissionIndex,
+                CampaignNodeId = flow.NodeId,
+                Success = success,
+                Score = score,
+                Scrap = scrap
+            };
+            result.Validate();
+            GlobalManager.Instance.RecordMissionResultJson(GamePayloadJson.Serialize(result));
+        }
+
+        public void StartSelectedTacticalMission()
+        {
+            CampaignNodeFlowPayload flow = ReadActiveFlow();
+            if (flow.Stage != CampaignNodeStage.LandingZone)
+                throw new System.InvalidOperationException("Tactical mission can only start from the landing zone.");
+
+            flow.Stage = CampaignNodeStage.TacticalMission;
+            ActiveNodeFlowJson = GamePayloadJson.Serialize(flow);
+            GlobalManager.Instance.CampaignDifficulty = flow.Difficulty;
+            GlobalManager.Instance.StartMission(flow.MissionIndex);
+            SceneTransitionManager.Instance.TransitionToMission(flow.MissionIndex);
+        }
+
+        public void CompleteTacticalMission(bool success, int score, int scrap, int waveReached)
+        {
+            CampaignNodeFlowPayload? flow = null;
+            if (!string.IsNullOrEmpty(ActiveNodeFlowJson))
+            {
+                flow = ReadActiveFlow();
+                if (flow.Stage != CampaignNodeStage.TacticalMission)
+                    throw new System.InvalidOperationException("Tactical mission result arrived out of sequence.");
+            }
+
+            int missionId = flow?.MissionIndex ?? GlobalManager.Instance.CurrentMissionIndex;
+            int nodeId = flow?.NodeId ?? -1;
+            var result = new MissionResultPayload
+            {
+                Mode = "campaign",
+                MissionId = missionId,
+                CampaignNodeId = nodeId,
+                Success = success,
+                Score = score,
+                Scrap = scrap,
+                WaveReached = waveReached
+            };
+            result.Validate();
+            GlobalManager.Instance.RecordMissionResultJson(GamePayloadJson.Serialize(result));
+
+            if (success)
+                CompleteNode(missionId);
+
+            ActiveNodeFlowJson = string.Empty;
+        }
+
+        public void CancelActiveNodeFlow()
+        {
+            ActiveNodeFlowJson = string.Empty;
+        }
+
+        private CampaignNodeFlowPayload ReadActiveFlow()
+        {
+            if (string.IsNullOrWhiteSpace(ActiveNodeFlowJson))
+                throw new System.InvalidOperationException("No campaign node sequence is active.");
+            CampaignNodeFlowPayload flow = GamePayloadJson.Deserialize<CampaignNodeFlowPayload>(ActiveNodeFlowJson);
+            flow.Validate();
+            return flow;
         }
 
         public bool CompleteSelectedVehicleBonusNode(bool success)

@@ -22,9 +22,15 @@ namespace Sinerys.Vision.Combat
         private float _pitch = 0f;
         private float _coyoteTimeRemaining;
         private float _attackCooldownRemaining;
+        private float _baseMoveSpeed;
+        private float _baseAttackDamage;
 
         public override void _Ready()
         {
+            _baseMoveSpeed = MoveSpeed;
+            _baseAttackDamage = AttackDamage;
+            AddToGroup("Player");
+            RefreshPermanentHordeUpgrades();
             _camera = new Camera3D { Current = true };
             AddChild(_camera);
             _inputBuffer = new InputBuffer();
@@ -37,6 +43,14 @@ namespace Sinerys.Vision.Combat
             AddChild(collision);
 
             GD.Print("[PlayerController] Ready — FPS controls active.");
+        }
+
+        public void RefreshPermanentHordeUpgrades()
+        {
+            GlobalManager global = GlobalManager.Instance;
+            MoveSpeed = _baseMoveSpeed * (1.0f + global.GetPermanentHordeUpgradeRank("field_training") * 0.03f);
+            AttackDamage = _baseAttackDamage *
+                (1.0f + global.GetPermanentHordeUpgradeRank("weapon_calibration") * 0.05f);
         }
 
         public override void _PhysicsProcess(double delta)
@@ -119,6 +133,8 @@ namespace Sinerys.Vision.Combat
             if (result.Count > 0)
             {
                 GD.Print($"[PlayerController] Hit: {result["collider"]}");
+                if (result["collider"].AsGodotObject() is ConquerOfDarkness.IDamageReceiver receiver)
+                    receiver.ApplyDamage(AttackDamage);
                 GlobalManager.Instance.PlayerScore += 10;
             }
         }

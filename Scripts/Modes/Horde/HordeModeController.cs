@@ -2,16 +2,19 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
+using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace Sinerys.Vision.Modes.Horde;
 
 public partial class HordeModeController : Node3D
 {
-    public const int MaximumWave = 25;
+    public const int MaximumWave = 1000;
     public const int MaximumConcurrentEnemies = 64;
     public const int MaximumSpawnsPerFrame = 4;
-    private const int PlayerLimit = 16;
+    private const int LeaderWaveInterval = 10;
+    private const int PermanentBossInterval = 100;
     private const string BossEnemyId = "elite_enforcer";
 
     private static readonly Vector3[] AttackFronts =
@@ -28,19 +31,37 @@ public partial class HordeModeController : Node3D
         "spore_crawler",
         "predator_hunter",
         "rift_stalker",
-        "rift_brute",
-        "elite_enforcer"
+        "rift_brute"
+    };
+
+    private static readonly SquadRole[] SquadRoles =
+    {
+        SquadRole.Support,
+        SquadRole.Cover,
+        SquadRole.FlankerLeft,
+        SquadRole.FlankerRight
     };
 
     private readonly List<EnemyController> _activeEnemies = new();
     private readonly List<Node3D> _defenses = new();
+    private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
     private Node3D? _enemiesRoot;
+    private SquadController? _squadController;
+    private PermanentHordeRewardPanel? _permanentRewardPanel;
+    private Label? _statusLabel;
+    private Button? _nextWaveButton;
+    private Button? _squadOrderButton;
+    private Button? _squadRoleButton;
     private int _pendingEnemies;
     private int _spawnedInWave;
     private int _waveEnemyCount;
     private int _nextFront;
     private bool _spawningEnabled;
+    private bool _waveBossDefeated;
+    private bool _pausedForPermanentReward;
+    private int _squadOrder;
+    private int _squadRole;
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -63,6 +84,9 @@ public partial class HordeModeController : Node3D
     [Signal]
     public delegate void ExtractionOpenedEventHandler();
 
+    [Signal]
+    public delegate void PermanentBossRewardGrantedEventHandler(string payloadJson);
+
     public int CurrentWave { get; private set; }
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public int PendingEnemyCount => _pendingEnemies;
@@ -73,12 +97,24 @@ public partial class HordeModeController : Node3D
     public int DeployedDefenseCount => _defenses.Count;
     public bool IsWaveInProgress => CurrentWave > 0 &&
         (_pendingEnemies > 0 || _activeEnemies.Count > 0);
+    public HordeProgressPayload Progress => _progress;
 
     public override void _Ready()
     {
+        _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
+        _progress.Validate();
         BuildCampGeometry();
         _enemiesRoot = new Node3D { Name = "Enemies" };
         AddChild(_enemiesRoot);
+        BuildHordeHud();
+        BuildPlayerSquad();
+        _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
+        _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
+        AddChild(_permanentRewardPanel);
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network is not null)
+            network.ModeEventReceived += OnModeEventReceived;
+        OpenPendingPermanentReward();
         _enemyFactory = new EnemyFactory();
         _enemyFactory.LoadCatalog();
         ValidateEnemyProfiles();
@@ -87,6 +123,11 @@ public partial class HordeModeController : Node3D
     public override void _ExitTree()
     {
         _spawningEnabled = false;
+        if (_pausedForPermanentReward)
+            GetTree().Paused = false;
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network is not null)
+            network.ModeEventReceived -= OnModeEventReceived;
         foreach (EnemyController enemy in _activeEnemies)
         {
             if (GodotObject.IsInstanceValid(enemy))
@@ -99,24 +140,16 @@ public partial class HordeModeController : Node3D
 
     public static int GetEnemyCountForWave(int wave)
     {
-        if (wave <= 0)
+        if (wave <= 0 || wave > MaximumWave)
             throw new ArgumentOutOfRangeException(nameof(wave));
-        if (wave <= 5)
-            return 100;
-        if (wave <= 10)
-            return 500;
-        if (wave <= 15)
-            return 1000;
-        if (wave <= 20)
-            return 5000;
-        return 10000;
+        return Math.Min(3000, 80 + wave * 8);
     }
 
     public static int GetDifficultyForWave(int wave)
     {
-        if (wave <= 0)
+        if (wave <= 0 || wave > MaximumWave)
             throw new ArgumentOutOfRangeException(nameof(wave));
-        return wave;
+        return 1 + (wave - 1) / 25;
     }
 
     public Vector3 GetAttackFront(int frontIndex)
@@ -142,10 +175,14 @@ public partial class HordeModeController : Node3D
         _waveEnemyCount = GetEnemyCountForWave(CurrentWave);
         _pendingEnemies = _waveEnemyCount;
         _spawnedInWave = 0;
+        _waveBossDefeated = false;
         _spawningEnabled = true;
+        _progress.CurrentWave = CurrentWave;
+        _progress.HighestWave = Math.Max(_progress.HighestWave, CurrentWave);
+        PersistProgress();
         EmitSignal(SignalName.WaveStarted, CurrentWave, _waveEnemyCount, Difficulty);
 
-        if (CurrentWave == MaximumWave)
+        if (IsLeaderWave(CurrentWave))
             EmitSignal(SignalName.BossSpawned, CurrentWave, BossEnemyId);
         UnlockMutagensForWave(CurrentWave);
         SpawnWithinBudget();
@@ -401,8 +438,11 @@ public partial class HordeModeController : Node3D
             EnemyController enemy = _activeEnemies[index];
             if (GodotObject.IsInstanceValid(enemy) && enemy.CurrentHealth <= 0.0f)
             {
+                bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
+                if (leaderDefeated)
+                    RecordLeaderDefeat();
                 break;
             }
         }
@@ -418,6 +458,7 @@ public partial class HordeModeController : Node3D
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         if (CurrentWave == MaximumWave)
             EmitSignal(SignalName.ExtractionOpened);
+        UpdateHordeHud();
     }
 
     private void UnlockMutagensForWave(int wave)
@@ -437,10 +478,242 @@ public partial class HordeModeController : Node3D
 
     private string GetEnemyIdForSpawn(int spawnIndex)
     {
-        if (CurrentWave == MaximumWave && spawnIndex == 0)
+        if (IsLeaderWave(CurrentWave) && spawnIndex == 0)
             return BossEnemyId;
         int enemyIndex = (CurrentWave - 1 + spawnIndex) % EnemyRotation.Length;
         return EnemyRotation[enemyIndex];
+    }
+
+    private void RecordLeaderDefeat()
+    {
+        if (_waveBossDefeated)
+            return;
+        _waveBossDefeated = true;
+
+        if (!_progress.DefeatedLeaderWaves.Contains(CurrentWave))
+        {
+            _progress.DefeatedLeaderWaves.Add(CurrentWave);
+            _progress.DefeatedLeaderWaves.Sort();
+        }
+
+        if (CurrentWave % PermanentBossInterval == 0 &&
+            !_progress.DefeatedBossMilestones.Contains(CurrentWave))
+        {
+            _progress.DefeatedBossMilestones.Add(CurrentWave);
+            _progress.DefeatedBossMilestones.Sort();
+            _progress.SquadSize = Math.Min(16, _progress.SquadSize + 1);
+            string rewardId = $"camp_defense_permit_{CurrentWave}";
+            _progress.PermanentRewards.Add(rewardId);
+            var reward = new PermanentBossRewardPayload
+            {
+                Mode = "horde",
+                BossId = BossEnemyId,
+                RewardId = rewardId,
+                DefeatCount = _progress.DefeatedBossMilestones.Count,
+                HighestWave = CurrentWave
+            };
+            reward.Validate();
+            GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
+            PersistProgress();
+            string rewardJson = GamePayloadJson.Serialize(reward);
+            EmitSignal(SignalName.PermanentBossRewardGranted, rewardJson);
+            OpenPendingPermanentReward();
+            return;
+        }
+
+        PersistProgress();
+    }
+
+    private void PersistProgress()
+    {
+        string progressJson = GamePayloadJson.Serialize(_progress);
+        GlobalManager.Instance.RecordHordeProgressJson(progressJson);
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network?.IsHost == true)
+        {
+            var eventPayload = new ModeEventPayload
+            {
+                EventType = "horde_progress",
+                PayloadJson = progressJson
+            };
+            Error result = network.BroadcastModeEventJson(GamePayloadJson.Serialize(eventPayload));
+            if (result != Error.Ok)
+                GD.PushError($"Horde progress synchronization failed: {result}.");
+        }
+    }
+
+    private void OnModeEventReceived(string payloadJson)
+    {
+        ModeEventPayload modeEvent = GamePayloadJson.Deserialize<ModeEventPayload>(payloadJson);
+        modeEvent.Validate();
+        if (modeEvent.EventType != "horde_progress")
+            return;
+
+        HordeProgressPayload synchronized = GamePayloadJson.Deserialize<HordeProgressPayload>(modeEvent.PayloadJson);
+        synchronized.Validate();
+        HordeProgressPayload local =
+            GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
+        if (synchronized.HighestWave < local.HighestWave)
+            return;
+
+        GlobalManager.Instance.RecordHordeProgressJson(GamePayloadJson.Serialize(synchronized));
+        _progress = synchronized;
+        foreach (string rewardId in _progress.PermanentRewards)
+        {
+            const string rewardPrefix = "camp_defense_permit_";
+            if (!rewardId.StartsWith(rewardPrefix, StringComparison.Ordinal) ||
+                !int.TryParse(rewardId.AsSpan(rewardPrefix.Length), out int rewardWave))
+            {
+                throw new InvalidOperationException($"Unknown permanent horde reward '{rewardId}'.");
+            }
+
+            GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(
+                new PermanentBossRewardPayload
+                {
+                    Mode = "horde",
+                    BossId = BossEnemyId,
+                    RewardId = rewardId,
+                    DefeatCount = _progress.DefeatedBossMilestones.Count,
+                    HighestWave = rewardWave
+                }));
+        }
+        OpenPendingPermanentReward();
+        UpdateHordeHud();
+    }
+
+    private void OpenPendingPermanentReward()
+    {
+        PermanentBossRewardPayload? reward = GlobalManager.Instance.GetPendingHordeUpgradeReward();
+        if (reward is not null)
+        {
+            _permanentRewardPanel?.Open(reward);
+            if (!GetTree().Paused)
+            {
+                GetTree().Paused = true;
+                _pausedForPermanentReward = true;
+            }
+        }
+    }
+
+    private void OnHordeUpgradeApplied()
+    {
+        if (_pausedForPermanentReward)
+        {
+            GetTree().Paused = false;
+            _pausedForPermanentReward = false;
+        }
+        OpenPendingPermanentReward();
+        UpdateHordeHud();
+    }
+
+    private static bool IsLeaderWave(int wave) =>
+        wave > 0 && wave % LeaderWaveInterval == 0;
+
+    private void BuildHordeHud()
+    {
+        var layer = new CanvasLayer { Name = "HordeHud" };
+        AddChild(layer);
+        var panel = new PanelContainer
+        {
+            Position = new Vector2(18.0f, 18.0f),
+            CustomMinimumSize = new Vector2(360.0f, 128.0f)
+        };
+        layer.AddChild(panel);
+        var layout = new VBoxContainer();
+        layout.AddThemeConstantOverride("separation", 6);
+        panel.AddChild(layout);
+
+        _statusLabel = new Label();
+        layout.AddChild(_statusLabel);
+        _nextWaveButton = new Button { Text = "START NEXT WAVE" };
+        _nextWaveButton.Pressed += StartWaveFromHud;
+        layout.AddChild(_nextWaveButton);
+
+        _squadOrderButton = new Button();
+        _squadOrderButton.Pressed += ToggleSquadOrder;
+        layout.AddChild(_squadOrderButton);
+        _squadRoleButton = new Button();
+        _squadRoleButton.Pressed += CycleSquadRole;
+        layout.AddChild(_squadRoleButton);
+        UpdateHordeHud();
+    }
+
+    private void BuildPlayerSquad()
+    {
+        PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
+            ?? throw new InvalidOperationException("Horde mode requires the player scene.");
+        if (playerScene.Instantiate() is not Node3D player)
+            throw new InvalidOperationException("The player scene root must be a Node3D.");
+        player.Name = "HordePlayer";
+        player.Position = new Vector3(0.0f, 0.0f, 4.0f);
+        AddChild(player);
+
+        _squadController = new SquadController { Name = "HordeSquadController" };
+        AddChild(_squadController);
+        _squadController.AddMember(player, SquadRole.Support);
+        _squadController.SetAggro(0.8f);
+    }
+
+    private void StartWaveFromHud()
+    {
+        StartNextWave();
+        UpdateHordeHud();
+    }
+
+    private void ToggleSquadOrder()
+    {
+        _squadOrder = 1 - _squadOrder;
+        var command = new HordeSquadCommandPayload
+        {
+            Role = SquadRoles[_squadRole],
+            Retreat = _squadOrder == 1
+        };
+        ApplySquadCommandJson(GamePayloadJson.Serialize(command));
+    }
+
+    private void CycleSquadRole()
+    {
+        _squadRole = (_squadRole + 1) % SquadRoles.Length;
+        var command = new HordeSquadCommandPayload
+        {
+            Role = SquadRoles[_squadRole],
+            Retreat = _squadOrder == 1
+        };
+        ApplySquadCommandJson(GamePayloadJson.Serialize(command));
+    }
+
+    public void ApplySquadCommandJson(string payloadJson)
+    {
+        HordeSquadCommandPayload command = GamePayloadJson.Deserialize<HordeSquadCommandPayload>(payloadJson);
+        command.Validate();
+        _squadOrder = command.Retreat ? 1 : 0;
+        _squadRole = Array.IndexOf(SquadRoles, command.Role);
+        _squadController?.SetAggro(command.Retreat ? 0.1f : 0.8f);
+        _squadController?.SetRetreating(command.Retreat);
+        foreach (Node3D member in _squadController?.Members ?? Array.Empty<Node3D>())
+            member.SetMeta("SquadRole", (int)command.Role);
+        UpdateHordeHud();
+    }
+
+    private void UpdateHordeHud()
+    {
+        if (_statusLabel is null)
+            return;
+        int nextWave = Math.Min(CurrentWave + 1, MaximumWave);
+        _statusLabel.Text =
+            $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count}   PENDING {_pendingEnemies}\n" +
+            $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
+        if (_nextWaveButton is not null)
+        {
+            _nextWaveButton.Text = CurrentWave >= MaximumWave
+                ? "EXTRACTION AVAILABLE"
+                : $"START WAVE {nextWave}  ({_waveEnemyCount} HOSTILES)";
+            _nextWaveButton.Disabled = IsWaveInProgress || CurrentWave >= MaximumWave;
+        }
+        if (_squadOrderButton is not null)
+            _squadOrderButton.Text = _squadOrder == 0 ? "SQUAD ORDER: ADVANCE" : "SQUAD ORDER: RETREAT";
+        if (_squadRoleButton is not null)
+            _squadRoleButton.Text = $"SQUAD ROLE: {SquadRoles[_squadRole].ToString().ToUpperInvariant()}";
     }
 
     private static Vector3 GetSpawnOffset(int spawnIndex)

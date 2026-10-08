@@ -95,6 +95,26 @@ namespace Sinerys.Vision.Core
             TransitionTo("res://Scenes/Vehicles/BonusStage.tscn", type, 1.2f);
         }
 
+        public void TransitionToHorde(TransitionType type = TransitionType.IrisWipe)
+        {
+            TransitionTo("res://Scenes/Modes/Horde/HordeCamp.tscn", type, 0.8f);
+        }
+
+        public void TransitionToPvPvE(TransitionType type = TransitionType.PortalSwirl)
+        {
+            TransitionTo("res://Scenes/Modes/PvPvE/PvPvEArena.tscn", type, 1.0f);
+        }
+
+        public void TransitionToCampaignLandingZone(TransitionType type = TransitionType.VehicleLaunch)
+        {
+            TransitionTo("res://Scenes/Campaign/CampaignLandingZone.tscn", type, 0.7f);
+        }
+
+        public void TransitionToNpcDialogue(TransitionType type = TransitionType.IrisWipe)
+        {
+            TransitionTo("res://Scenes/Campaign/NpcDialogue.tscn", type, 0.6f);
+        }
+
         public void TransitionToShelterCamp(TransitionType type = TransitionType.IrisWipe)
         {
             TransitionTo("res://Scenes/World/ShelterCamp.tscn", type, 0.8f);

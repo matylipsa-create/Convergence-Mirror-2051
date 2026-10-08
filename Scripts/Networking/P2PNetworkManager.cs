@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Sinerys.Systems;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Resilience;
 
 namespace ConquerOfDarkness;
@@ -33,6 +34,9 @@ public partial class P2PNetworkManager : Node
 
 	[Signal]
 	public delegate void NetworkCleanedEventHandler();
+
+	[Signal]
+	public delegate void ModeEventReceivedEventHandler(string payloadJson);
 
 	[Signal]
 	public delegate void AuthoritativeHitEventHandler(long shooterPeerId, Vector3 hitPosition);
@@ -512,6 +516,32 @@ public partial class P2PNetworkManager : Node
 			: Error.Failed;
 	}
 
+	public Error BroadcastModeEventJson(string payloadJson)
+	{
+		if (!IsNetworkActive || !Multiplayer.IsServer())
+			return Error.Unauthorized;
+		if (System.Text.Encoding.UTF8.GetByteCount(payloadJson) > MaximumCampaignStateBytes)
+			return Error.InvalidParameter;
+
+		try
+		{
+			ModeEventPayload payload = GamePayloadJson.Deserialize<ModeEventPayload>(payloadJson);
+			payload.Validate();
+		}
+		catch (System.Text.Json.JsonException)
+		{
+			return Error.InvalidData;
+		}
+		catch (ArgumentException)
+		{
+			return Error.InvalidData;
+		}
+
+		return TrySendRpc(
+			() => Rpc(MethodName.ReceiveModeEventRpc, payloadJson),
+			"mode event") ? Error.Ok : Error.Failed;
+	}
+
 	private void SendCampaignState(long peerId, string stateJson)
 	{
 		if (System.Text.Encoding.UTF8.GetByteCount(stateJson) > MaximumCampaignStateBytes)
@@ -569,6 +599,36 @@ public partial class P2PNetworkManager : Node
 		}
 
 		campaign.ApplySynchronizedState(stateJson);
+	}
+
+	[Rpc(
+		MultiplayerApi.RpcMode.Authority,
+		CallLocal = false,
+		TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+	private void ReceiveModeEventRpc(string payloadJson)
+	{
+		if (System.Text.Encoding.UTF8.GetByteCount(payloadJson) > MaximumCampaignStateBytes)
+		{
+			RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+			return;
+		}
+
+		try
+		{
+			ModeEventPayload payload = GamePayloadJson.Deserialize<ModeEventPayload>(payloadJson);
+			payload.Validate();
+			EmitSignal(SignalName.ModeEventReceived, GamePayloadJson.Serialize(payload));
+		}
+		catch (System.Text.Json.JsonException exception)
+		{
+			GD.PushError($"[P2PNetworkManager] Rejected malformed mode event JSON: {exception.Message}");
+			RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+		}
+		catch (ArgumentException exception)
+		{
+			GD.PushError($"[P2PNetworkManager] Rejected invalid mode event payload: {exception.Message}");
+			RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+		}
 	}
 
 	private void SpawnRemotePlayer(long peerId)

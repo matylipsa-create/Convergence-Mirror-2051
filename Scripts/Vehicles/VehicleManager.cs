@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 
 namespace Sinerys.Vision.Vehicles;
 
@@ -46,6 +47,7 @@ public partial class VehicleManager : Node
     private string _selectedVehicleId = "vehicle_agile";
     private int _scoreStreak;
     private bool _returnToShelterAfterStage;
+    private float? _nextStageDuration;
 
     [Signal]
     public delegate void VehicleStageStartedEventHandler(int vehicleType);
@@ -194,6 +196,13 @@ public partial class VehicleManager : Node
     public void SetReturnToShelterAfterStage(bool returnToShelter) =>
         _returnToShelterAfterStage = returnToShelter;
 
+    public void ConfigureNextStageDuration(float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds <= 0.0f || seconds > 300.0f)
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        _nextStageDuration = seconds;
+    }
+
     public void StartVehicleStage(VehicleType type)
     {
         CurrentVehicle = type;
@@ -202,7 +211,8 @@ public partial class VehicleManager : Node
         ScoreMultiplier = 1;
         _scoreStreak = 0;
         StageTimer = 0.0f;
-        StageTimeLimit = 60.0f;
+        StageTimeLimit = _nextStageDuration ?? 60.0f;
+        _nextStageDuration = null;
         IsStageActive = true;
         EmitSignal(SignalName.VehicleStageStarted, (int)type);
         GD.Print($"[VehicleManager] Arcade stage started: {type} — {StageTimeLimit:F0}s.");
@@ -256,12 +266,35 @@ public partial class VehicleManager : Node
         if (_returnToShelterAfterStage)
         {
             _returnToShelterAfterStage = false;
+            CampaignManager.Instance.CancelActiveNodeFlow();
             global.OpenShelterCamp();
             SceneTransitionManager.Instance?.TransitionToShelterCamp();
             return;
         }
 
-        bool campaignNodeHandled = CampaignManager.Instance.CompleteSelectedVehicleBonusNode(success);
+        CampaignManager campaignManager = CampaignManager.Instance;
+        if (!string.IsNullOrEmpty(campaignManager.ActiveNodeFlowJson))
+        {
+            campaignManager.CompleteCampaignBonusStage(success, VehicleScore, ScrapCollected);
+            global.SetMode(GameMode.FFTCampaign);
+            global.SetState(GameState.CampaignMap);
+            SceneTransitionManager.Instance.TransitionToNpcDialogue();
+            return;
+        }
+
+        bool campaignNodeHandled = campaignManager.CompleteSelectedVehicleBonusNode(success);
+        var result = new MissionResultPayload
+        {
+            Mode = "vehicle_bonus",
+            MissionId = global.CurrentMissionIndex,
+            CampaignNodeId = campaignManager.CurrentNodeId,
+            Success = success,
+            Score = VehicleScore,
+            Scrap = ScrapCollected
+        };
+        result.Validate();
+        global.RecordMissionResultJson(GamePayloadJson.Serialize(result));
+
         if (success && !campaignNodeHandled)
         {
             global.MissionCompleted(global.CurrentMissionIndex);
@@ -272,7 +305,7 @@ public partial class VehicleManager : Node
             global.SetState(GameState.CampaignMap);
         }
 
-        SceneTransitionManager.Instance?.TransitionToCampaignMap();
+        SceneTransitionManager.Instance?.TransitionToNpcDialogue();
     }
 
     public void EndVehicleStage()

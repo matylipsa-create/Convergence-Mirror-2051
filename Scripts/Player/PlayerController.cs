@@ -3,6 +3,7 @@ using Godot;
 using Sinerys.Visuals;
 using Sinerys.Vision.Systems;
 using Sinerys.Vision.Combat;
+using Sinerys.Vision.Core;
 using Sinerys.Vision.Progression;
 
 namespace ConquerOfDarkness;
@@ -92,6 +93,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _baseWeaponDamage;
     private float _mutagenDamageMultiplier = 1.0f;
     private float _mutagenMoveSpeedMultiplier = 1.0f;
+    private float _permanentDamageMultiplier = 1.0f;
+    private float _permanentMoveSpeedMultiplier = 1.0f;
+    private float _baseMaxHealth;
+    private int _appliedVitalityRank;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -111,7 +116,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
     public float CurrentMovementSpeed =>
-        MoveSpeed * _mutagenMoveSpeedMultiplier * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
+        MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
+        (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
         (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
@@ -130,6 +136,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _Ready()
     {
+        _baseMaxHealth = MaxHealth;
         _health = Mathf.Max(1.0f, MaxHealth);
         AddToGroup("Player");
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
@@ -157,6 +164,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
+        RefreshPermanentHordeUpgrades();
         _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
@@ -168,8 +176,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
             throw new ArgumentOutOfRangeException(nameof(multiplier));
         _mutagenDamageMultiplier = multiplier;
-        if (_weapon is not null)
-            _weapon.Damage = _baseWeaponDamage * multiplier;
+        UpdateWeaponDamage();
     }
 
     public void SetMutagenMoveSpeedMultiplier(float multiplier)
@@ -177,6 +184,31 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
             throw new ArgumentOutOfRangeException(nameof(multiplier));
         _mutagenMoveSpeedMultiplier = multiplier;
+    }
+
+    public void RefreshPermanentHordeUpgrades()
+    {
+        GlobalManager global = GlobalManager.Instance;
+        int vitalityRank = global.GetPermanentHordeUpgradeRank("vitality");
+        float previousMaxHealth = MaxHealth;
+        MaxHealth = _baseMaxHealth + vitalityRank * 10.0f;
+        if (vitalityRank > _appliedVitalityRank)
+            _health = Mathf.Min(MaxHealth, _health + MaxHealth - previousMaxHealth);
+        else
+            _health = Mathf.Min(_health, MaxHealth);
+
+        _appliedVitalityRank = vitalityRank;
+        _permanentDamageMultiplier =
+            1.0f + global.GetPermanentHordeUpgradeRank("weapon_calibration") * 0.05f;
+        _permanentMoveSpeedMultiplier =
+            1.0f + global.GetPermanentHordeUpgradeRank("field_training") * 0.03f;
+        UpdateWeaponDamage();
+    }
+
+    private void UpdateWeaponDamage()
+    {
+        if (_weapon is not null)
+            _weapon.Damage = _baseWeaponDamage * _mutagenDamageMultiplier * _permanentDamageMultiplier;
     }
 
     public void ApplyDamage(float amount)
