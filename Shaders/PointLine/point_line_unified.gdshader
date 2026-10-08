@@ -1,0 +1,46 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_opaque;
+
+uniform vec4 base_color : source_color = vec4(1.0);
+uniform float emission_strength : hint_range(0.0, 5.0) = 0.0;
+uniform int style_mode : hint_range(0, 2) = 0;
+uniform bool billboard_enabled = true;
+uniform bool line_mode = false;
+
+varying vec4 instance_color;
+
+void vertex() {
+    instance_color = COLOR;
+    if (billboard_enabled) {
+        float scale_x = length(MODEL_MATRIX[0].xyz);
+        float scale_y = length(MODEL_MATRIX[1].xyz);
+        float scale_z = length(MODEL_MATRIX[2].xyz);
+        mat4 billboard_model = mat4(
+            INV_VIEW_MATRIX[0] * scale_x,
+            INV_VIEW_MATRIX[1] * scale_y,
+            INV_VIEW_MATRIX[2] * scale_z,
+            MODEL_MATRIX[3]
+        );
+        MODELVIEW_MATRIX = VIEW_MATRIX * billboard_model;
+    }
+}
+
+void fragment() {
+    vec4 shaded = instance_color * base_color;
+    if (style_mode == 0) {
+        shaded.rgb *= 1.12;
+    } else if (style_mode == 1) {
+        float levels = 16.0;
+        float threshold = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) * 0.5;
+        shaded.rgb = floor(shaded.rgb * levels + threshold) / levels;
+    } else if (style_mode == 2 && !line_mode) {
+        float facet = mod(floor(FRAGCOORD.x / 4.0) + floor(FRAGCOORD.y / 4.0), 2.0) < 1.0
+            ? 0.82
+            : 1.12;
+        shaded.rgb *= facet;
+    }
+
+    ALBEDO = shaded.rgb;
+    EMISSION = shaded.rgb * emission_strength;
+    ALPHA = shaded.a;
+}

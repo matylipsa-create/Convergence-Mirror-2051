@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace ConquerOfDarkness;
 
@@ -97,6 +98,11 @@ public partial class StyleManager : Node
         ShaderMaterial? outline,
         ShaderMaterial? bloom)
     {
+        if (node is PointCloudRenderer pointCloud)
+            pointCloud.SetStyleMode(GetPointLineStyleMode(_currentStyle));
+        else if (node is LineChainRenderer lineChain)
+            lineChain.SetStyleMode(GetPointLineStyleMode(_currentStyle));
+
         if (node is MeshInstance3D meshInstance)
         {
             ulong instanceId = meshInstance.GetInstanceId();
@@ -117,6 +123,14 @@ public partial class StyleManager : Node
         foreach (Node child in node.GetChildren())
             ApplyRecursively(child, material, outline, bloom);
     }
+
+    private static int GetPointLineStyleMode(Style? style) => style switch
+    {
+        Style.CellShade => 0,
+        Style.PixelArt => 1,
+        Style.LowPoly => 2,
+        _ => 0
+    };
 
     private void RestoreOriginalMaterials()
     {
