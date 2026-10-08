@@ -12,10 +12,10 @@ public partial class DungeonStreamingService : Node
 	private sealed class CompletedBuild
 	{
 		public readonly int Generation;
-		public readonly DungeonLayout Layout;
+		public readonly DungeonLayout? Layout;
 		public readonly string Error;
 
-		public CompletedBuild(int generation, DungeonLayout layout, string error)
+		public CompletedBuild(int generation, DungeonLayout? layout, string error)
 		{
 			Generation = generation;
 			Layout = layout;
@@ -24,20 +24,20 @@ public partial class DungeonStreamingService : Node
 	}
 
 	private readonly object _completionLock = new object();
-	private CompletedBuild _completedBuild;
-	private DungeonGenerationRequest _pendingRequest;
+	private CompletedBuild? _completedBuild;
+	private DungeonGenerationRequest? _pendingRequest;
 	private bool _hasPendingRequest;
 	private bool _workerBusy;
 	private volatile bool _shuttingDown;
 	private int _workerTaskId = -1;
 	private int _generation;
 	private int _currentLayoutGeneration;
-	private DungeonLayout _currentLayout;
+	private DungeonLayout? _currentLayout;
 
-	internal event Action<DungeonLayout> LayoutChanged;
+	internal event Action<DungeonLayout>? LayoutChanged;
 
 	public int CurrentGeneration => _generation;
-	internal DungeonLayout CurrentLayout => _currentLayout;
+	internal DungeonLayout? CurrentLayout => _currentLayout;
 
 	public override void _ExitTree()
 	{
@@ -142,7 +142,9 @@ public partial class DungeonStreamingService : Node
 	{
 		if (_workerBusy || !_hasPendingRequest || _shuttingDown) return;
 
-		DungeonGenerationRequest request = _pendingRequest;
+		if (!_pendingRequest.HasValue)
+			throw new InvalidOperationException("Pending dungeon request is missing.");
+		DungeonGenerationRequest request = _pendingRequest.Value;
 		int generation = _generation;
 		_hasPendingRequest = false;
 		_workerBusy = true;
@@ -155,7 +157,7 @@ public partial class DungeonStreamingService : Node
 
 	private void BuildOnWorker(DungeonGenerationRequest request, int generation)
 	{
-		DungeonLayout layout = null;
+		DungeonLayout? layout = null;
 		string error = string.Empty;
 		try
 		{
@@ -177,7 +179,7 @@ public partial class DungeonStreamingService : Node
 
 	public void CompleteBuildOnMainThread()
 	{
-		CompletedBuild completed;
+		CompletedBuild? completed;
 		lock (_completionLock)
 		{
 			completed = _completedBuild;
@@ -197,7 +199,7 @@ public partial class DungeonStreamingService : Node
 					completed.Generation,
 					completed.Error);
 			}
-			else
+			else if (completed.Layout != null)
 			{
 				_currentLayout = completed.Layout;
 				_currentLayoutGeneration = completed.Generation;
@@ -207,6 +209,15 @@ public partial class DungeonStreamingService : Node
 					completed.Layout.Rooms.Length,
 					completed.Layout.Connections.Length);
 				LayoutChanged?.Invoke(completed.Layout);
+			}
+			else
+			{
+				const string error = "Dungeon generation returned no layout.";
+				GD.PushError(error);
+				EmitSignal(
+					SignalName.LayoutGenerationFailed,
+					completed.Generation,
+					error);
 			}
 		}
 

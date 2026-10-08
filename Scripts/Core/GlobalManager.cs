@@ -26,7 +26,9 @@ namespace Sinerys.Vision.Core
 
     public partial class GlobalManager : Node
     {
-        public static GlobalManager Instance { get; private set; }
+        private static GlobalManager? _instance;
+        public static GlobalManager Instance =>
+            _instance ?? throw new System.InvalidOperationException("GlobalManager is not initialized.");
 
         [Signal] public delegate void StateChangedEventHandler(GameState newState, GameState oldState);
         [Signal] public delegate void ModeChangedEventHandler(GameMode newMode, GameMode oldMode);
@@ -42,7 +44,7 @@ namespace Sinerys.Vision.Core
 
         public override void _Ready()
         {
-            Instance = this;
+            _instance = this;
             GD.Print($"[GlobalManager] Sinerys Game Motor initialized — {TotalMissions} missions loaded.");
             SetState(GameState.MainMenu);
         }

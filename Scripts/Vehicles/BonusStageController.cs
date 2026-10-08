@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using Sinerys.Vision.Core.Pooling;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace Sinerys.Vision.Vehicles;
 
@@ -13,6 +14,18 @@ public partial class BonusStageController : Node3D
     private const float PickupSpawnInterval = 1.4f;
     private const float ArenaHalfWidth = 8.0f;
     private const float ArenaHalfHeight = 5.0f;
+    private static readonly StringName MoveLeftAction = new("move_left");
+    private static readonly StringName MoveRightAction = new("move_right");
+    private static readonly StringName MoveForwardAction = new("move_forward");
+    private static readonly StringName MoveBackAction = new("move_back");
+    private static readonly StringName BoostAction = new("interact");
+    private static readonly StringName DashAction = new("dodge");
+    private static readonly StringName FireAction = new("fire");
+    private static readonly StringName PolarityAction = new("cycle_mutagen");
+    private static readonly string[] DigitGlyphs = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+    private static readonly string[] MultiplierGlyphs = { "x1", "x2", "x3", "x4", "x5" };
+    private static readonly string[] RouteGlyphs = { "1", "2", "3" };
+    private static readonly string[] PolarityGlyphs = { "POLARITY JADE  [Q]", "POLARITY AZURE  [Q]" };
 
     [Export] public float ForwardSpeed { get; set; } = 20.0f;
     [Export] public float StrafeSpeed { get; set; } = 10.0f;
@@ -27,7 +40,12 @@ public partial class BonusStageController : Node3D
     private VehicleManager _vehicleManager = null!;
     private VehicleChassisData _chassis = null!;
     private Node3D _vehicle = null!;
-    private Label _hud = null!;
+    private Label _multiplierLabel = null!;
+    private Label _routeLabel = null!;
+    private Label _polarityLabel = null!;
+    private Label[] _scoreDigits = Array.Empty<Label>();
+    private Label[] _scrapDigits = Array.Empty<Label>();
+    private Label[] _shieldDigits = Array.Empty<Label>();
     private ObjectPool<Node3D> _targetPool = null!;
     private ObjectPool<Node3D> _pickupPool = null!;
     private ObjectPool<Node3D> _projectilePool = null!;
@@ -36,6 +54,9 @@ public partial class BonusStageController : Node3D
     private StandardMaterial3D _pickupMaterials1 = null!;
     private StandardMaterial3D _projectileMaterial = null!;
     private ProgressBar _timeBar = null!;
+    private float _effectiveSpeed;
+    private float _effectiveFirepower;
+    private float _effectiveArmor;
     private float _targetSpawnTimer;
     private float _pickupSpawnTimer;
     private float _fireTimer;
@@ -58,13 +79,16 @@ public partial class BonusStageController : Node3D
 
         _random.Randomize();
         _shield = Mathf.Max(1, Mathf.RoundToInt(_vehicleManager.GetEffectiveStat("shield")));
+        _effectiveSpeed = _vehicleManager.GetEffectiveStat("speed");
+        _effectiveFirepower = _vehicleManager.GetEffectiveStat("firepower");
+        _effectiveArmor = _vehicleManager.GetEffectiveStat("armor");
         CreateMaterials();
         CreateArena();
         CreateVehicle();
         CreatePools();
         CreateHud();
         _vehicleManager.VehicleScoreChanged += OnVehicleScoreChanged;
-        RefreshHud();
+        UpdateHudValues();
     }
 
     public override void _ExitTree()
@@ -83,9 +107,9 @@ public partial class BonusStageController : Node3D
         _dashCooldown = Mathf.Max(0.0f, _dashCooldown - elapsed);
 
         Vector2 movement = Input.GetVector(
-            "move_left", "move_right", "move_forward", "move_back");
-        float vehicleSpeed = StrafeSpeed * Mathf.Max(0.5f, _vehicleManager.GetEffectiveStat("speed") / 80.0f);
-        float boost = Input.IsActionPressed("interact") ? BoostMultiplier : 1.0f;
+            MoveLeftAction, MoveRightAction, MoveForwardAction, MoveBackAction);
+        float vehicleSpeed = StrafeSpeed * Mathf.Max(0.5f, _effectiveSpeed / 80.0f);
+        float boost = Input.IsActionPressed(BoostAction) ? BoostMultiplier : 1.0f;
         _vehicle.Position += new Vector3(
             movement.X * vehicleSpeed * boost * elapsed,
             -movement.Y * vehicleSpeed * boost * elapsed,
@@ -95,7 +119,7 @@ public partial class BonusStageController : Node3D
             Mathf.Clamp(_vehicle.Position.Y, -ArenaHalfHeight, ArenaHalfHeight),
             0.0f);
 
-        if (Input.IsActionJustPressed("dodge") && _dashCooldown <= 0.0f)
+        if (Input.IsActionJustPressed(DashAction) && _dashCooldown <= 0.0f)
         {
             _vehicle.Position += new Vector3(movement.X, -movement.Y, 0.0f) * 2.0f;
             _dashCooldown = _chassis.Category == "interdimensional" ? 0.75f : 1.5f;
@@ -105,10 +129,13 @@ public partial class BonusStageController : Node3D
                 0.0f);
         }
 
-        if (_chassis.Category == "hover" && Input.IsActionJustPressed("cycle_mutagen"))
+        if (_chassis.Category == "hover" && Input.IsActionJustPressed(PolarityAction))
+        {
             _polarity = 1 - _polarity;
+            _polarityLabel.Text = PolarityGlyphs[_polarity];
+        }
 
-        if (Input.IsActionPressed("fire") && _fireTimer <= 0.0f)
+        if (Input.IsActionPressed(FireAction) && _fireTimer <= 0.0f)
             FireProjectile();
 
         _targetSpawnTimer += elapsed;
@@ -207,6 +234,7 @@ public partial class BonusStageController : Node3D
             }
         };
         _vehicle.AddChild(vehicleMesh);
+        AddVehiclePointLineOutline(bodyMesh.Size);
         if (!string.IsNullOrWhiteSpace(_chassis.Customization.Decal))
         {
             var decal = new Label3D
@@ -266,19 +294,39 @@ public partial class BonusStageController : Node3D
         var panel = new PanelContainer
         {
             Position = new Vector2(18.0f, 18.0f),
-            CustomMinimumSize = new Vector2(360.0f, 138.0f),
+            CustomMinimumSize = new Vector2(440.0f, 138.0f),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         canvas.AddChild(panel);
-        _hud = new Label
-        {
-            Text = string.Empty,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _hud.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.92f));
-        _hud.AddThemeFontSizeOverride("font_size", 16);
-        panel.AddChild(_hud);
+        var content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 4);
+        panel.AddChild(content);
+
+        var title = CreateHudLabel($"ARCADE RUN  //  {_chassis.DisplayName.ToUpperInvariant()}");
+        title.AddThemeColorOverride("font_color", new Color(0.36f, 0.95f, 0.79f));
+        title.AddThemeFontSizeOverride("font_size", 17);
+        content.AddChild(title);
+
+        HBoxContainer scoreRow = CreateHudRow(content, "SCORE");
+        _scoreDigits = AddDigitDisplay(scoreRow, 9);
+        scoreRow.AddChild(CreateHudLabel("MULTIPLIER"));
+        _multiplierLabel = CreateHudLabel(MultiplierGlyphs[0]);
+        scoreRow.AddChild(_multiplierLabel);
+
+        HBoxContainer salvageRow = CreateHudRow(content, "SCRAP");
+        _scrapDigits = AddDigitDisplay(salvageRow, 6);
+        salvageRow.AddChild(CreateHudLabel("SHIELD"));
+        _shieldDigits = AddDigitDisplay(salvageRow, 4);
+
+        HBoxContainer routeRow = CreateHudRow(content, "ROUTE NODE");
+        _routeLabel = CreateHudLabel(RouteGlyphs[0]);
+        routeRow.AddChild(_routeLabel);
+        routeRow.AddChild(CreateHudLabel("/ 3"));
+        _polarityLabel = CreateHudLabel(
+            _chassis.Category == "hover"
+                ? PolarityGlyphs[0]
+                : "WASD move  •  Mouse fire  •  E boost  •  Shift dash");
+        content.AddChild(_polarityLabel);
 
         _timeBar = new ProgressBar
         {
@@ -343,12 +391,12 @@ public partial class BonusStageController : Node3D
         Node3D projectile = _projectilePool.Acquire();
         projectile.Position = _vehicle.Position + new Vector3(0.0f, 0.0f, 1.35f);
         _projectiles[slot] = projectile;
-        _fireTimer = Mathf.Clamp(0.42f - _vehicleManager.GetEffectiveStat("firepower") / 500.0f, 0.12f, 0.36f);
+        _fireTimer = Mathf.Clamp(0.42f - _effectiveFirepower / 500.0f, 0.12f, 0.36f);
     }
 
     private void UpdateTargets(float delta)
     {
-        float targetSpeed = 7.0f + _vehicleManager.GetEffectiveStat("speed") * 0.025f;
+        float targetSpeed = 7.0f + _effectiveSpeed * 0.025f;
         for (int index = 0; index < _targets.Length; index++)
         {
             Node3D? target = _targets[index];
@@ -362,6 +410,11 @@ public partial class BonusStageController : Node3D
                     Mathf.Abs(target.Position.Y - _vehicle.Position.Y) < 1.5f)
                 {
                     ApplyVehicleHit();
+                    if (!_vehicleManager.IsStageActive)
+                    {
+                        ReleaseActor(_targetPool, _targets, index);
+                        return;
+                    }
                 }
 
                 ReleaseActor(_targetPool, _targets, index);
@@ -426,11 +479,13 @@ public partial class BonusStageController : Node3D
 
     private void ApplyVehicleHit()
     {
-        int damage = Mathf.Max(4, 12 - Mathf.RoundToInt(_vehicleManager.GetEffectiveStat("armor") / 20.0f));
+        int damage = Mathf.Max(4, 12 - Mathf.RoundToInt(_effectiveArmor / 20.0f));
         if (_chassis.Category == "amphibious")
             damage = Mathf.Max(3, damage - 2);
         _shield = Mathf.Max(0, _shield - damage);
+        SetDigits(_shieldDigits, _shield);
         _vehicleManager.RegisterVehicleHit();
+        _multiplierLabel.Text = MultiplierGlyphs[0];
         if (_shield == 0)
             _vehicleManager.CompleteStage(false);
     }
@@ -442,21 +497,19 @@ public partial class BonusStageController : Node3D
 
         _routeNode++;
         _nextRouteNodeTime += 20.0f;
+        _routeLabel.Text = RouteGlyphs[Math.Min(_routeNode - 1, RouteGlyphs.Length - 1)];
         _vehicleManager.AwardArcadeAction(150, 5);
-        RefreshHud();
     }
 
-    private void RefreshHud()
+    private void UpdateHudValues()
     {
-        _hud.Text =
-            $"ARCADE RUN  //  {_chassis.DisplayName}\n" +
-            $"SCORE  {_vehicleManager.VehicleScore:N0}     MULTIPLIER  x{_vehicleManager.ScoreMultiplier}\n" +
-            $"SCRAP  {_vehicleManager.ScrapCollected:N0}     SHIELD  {_shield:N0}\n" +
-            $"ROUTE NODE  {_routeNode}/3     TIME LIMIT  {_vehicleManager.StageTimeLimit:F0}s\n" +
-            (_chassis.Category == "hover" ? $"POLARITY  {(_polarity == 0 ? "JADE" : "AZURE")}  [Q]" : "WASD move  •  Mouse fire  •  E boost  •  Shift dash");
+        SetDigits(_scoreDigits, _vehicleManager.VehicleScore);
+        SetDigits(_scrapDigits, _vehicleManager.ScrapCollected);
+        SetDigits(_shieldDigits, _shield);
+        _multiplierLabel.Text = MultiplierGlyphs[_vehicleManager.ScoreMultiplier - 1];
     }
 
-    private void OnVehicleScoreChanged(int score) => RefreshHud();
+    private void OnVehicleScoreChanged(int score) => UpdateHudValues();
 
     private void ReturnToShelter()
     {
@@ -495,4 +548,87 @@ public partial class BonusStageController : Node3D
         Emission = color * 0.45f,
         Metallic = 0.2f
     };
+
+    private void AddVehiclePointLineOutline(Vector3 size)
+    {
+        Vector3 half = size * 0.5f;
+        PointInstanceData[] points =
+        {
+            new(new Vector3(-half.X, -half.Y, -half.Z), Colors.White, 0.11f),
+            new(new Vector3(half.X, -half.Y, -half.Z), Colors.White, 0.11f),
+            new(new Vector3(half.X, half.Y, -half.Z), Colors.White, 0.11f),
+            new(new Vector3(-half.X, half.Y, -half.Z), Colors.White, 0.11f),
+            new(new Vector3(-half.X, -half.Y, half.Z), Colors.White, 0.11f),
+            new(new Vector3(half.X, -half.Y, half.Z), Colors.White, 0.11f),
+            new(new Vector3(half.X, half.Y, half.Z), Colors.White, 0.11f),
+            new(new Vector3(-half.X, half.Y, half.Z), Colors.White, 0.11f)
+        };
+        LineInstanceData[] lines =
+        {
+            new(0, 1, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(1, 2, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(2, 3, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(3, 0, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(4, 5, new Color(0.95f, 0.7f, 0.31f), 0.035f),
+            new(5, 6, new Color(0.95f, 0.7f, 0.31f), 0.035f),
+            new(6, 7, new Color(0.95f, 0.7f, 0.31f), 0.035f),
+            new(7, 4, new Color(0.95f, 0.7f, 0.31f), 0.035f),
+            new(0, 4, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(1, 5, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(2, 6, new Color(0.34f, 0.96f, 0.82f), 0.035f),
+            new(3, 7, new Color(0.34f, 0.96f, 0.82f), 0.035f)
+        };
+        var pointRenderer = new PointCloudRenderer { Name = "ChassisPoints" };
+        pointRenderer.SetPoints(points);
+        var lineRenderer = new LineChainRenderer { Name = "ChassisLines" };
+        lineRenderer.SetGeometry(points, lines);
+        _vehicle.AddChild(pointRenderer);
+        _vehicle.AddChild(lineRenderer);
+    }
+
+    private static HBoxContainer CreateHudRow(VBoxContainer parent, string heading)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        parent.AddChild(row);
+        row.AddChild(CreateHudLabel(heading));
+        return row;
+    }
+
+    private static Label[] AddDigitDisplay(HBoxContainer parent, int digitCount)
+    {
+        var digits = new Label[digitCount];
+        for (int index = 0; index < digitCount; index++)
+        {
+            Label digit = CreateHudLabel(DigitGlyphs[0]);
+            digit.CustomMinimumSize = new Vector2(10.0f, 0.0f);
+            digit.HorizontalAlignment = HorizontalAlignment.Right;
+            parent.AddChild(digit);
+            digits[index] = digit;
+        }
+
+        return digits;
+    }
+
+    private static Label CreateHudLabel(string text)
+    {
+        var label = new Label
+        {
+            Text = text,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        label.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.92f));
+        label.AddThemeFontSizeOverride("font_size", 15);
+        return label;
+    }
+
+    private static void SetDigits(Label[] labels, int value)
+    {
+        int remaining = Mathf.Clamp(value, 0, 999_999_999);
+        for (int index = labels.Length - 1; index >= 0; index--)
+        {
+            labels[index].Text = DigitGlyphs[remaining % 10];
+            remaining /= 10;
+        }
+    }
 }

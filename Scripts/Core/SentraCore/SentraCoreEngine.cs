@@ -13,9 +13,9 @@ public partial class SentraCoreEngine : Node
 	private int _eventWriteIndex;
 	private int _eventCount;
 	private double _simulationTime;
-	private CrisisThreatDirector _crisisDirector;
-	private PlayerBehaviorAnalyzer _behaviorAnalyzer;
-	private PerceptionFieldProcessor _perceptionProcessor;
+	private CrisisThreatDirector? _crisisDirector;
+	private PlayerBehaviorAnalyzer? _behaviorAnalyzer;
+	private PerceptionFieldProcessor? _perceptionProcessor;
 	private CrisisSnapshot _latestCrisis;
 
 	[Export(PropertyHint.Range, "1,240,1")]
@@ -33,9 +33,9 @@ public partial class SentraCoreEngine : Node
 	[Export(PropertyHint.Range, "1,100,1")]
 	public float ThreatRadius { get; set; } = 18f;
 
-	internal event Action<CoreGameplayEvent> GameplayEventPublished;
-	internal event Action<CrisisSnapshot> CrisisSnapshotPublished;
-	public event Action<SentraControllerTelemetry> ControllerTelemetryPublished;
+	internal event Action<CoreGameplayEvent>? GameplayEventPublished;
+	internal event Action<CrisisSnapshot>? CrisisSnapshotPublished;
+	public event Action<SentraControllerTelemetry>? ControllerTelemetryPublished;
 
 	internal CrisisSnapshot LatestCrisis => _latestCrisis;
 	public SentraControllerTelemetry LatestControllerTelemetry { get; private set; }
@@ -206,7 +206,8 @@ public partial class SentraCoreEngine : Node
 	{
 		if (string.IsNullOrWhiteSpace(id)) return false;
 		if (float.IsNaN(x) || float.IsInfinity(x) || float.IsNaN(y) || float.IsInfinity(y)) return false;
-		if (status == null || !_entities.TryGetValue(id, out GameEntityData entity)) return false;
+		if (status == null || !_entities.TryGetValue(id, out GameEntityData? entity)) return false;
+		if (entity == null) return false;
 
 		entity.X = x;
 		entity.Y = y;
@@ -219,9 +220,10 @@ public partial class SentraCoreEngine : Node
 		return !string.IsNullOrWhiteSpace(id) && _entities.Remove(id);
 	}
 
-	public GameEntityData GetEntity(string id)
+	public GameEntityData? GetEntity(string id)
 	{
-		return !string.IsNullOrWhiteSpace(id) && _entities.TryGetValue(id, out GameEntityData entity)
+		return !string.IsNullOrWhiteSpace(id) && _entities.TryGetValue(id, out GameEntityData? entity)
+			&& entity != null
 			? entity.Copy()
 			: null;
 	}

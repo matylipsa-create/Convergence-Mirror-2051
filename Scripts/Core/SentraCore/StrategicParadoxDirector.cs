@@ -92,10 +92,11 @@ public partial class StrategicParadoxDirector : Node
 
     public Godot.Collections.Dictionary ResolveCrisis(string crisisId, string choiceId)
     {
-        if (!_activeCrises.TryGetValue(crisisId ?? string.Empty, out ParadoxCrisisData crisis))
+        if (!_activeCrises.TryGetValue(crisisId ?? string.Empty, out ParadoxCrisisData? crisis)
+            || crisis == null)
             return Resolution(false, "Crisis no encontrada.");
 
-        StrategicChoiceData choice = crisis.Choices.Find(candidate => candidate.Id == choiceId);
+        StrategicChoiceData? choice = crisis.Choices.Find(candidate => candidate.Id == choiceId);
         if (choice == null)
             return Resolution(false, "Elección inválida.");
 

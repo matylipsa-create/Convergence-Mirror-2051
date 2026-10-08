@@ -47,7 +47,7 @@ public partial class SentraCraftingBridge : Node
     private int _benchTier = 1;
     private uint _unlockedRecipes = 1u << (int)SentraCraftingRecipeId.Medkit;
 
-    public static SentraCraftingBridge Instance { get; private set; }
+    public static SentraCraftingBridge? Instance { get; private set; }
 
     public int BenchTier => _benchTier;
 

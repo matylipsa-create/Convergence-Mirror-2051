@@ -99,20 +99,20 @@ public partial class SentraCharacterController : CharacterBody3D
     [Export]
     public string AttackAction { get; set; } = "attack";
 
-    public event Action<SentraControllerTelemetry> TelemetrySampled;
+    public event Action<SentraControllerTelemetry>? TelemetrySampled;
 
-    private SentraCoreEngine _sentraCore;
-    private Node _voxelBridge;
-    private Node3D _cameraPivot;
-    private RayCast3D _attackRay;
-    private StringName _moveLeft;
-    private StringName _moveRight;
-    private StringName _moveForward;
-    private StringName _moveBack;
-    private StringName _jumpAction;
-    private StringName _runAction;
-    private StringName _dodgeAction;
-    private StringName _attackAction;
+    private SentraCoreEngine? _sentraCore;
+    private Node? _voxelBridge;
+    private Node3D? _cameraPivot;
+    private RayCast3D? _attackRay;
+    private StringName _moveLeft = new StringName("ui_left");
+    private StringName _moveRight = new StringName("ui_right");
+    private StringName _moveForward = new StringName("ui_up");
+    private StringName _moveBack = new StringName("ui_down");
+    private StringName _jumpAction = new StringName("jump");
+    private StringName _runAction = new StringName("sprint");
+    private StringName _dodgeAction = new StringName("dodge");
+    private StringName _attackAction = new StringName("attack");
     private SentraMovementState _movementState;
     private Vector3 _dodgeDirection;
     private float _dodgeTimer;
@@ -298,7 +298,7 @@ public partial class SentraCharacterController : CharacterBody3D
         _attackRay.Enabled = true;
         _attackRay.ForceRaycastUpdate();
 
-        Node target = _attackRay.GetCollider() as Node;
+        Node? target = _attackRay.GetCollider() as Node;
         for (int depth = 0; target != null && depth < 5; depth++, target = target.GetParent())
         {
             if (target is not IDamageable damageable) continue;

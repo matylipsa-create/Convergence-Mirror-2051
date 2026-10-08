@@ -6,7 +6,7 @@ public partial class SentraBlueprintGraph : Node
 {
     private const int DefaultMaxSteps = 1000;
     private readonly Dictionary<string, BlueprintNodeData> _nodes = new Dictionary<string, BlueprintNodeData>(StringComparer.Ordinal);
-    private string _entryNodeId;
+    private string? _entryNodeId;
 
     [Export]
     public string GraphName { get; set; } = "DefaultSurvivalGraph";
@@ -56,7 +56,7 @@ public partial class SentraBlueprintGraph : Node
 
         var executedPath = new Godot.Collections.Array<string>();
         string finalOutcome = "Graph execution completed without terminal outcome.";
-        string currentNodeId = _entryNodeId;
+        string? currentNodeId = _entryNodeId;
         string error = string.Empty;
 
         if (maxSteps < 1)
@@ -72,7 +72,7 @@ public partial class SentraBlueprintGraph : Node
                 error = $"Graph execution stopped after {maxSteps} steps to prevent an infinite loop.";
                 break;
             }
-            if (!_nodes.TryGetValue(currentNodeId, out BlueprintNodeData node))
+            if (!_nodes.TryGetValue(currentNodeId, out BlueprintNodeData? node) || node == null)
             {
                 error = $"Node not found: {currentNodeId}.";
                 break;

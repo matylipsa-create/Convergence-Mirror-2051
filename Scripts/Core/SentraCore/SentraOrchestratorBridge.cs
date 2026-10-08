@@ -18,7 +18,7 @@ public partial class SentraOrchestratorBridge : Node
 	[Export(PropertyHint.Range, "0,1,0.01")]
 	public float InitialCrisisTension { get; set; }
 
-	public static SentraOrchestratorBridge Instance { get; private set; }
+	public static SentraOrchestratorBridge? Instance { get; private set; }
 
 	public float CurrentCrisisTension { get; private set; }
 	public int Points { get; private set; }
