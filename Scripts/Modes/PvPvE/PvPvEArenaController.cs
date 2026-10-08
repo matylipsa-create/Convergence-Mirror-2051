@@ -179,7 +179,9 @@ public partial class PvPvEArenaController : Node3D
         if (_bossHealth <= 0.0f)
             return;
 
-        float appliedDamage = Mathf.Min(damage, _bossHealth);
+        float appliedDamage = Mathf.Min(
+            damage * GlobalManager.Instance.GetPermanentDamageMultiplier(),
+            _bossHealth);
         _bossHealth -= appliedDamage;
         _teamBossDamage[teamIndex] += appliedDamage;
         if (_bossMaterial is not null)
@@ -203,7 +205,9 @@ public partial class PvPvEArenaController : Node3D
         if (!_minibossActive)
             return;
 
-        float appliedDamage = Mathf.Min(damage, _minibossHealth);
+        float appliedDamage = Mathf.Min(
+            damage * GlobalManager.Instance.GetPermanentDamageMultiplier(),
+            _minibossHealth);
         _minibossHealth -= appliedDamage;
         _teamMinibossDamage[teamIndex] += appliedDamage;
         if (_minibossHealth > 0.0f)
@@ -212,13 +216,14 @@ public partial class PvPvEArenaController : Node3D
         _minibossActive = false;
         _minibossDefeatCount++;
         int winner = GetDamageWinner(_teamMinibossDamage);
-        string rewardId = $"pvpve_miniboss_{_minibossDefeatCount}";
+        string rewardId = $"pvpve_miniboss_{Guid.NewGuid():N}";
         var reward = new PermanentBossRewardPayload
         {
             Mode = "pvpve",
             BossId = "arena_miniboss",
             RewardId = rewardId,
-            DefeatCount = _minibossDefeatCount
+            DefeatCount = _minibossDefeatCount,
+            PassiveUpgradeId = "field_training"
         };
         reward.Validate();
         GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
@@ -452,6 +457,16 @@ public partial class PvPvEArenaController : Node3D
             _minibossVisual?.QueueFree();
             _minibossVisual = null;
             _minibossDefeatCount++;
+            var reward = new PermanentBossRewardPayload
+            {
+                Mode = "pvpve",
+                BossId = bossEvent.BossId,
+                RewardId = bossEvent.RewardId,
+                DefeatCount = _minibossDefeatCount,
+                PassiveUpgradeId = "field_training"
+            };
+            reward.Validate();
+            GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
         }
         else if (_minibossVisual is null)
         {

@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Text.Json;
 using Sinerys.Vision.Core.Payloads;
+using Orchestrator = ConquerOfDarkness.Orchestrator;
 
 namespace Sinerys.Vision.Core
 {
@@ -109,6 +110,7 @@ namespace Sinerys.Vision.Core
             payload.Validate();
             LastMissionResultJson = GamePayloadJson.Serialize(payload);
             EmitSignal(SignalName.MissionResultRecorded, LastMissionResultJson);
+            Orchestrator.Instance?.PublishMissionResultJson(LastMissionResultJson);
         }
 
         public void RecordHordeProgressJson(string payloadJson)
@@ -147,6 +149,9 @@ namespace Sinerys.Vision.Core
             ledger.Validate();
             PermanentBossRewardsJson = GamePayloadJson.Serialize(ledger);
             SavePermanentBossRewards();
+            if (!string.IsNullOrEmpty(reward.PassiveUpgradeId))
+                RefreshPermanentPlayerHealth();
+            Orchestrator.Instance?.PublishPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
         }
 
         private void RefreshPermanentPlayerHealth()
@@ -175,6 +180,11 @@ namespace Sinerys.Vision.Core
 
         public int GetPermanentHordeUpgradeRank(string upgradeId)
         {
+            return GetPermanentUpgradeRank(upgradeId);
+        }
+
+        public int GetPermanentUpgradeRank(string upgradeId)
+        {
             if (upgradeId is not ("vitality" or "weapon_calibration" or "field_training"))
                 throw new ArgumentException("Unknown permanent Horde upgrade.", nameof(upgradeId));
 
@@ -184,11 +194,17 @@ namespace Sinerys.Vision.Core
             int rank = 0;
             foreach (PermanentBossRewardPayload reward in ledger.Rewards)
             {
-                if (reward.Mode == "horde" && reward.PassiveUpgradeId == upgradeId)
+                if (reward.PassiveUpgradeId == upgradeId)
                     rank++;
             }
-            return rank;
+            return Math.Min(10, rank);
         }
+
+        public float GetPermanentDamageMultiplier() =>
+            1.0f + GetPermanentUpgradeRank("weapon_calibration") * 0.05f;
+
+        public float GetPermanentMoveSpeedMultiplier() =>
+            1.0f + GetPermanentUpgradeRank("field_training") * 0.03f;
 
         public void ApplyPermanentHordeUpgrade(string rewardId, string upgradeId)
         {
@@ -208,7 +224,7 @@ namespace Sinerys.Vision.Core
                 return;
             if (!string.IsNullOrEmpty(reward.PassiveUpgradeId))
                 throw new InvalidOperationException($"Reward '{rewardId}' has already been spent.");
-            if (GetPermanentHordeUpgradeRank(upgradeId) >= 10)
+            if (GetPermanentUpgradeRank(upgradeId) >= 10)
                 throw new InvalidOperationException($"Permanent upgrade '{upgradeId}' has reached its rank limit.");
 
             reward.PassiveUpgradeId = upgradeId;
@@ -217,13 +233,7 @@ namespace Sinerys.Vision.Core
             PermanentBossRewardsJson = GamePayloadJson.Serialize(ledger);
             SavePermanentBossRewards();
             RefreshPermanentPlayerHealth();
-            foreach (Node node in GetTree().GetNodesInGroup("Player"))
-            {
-                if (node is ConquerOfDarkness.PlayerController player)
-                    player.RefreshPermanentHordeUpgrades();
-                else if (node is Sinerys.Vision.Combat.PlayerController legacyPlayer)
-                    legacyPlayer.RefreshPermanentHordeUpgrades();
-            }
+            Orchestrator.Instance?.PublishPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
         }
 
         public void SetState(GameState newState)

@@ -95,6 +95,16 @@ public partial class BonusStageController : Node3D
     {
         if (_vehicleManager is not null && GodotObject.IsInstanceValid(_vehicleManager))
             _vehicleManager.VehicleScoreChanged -= OnVehicleScoreChanged;
+
+        if (_targetPool is null)
+            return;
+
+        ReleaseActiveActors(_targetPool, _targets);
+        ReleaseActiveActors(_pickupPool, _pickups);
+        ReleaseActiveActors(_projectilePool, _projectiles);
+        _targetPool.ClearAvailable();
+        _pickupPool.ClearAvailable();
+        _projectilePool.ClearAvailable();
     }
 
     public override void _Process(double delta)
@@ -539,6 +549,12 @@ public partial class BonusStageController : Node3D
 
         actors[index] = null;
         pool.Release(actor);
+    }
+
+    private static void ReleaseActiveActors(ObjectPool<Node3D> pool, Node3D?[] actors)
+    {
+        for (int index = 0; index < actors.Length; index++)
+            ReleaseActor(pool, actors, index);
     }
 
     private static StandardMaterial3D CreateEmissiveMaterial(Color color) => new()

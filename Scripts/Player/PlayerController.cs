@@ -1,6 +1,8 @@
 using System;
 using Godot;
+using ConquerOfDarkness;
 using Sinerys.Visuals;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Systems;
 using Sinerys.Vision.Combat;
 using Sinerys.Vision.Core;
@@ -168,7 +170,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
+        Orchestrator eventBus = Orchestrator.Instance
+            ?? throw new InvalidOperationException("Player requires the Orchestrator event bus.");
+        eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
         Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    public override void _ExitTree()
+    {
+        if (Orchestrator.Instance is { } eventBus && GodotObject.IsInstanceValid(eventBus))
+            eventBus.PermanentBossRewardPublished -= OnPermanentBossRewardPublished;
     }
 
     public void SetMutagenDamageMultiplier(float multiplier)
@@ -189,7 +200,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public void RefreshPermanentHordeUpgrades()
     {
         GlobalManager global = GlobalManager.Instance;
-        int vitalityRank = global.GetPermanentHordeUpgradeRank("vitality");
+        int vitalityRank = global.GetPermanentUpgradeRank("vitality");
         float previousMaxHealth = MaxHealth;
         MaxHealth = _baseMaxHealth + vitalityRank * 10.0f;
         if (vitalityRank > _appliedVitalityRank)
@@ -198,11 +209,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _health = Mathf.Min(_health, MaxHealth);
 
         _appliedVitalityRank = vitalityRank;
-        _permanentDamageMultiplier =
-            1.0f + global.GetPermanentHordeUpgradeRank("weapon_calibration") * 0.05f;
-        _permanentMoveSpeedMultiplier =
-            1.0f + global.GetPermanentHordeUpgradeRank("field_training") * 0.03f;
+        _permanentDamageMultiplier = global.GetPermanentDamageMultiplier();
+        _permanentMoveSpeedMultiplier = global.GetPermanentMoveSpeedMultiplier();
         UpdateWeaponDamage();
+    }
+
+    private void OnPermanentBossRewardPublished(string payloadJson)
+    {
+        PermanentBossRewardPayload reward =
+            GamePayloadJson.Deserialize<PermanentBossRewardPayload>(payloadJson);
+        reward.Validate();
+        if (!string.IsNullOrEmpty(reward.PassiveUpgradeId))
+            RefreshPermanentHordeUpgrades();
     }
 
     private void UpdateWeaponDamage()

@@ -5,6 +5,7 @@ using ConquerOfDarkness.Narrative;
 using ConquerOfDarkness.Social;
 using ConquerOfDarkness.World;
 using Godot;
+using Sinerys.Vision.Core.Payloads;
 
 namespace ConquerOfDarkness;
 
@@ -20,6 +21,12 @@ public partial class Orchestrator : Node
 	[Signal]
 	public delegate void GameEventRaisedEventHandler(StringName eventName, Variant payload);
 
+	[Signal]
+	public delegate void MissionResultPublishedEventHandler(string payloadJson);
+
+	[Signal]
+	public delegate void PermanentBossRewardPublishedEventHandler(string payloadJson);
+
 	private static readonly StringName CrisisTensionParameter = new("crisis_tension");
 	private readonly List<ShaderMaterial> _tensionMaterials = new();
 	private float _crisisTension;
@@ -29,6 +36,8 @@ public partial class Orchestrator : Node
 	private SynerisDirector? _director;
 	private CampaignDirector? _campaign;
 	private bool _realtimeSignalsConnected;
+	public string LastMissionResultJson { get; private set; } = string.Empty;
+	public string LastPermanentBossRewardJson { get; private set; } = string.Empty;
 
 	public static Orchestrator? Instance { get; private set; }
 
@@ -182,6 +191,25 @@ public partial class Orchestrator : Node
 		}
 
 		EmitSignal(SignalName.GameEventRaised, eventName, payload);
+	}
+
+	public void PublishMissionResultJson(string payloadJson)
+	{
+		MissionResultPayload result = GamePayloadJson.Deserialize<MissionResultPayload>(payloadJson);
+		result.Validate();
+		LastMissionResultJson = GamePayloadJson.Serialize(result);
+		EmitSignal(SignalName.MissionResultPublished, LastMissionResultJson);
+		RaiseGameEvent(new StringName("mission.result_recorded"), LastMissionResultJson);
+	}
+
+	public void PublishPermanentBossRewardJson(string payloadJson)
+	{
+		PermanentBossRewardPayload reward =
+			GamePayloadJson.Deserialize<PermanentBossRewardPayload>(payloadJson);
+		reward.Validate();
+		LastPermanentBossRewardJson = GamePayloadJson.Serialize(reward);
+		EmitSignal(SignalName.PermanentBossRewardPublished, LastPermanentBossRewardJson);
+		RaiseGameEvent(new StringName("progression.permanent_boss_reward"), LastPermanentBossRewardJson);
 	}
 
 	public void BindCampaignSystems(CampaignDirector campaign)

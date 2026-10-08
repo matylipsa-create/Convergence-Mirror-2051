@@ -80,6 +80,14 @@ public partial class MovementComponent : Node
         };
     }
 
+    internal void ResetForPool()
+    {
+        _pauseRemaining = 0.0f;
+        _pauseClock = 0.0f;
+        _glitchClock = 0.0f;
+        _glitchSign = 1.0f;
+    }
+
     public bool ShouldPause(float delta)
     {
         if (_profile is null || _profile.Pause == MovementPause.None)

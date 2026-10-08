@@ -73,6 +73,25 @@ public sealed class ObjectPool<T> where T : Node
         return true;
     }
 
+    public bool Retain(T item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!GodotObject.IsInstanceValid(item) || _leased.Contains(item))
+            return false;
+        if (_available.Contains(item))
+            throw new InvalidOperationException("Pool cannot retain the same item more than once.");
+
+        _onRelease(item);
+        if (_available.Count >= _maxRetained)
+        {
+            item.QueueFree();
+            return false;
+        }
+
+        _available.Push(item);
+        return true;
+    }
+
     public void ReleaseAll()
     {
         _releaseBuffer ??= new T[4];
@@ -80,7 +99,8 @@ public sealed class ObjectPool<T> where T : Node
             _releaseBuffer = new T[_leased.Count];
 
         _leased.CopyTo(_releaseBuffer);
-        for (int i = 0; i < _leased.Count; i++)
+        int leasedCount = _leased.Count;
+        for (int i = 0; i < leasedCount; i++)
         {
             T item = _releaseBuffer[i];
             _releaseBuffer[i] = default!;

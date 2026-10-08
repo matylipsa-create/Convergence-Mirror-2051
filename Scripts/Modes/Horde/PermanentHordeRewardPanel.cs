@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using ConquerOfDarkness;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 
@@ -12,27 +13,57 @@ public partial class PermanentHordeRewardPanel : CanvasLayer
     private Label? _rankSummary;
     private Label? _rewardTitle;
     private readonly Dictionary<string, Button> _upgradeButtons = new();
+    private Orchestrator _eventBus = null!;
 
     [Signal]
     public delegate void UpgradeAppliedEventHandler();
+
+    [Signal]
+    public delegate void RewardOpenedEventHandler();
 
     public override void _Ready()
     {
         ProcessMode = Node.ProcessModeEnum.Always;
         BuildPanel();
         Visible = false;
+        _eventBus = Orchestrator.Instance
+            ?? throw new System.InvalidOperationException("Horde reward panel requires the Orchestrator event bus.");
+        _eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
+        OpenPendingReward();
     }
 
-    public void Open(PermanentBossRewardPayload reward)
+    public override void _ExitTree()
     {
-        reward.Validate();
-        if (reward.Mode != "horde" || reward.HighestWave <= 0 || reward.HighestWave % 100 != 0)
-            throw new System.ArgumentException("Reward panel requires a Horde boss milestone.", nameof(reward));
+        if (_eventBus is not null && GodotObject.IsInstanceValid(_eventBus))
+            _eventBus.PermanentBossRewardPublished -= OnPermanentBossRewardPublished;
+    }
+
+    private void OpenPendingReward()
+    {
+        PermanentBossRewardPayload? reward = GlobalManager.Instance.GetPendingHordeUpgradeReward();
+        if (reward is null || _reward?.RewardId == reward.RewardId)
+            return;
 
         _reward = reward;
         UpdateRankSummary();
         _rewardTitle!.Text = $"BOSS MILESTONE: WAVE {reward.HighestWave}";
         Visible = true;
+        EmitSignal(SignalName.RewardOpened);
+    }
+
+    private void OnPermanentBossRewardPublished(string payloadJson)
+    {
+        PermanentBossRewardPayload reward =
+            GamePayloadJson.Deserialize<PermanentBossRewardPayload>(payloadJson);
+        reward.Validate();
+        if (reward.Mode != "horde" || reward.HighestWave <= 0 || reward.HighestWave % 100 != 0)
+            return;
+
+        UpdateRankSummary();
+        if (_reward?.RewardId == reward.RewardId && !string.IsNullOrEmpty(reward.PassiveUpgradeId))
+            return;
+
+        OpenPendingReward();
     }
 
     private void BuildPanel()
@@ -107,5 +138,6 @@ public partial class PermanentHordeRewardPanel : CanvasLayer
         _reward = null;
         Visible = false;
         EmitSignal(SignalName.UpgradeApplied);
+        OpenPendingReward();
     }
 }

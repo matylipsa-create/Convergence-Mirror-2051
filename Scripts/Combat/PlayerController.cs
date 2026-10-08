@@ -1,6 +1,8 @@
 using Godot;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Systems;
+using Orchestrator = ConquerOfDarkness.Orchestrator;
 
 namespace Sinerys.Vision.Combat
 {
@@ -31,6 +33,9 @@ namespace Sinerys.Vision.Combat
             _baseAttackDamage = AttackDamage;
             AddToGroup("Player");
             RefreshPermanentHordeUpgrades();
+            Orchestrator eventBus = Orchestrator.Instance
+                ?? throw new System.InvalidOperationException("Player requires the Orchestrator event bus.");
+            eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
             _camera = new Camera3D { Current = true };
             AddChild(_camera);
             _inputBuffer = new InputBuffer();
@@ -45,12 +50,26 @@ namespace Sinerys.Vision.Combat
             GD.Print("[PlayerController] Ready — FPS controls active.");
         }
 
+        public override void _ExitTree()
+        {
+            if (Orchestrator.Instance is { } eventBus && GodotObject.IsInstanceValid(eventBus))
+                eventBus.PermanentBossRewardPublished -= OnPermanentBossRewardPublished;
+        }
+
         public void RefreshPermanentHordeUpgrades()
         {
             GlobalManager global = GlobalManager.Instance;
-            MoveSpeed = _baseMoveSpeed * (1.0f + global.GetPermanentHordeUpgradeRank("field_training") * 0.03f);
-            AttackDamage = _baseAttackDamage *
-                (1.0f + global.GetPermanentHordeUpgradeRank("weapon_calibration") * 0.05f);
+            MoveSpeed = _baseMoveSpeed * global.GetPermanentMoveSpeedMultiplier();
+            AttackDamage = _baseAttackDamage * global.GetPermanentDamageMultiplier();
+        }
+
+        private void OnPermanentBossRewardPublished(string payloadJson)
+        {
+            PermanentBossRewardPayload reward =
+                GamePayloadJson.Deserialize<PermanentBossRewardPayload>(payloadJson);
+            reward.Validate();
+            if (!string.IsNullOrEmpty(reward.PassiveUpgradeId))
+                RefreshPermanentHordeUpgrades();
         }
 
         public override void _PhysicsProcess(double delta)
