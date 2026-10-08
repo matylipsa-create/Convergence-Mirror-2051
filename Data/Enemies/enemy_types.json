@@ -3,6 +3,7 @@
     "enemyTypes":  [
                        {
                            "id":  "predator_basic",
+                           "movementProfile": "STALKER",
                            "biomes":  [
                                           "pampa_mutada",
                                           "costa_hundida"
@@ -17,6 +18,7 @@
                        },
                        {
                            "id":  "predator_hunter",
+                           "movementProfile": "STALKER",
                            "biomes":  [
                                           "pampa_mutada",
                                           "ciudad_ceniza"
@@ -31,6 +33,7 @@
                        },
                        {
                            "id":  "spore_crawler",
+                           "movementProfile": "SWARM",
                            "biomes":  [
                                           "bosque_ciego",
                                           "ciudad_ceniza"
@@ -45,6 +48,7 @@
                        },
                        {
                            "id":  "spore_spitter",
+                           "movementProfile": "ABERRANT",
                            "biomes":  [
                                           "bosque_ciego"
                                       ],
@@ -58,6 +62,7 @@
                        },
                        {
                            "id":  "rift_stalker",
+                           "movementProfile": "STALKER",
                            "biomes":  [
                                           "costa_hundida",
                                           "complejo_cern"
@@ -72,6 +77,7 @@
                        },
                        {
                            "id":  "rift_brute",
+                           "movementProfile": "BRUTE",
                            "biomes":  [
                                           "costa_hundida",
                                           "complejo_cern"
@@ -86,6 +92,7 @@
                        },
                        {
                            "id":  "cern_sentinel",
+                           "movementProfile": "BRUTE",
                            "biomes":  [
                                           "complejo_cern"
                                       ],
@@ -99,6 +106,7 @@
                        },
                        {
                            "id":  "void_howler",
+                           "movementProfile": "ABERRANT",
                            "biomes":  [
                                           "pampa_mutada",
                                           "complejo_cern"
@@ -113,6 +121,7 @@
                        },
                        {
                            "id":  "swarmling",
+                           "movementProfile": "SWARM",
                            "biomes":  [
                                           "bosque_ciego",
                                           "costa_hundida"
@@ -127,6 +136,7 @@
                        },
                        {
                            "id":  "elite_enforcer",
+                           "movementProfile": "BRUTE",
                            "biomes":  [
                                           "complejo_cern"
                                       ],
@@ -140,6 +150,7 @@
                        },
                        {
                            "id": "giant_scorpion",
+                           "movementProfile": "ABERRANT",
                            "biomes": ["giza_ionizada"],
                            "behavior": "poison_sting",
                            "role": "ambush",
@@ -152,6 +163,7 @@
                        },
                        {
                            "id": "giant_serpent",
+                           "movementProfile": "STALKER",
                            "biomes": ["jungla_mutada"],
                            "behavior": "constrict",
                            "role": "pursuit",
@@ -164,6 +176,7 @@
                        },
                        {
                            "id": "swamp_horror",
+                           "movementProfile": "COLOSSAL",
                            "biomes": ["costa_hundida"],
                            "behavior": "grab",
                            "role": "controller",
@@ -176,6 +189,7 @@
                        },
                        {
                            "id": "giant_spider",
+                           "movementProfile": "STALKER",
                            "biomes": ["bosque_ciego"],
                            "behavior": "ambush",
                            "role": "ambush",
@@ -188,6 +202,7 @@
                        },
                        {
                            "id": "electric_eel",
+                           "movementProfile": "ABERRANT",
                            "biomes": ["costa_hundida"],
                            "behavior": "electric_discharge",
                            "role": "disruptor",
@@ -200,6 +215,7 @@
                        },
                        {
                            "id": "wolf",
+                           "movementProfile": "SWARM",
                            "biomes": ["bosque_ciego", "pampa_mutada"],
                            "behavior": "pack_flank_howl",
                            "role": "pack_predator",
@@ -213,6 +229,7 @@
                        },
                        {
                            "id": "tiger",
+                           "movementProfile": "STALKER",
                            "biomes": ["jungla_mutada"],
                            "behavior": "ambush_retreat",
                            "role": "ambush_predator",
@@ -225,6 +242,7 @@
                        },
                        {
                            "id": "raptor",
+                           "movementProfile": "SWARM",
                            "biomes": ["giza_ionizada"],
                            "behavior": "test_patterns_burst",
                            "role": "precision_predator",
@@ -237,6 +255,7 @@
                        },
                        {
                            "id": "hyena",
+                           "movementProfile": "STALKER",
                            "biomes": ["ciudad_ceniza"],
                            "behavior": "prioritize_wounded",
                            "role": "attrition_predator",

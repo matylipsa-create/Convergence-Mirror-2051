@@ -65,6 +65,16 @@ public partial class AdaptiveMusicTestRunner : Node
             Assert(director.CurrentMood == mood, $"MusicDirector did not accept mood {mood}.");
         }
 
+        director.ClearMoodOverride();
+        director.NotifyGambitAction("cover");
+        Assert(director.CurrentMood == MusicMood.Pursuit, "Cover did not select the Pursuit mood.");
+        director.NotifyGambitAction("heal");
+        Assert(director.CurrentMood == MusicMood.Ominous, "Heal did not select the Ominous mood.");
+        director.NotifyGambitAction("grenade");
+        Assert(director.CurrentMood == MusicMood.Combat, "Grenade did not select the Combat mood.");
+        director.NotifyGambitAction("star_gate");
+        Assert(director.CurrentMood == MusicMood.LastEmber, "StarGate did not select the LastEmber mood.");
+
         GD.Print($"Adaptive music tests: {(_failures == 0 ? "PASS" : "FAIL")}; cases={_cases}.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }

@@ -120,6 +120,14 @@ dotnet build "ConquerOfDarkness.csproj" -nologo
 - arena-style objective flow
 - modular runtime isolation from campaign systems
 
+## AI behavior framework
+
+The 19 enemy catalog entries select one of five reusable movement profiles in `Data/Enemies/movement_profiles.json`. Profile speeds are authored in centimeters per second and converted to Godot units per second when applied. Profiles can be changed at runtime through `MovementComponent.SetProfile`; aberrant speed and turn-rate ranges are rolled when a profile is applied.
+
+Gambit decisions use scores from 1 to 10, per-NPC cooldowns, a 0.5-second evaluation gate, and a 100-entry decision log. The `Node`-based Gambit API resolves a child `MemoryComponent` automatically; string-ID callers can supply one in `GambitContext`. Executors accept a `GambitExecutorContext`; `GambitExecutorRouter` can route actions to registered executors. Cover, healing, grenades, threat prioritization, and ally defense have behavior implementations. VIP protection and sabotage intentionally remain TODO stubs; StarGate's second phase currently publishes a close-request metadata flag until a world gate interaction API is available.
+
+`MemoryComponent` keeps the newest 20 NPC events and adjusts action utility scores with a short decay. `SquadController` assigns cover, peek/lean, flank, and retreat targets through NavigationAgent3D where available and publishes movement metadata for actor controllers.
+
 ## Persistence and bridge model
 
 The save/state architecture uses a multi-bridge JSON pipeline to move structured state between modules and stages of the game. A persisted campaign file should carry enough data to restore the active region, mission state, inventory, faction trust, and NG+ upgrades without breaking continuity.

@@ -21,6 +21,9 @@ public sealed class EnemyData
     [JsonPropertyName("speed")]
     public float Speed { get; set; } = 5.0f;
 
+    [JsonPropertyName("movementProfile")]
+    public string MovementProfile { get; set; } = string.Empty;
+
     [JsonPropertyName("role")]
     public string Role { get; set; } = "melee";
 

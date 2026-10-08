@@ -99,6 +99,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public float CurrentMovementSpeed =>
         MoveSpeed * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
+    public float Heal(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Healing must be finite and non-negative.");
+        if (_isDead || amount == 0.0f)
+            return 0.0f;
+
+        float previousHealth = _health;
+        _health = Mathf.Min(Mathf.Max(1.0f, MaxHealth), _health + amount);
+        return _health - previousHealth;
+    }
+
     public override void _Ready()
     {
         _health = Mathf.Max(1.0f, MaxHealth);

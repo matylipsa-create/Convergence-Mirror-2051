@@ -27,6 +27,9 @@ public partial class WeatherSystem : Node
     [Signal]
     public delegate void VisibilityChangedEventHandler(float visibility);
 
+    [Signal]
+    public delegate void WeatherChangedEventHandler(int condition);
+
     public override void _Ready()
     {
         if (Instance is not null && Instance != this)
@@ -46,9 +49,14 @@ public partial class WeatherSystem : Node
         if (!System.Enum.IsDefined(weather))
             throw new System.ArgumentOutOfRangeException(nameof(weather));
 
+        bool weatherChanged = CurrentWeather != weather ||
+            IsNight != (night || weather == WeatherCondition.Night) ||
+            IsFoggy != (foggy || weather == WeatherCondition.Fog);
         CurrentWeather = weather;
         IsNight = night || weather == WeatherCondition.Night;
         IsFoggy = foggy || weather == WeatherCondition.Fog;
+        if (weatherChanged)
+            EmitSignal(SignalName.WeatherChanged, (int)CurrentWeather);
         float visibility = weather switch
         {
             WeatherCondition.Cloudy => 0.7f,

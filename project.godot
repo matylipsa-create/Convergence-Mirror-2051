@@ -129,6 +129,5 @@ viewport/hdr_2d=true
 
 [xr]
 
-openxr/enabled=false
 openxr/foveation_dynamic=true
 shaders/enabled=true
