@@ -112,8 +112,8 @@ hover, and interdimensional, with a point-line outlined hangar preview. Paint,
 decals, and compatible installed modules are carried into the arcade run. WASD moves, the left mouse button fires, `E`
 boosts, `Shift` dashes, and `Q` changes hover polarity. The 60-second route has
 three nodes, pooled targets/projectiles/pickups, streak-based score multipliers,
-and Scrap rewards. Dynamic HUD text refreshes on state changes and a short timer,
-not on every frame.
+and Scrap rewards. HUD text refreshes on state changes; the remaining time is a
+progress bar, avoiding formatted countdown strings in the arcade frame loop.
 
 Run the vehicle data and scoring checks in Godot with:
 

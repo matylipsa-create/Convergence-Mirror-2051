@@ -35,11 +35,11 @@ public partial class BonusStageController : Node3D
     private StandardMaterial3D _pickupMaterials0 = null!;
     private StandardMaterial3D _pickupMaterials1 = null!;
     private StandardMaterial3D _projectileMaterial = null!;
+    private ProgressBar _timeBar = null!;
     private float _targetSpawnTimer;
     private float _pickupSpawnTimer;
     private float _fireTimer;
     private float _dashCooldown;
-    private float _hudTimer;
     private float _nextRouteNodeTime = 20.0f;
     private int _routeNode = 1;
     private int _shield;
@@ -126,16 +126,12 @@ public partial class BonusStageController : Node3D
         }
 
         UpdateTargets(elapsed);
+        if (!_vehicleManager.IsStageActive)
+            return;
         UpdatePickups(elapsed);
         UpdateProjectiles(elapsed);
         UpdateRouteProgress();
-
-        _hudTimer -= elapsed;
-        if (_hudTimer <= 0.0f)
-        {
-            _hudTimer = 0.2f;
-            RefreshHud();
-        }
+        _timeBar.Value = _vehicleManager.GetTimeRemaining();
     }
 
     private void CreateMaterials()
@@ -270,7 +266,7 @@ public partial class BonusStageController : Node3D
         var panel = new PanelContainer
         {
             Position = new Vector2(18.0f, 18.0f),
-            CustomMinimumSize = new Vector2(360.0f, 132.0f),
+            CustomMinimumSize = new Vector2(360.0f, 138.0f),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         canvas.AddChild(panel);
@@ -284,10 +280,22 @@ public partial class BonusStageController : Node3D
         _hud.AddThemeFontSizeOverride("font_size", 16);
         panel.AddChild(_hud);
 
+        _timeBar = new ProgressBar
+        {
+            Position = new Vector2(24.0f, 142.0f),
+            CustomMinimumSize = new Vector2(340.0f, 16.0f),
+            MinValue = 0.0,
+            MaxValue = _vehicleManager.StageTimeLimit,
+            Value = _vehicleManager.GetTimeRemaining(),
+            ShowPercentage = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        canvas.AddChild(_timeBar);
+
         var back = new Button
         {
             Text = "RETURN TO SHELTER",
-            Position = new Vector2(18.0f, 160.0f),
+            Position = new Vector2(18.0f, 174.0f),
             CustomMinimumSize = new Vector2(190.0f, 38.0f)
         };
         back.Pressed += ReturnToShelter;
@@ -444,7 +452,7 @@ public partial class BonusStageController : Node3D
             $"ARCADE RUN  //  {_chassis.DisplayName}\n" +
             $"SCORE  {_vehicleManager.VehicleScore:N0}     MULTIPLIER  x{_vehicleManager.ScoreMultiplier}\n" +
             $"SCRAP  {_vehicleManager.ScrapCollected:N0}     SHIELD  {_shield:N0}\n" +
-            $"ROUTE NODE  {_routeNode}/3     TIME  {_vehicleManager.GetTimeRemaining():F1}s\n" +
+            $"ROUTE NODE  {_routeNode}/3     TIME LIMIT  {_vehicleManager.StageTimeLimit:F0}s\n" +
             (_chassis.Category == "hover" ? $"POLARITY  {(_polarity == 0 ? "JADE" : "AZURE")}  [Q]" : "WASD move  •  Mouse fire  •  E boost  •  Shift dash");
     }
 
