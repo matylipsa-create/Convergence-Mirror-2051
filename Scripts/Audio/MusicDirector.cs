@@ -133,6 +133,11 @@ public partial class MusicDirector : Node
             "heal" => MusicMood.Ominous,
             "grenade" => MusicMood.Combat,
             "star_gate" => MusicMood.LastEmber,
+            "mutagen_regeneration" => MusicMood.Ominous,
+            "mutagen_strength" => MusicMood.Combat,
+            "mutagen_speed" => MusicMood.Pursuit,
+            "mutagen_perception" => MusicMood.Inferno,
+            "mutagen_anomaly" => MusicMood.LastEmber,
             _ => null
         };
 

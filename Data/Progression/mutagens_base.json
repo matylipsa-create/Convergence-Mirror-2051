@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "mutagens": [
+    {
+      "id": "mutagen_regeneration",
+      "name": "Regeneración",
+      "description": "Tu cuerpo regenera tejido a velocidad anormal.",
+      "inspiration": "Undying: Invoke",
+      "eveCost": 25,
+      "cooldown": 15,
+      "baseEffect": { "type": "heal_over_time", "hpPerSecond": 5, "duration": 10 },
+      "levels": [
+        { "level": 1, "hpPerSecond": 5, "duration": 10, "xpRequired": 0 },
+        { "level": 2, "hpPerSecond": 8, "duration": 12, "xpRequired": 100 },
+        { "level": 3, "hpPerSecond": 12, "duration": 15, "xpRequired": 500 },
+        { "level": 4, "hpPerSecond": 18, "duration": 18, "xpRequired": 1000 },
+        { "level": 5, "hpPerSecond": 25, "duration": 20, "xpRequired": 5000 }
+      ],
+      "allowedSubMutagens": ["cauterization", "mutagen_blood", "acid_regen", "double_heart"]
+    },
+    {
+      "id": "mutagen_strength",
+      "name": "Fuerza",
+      "description": "Tus músculos mutan hacia la fuerza bruta.",
+      "inspiration": "Undying: Skull Storm",
+      "eveCost": 30,
+      "cooldown": 20,
+      "baseEffect": { "type": "damage_boost", "damageMultiplier": 1.5, "duration": 10 },
+      "levels": [
+        { "level": 1, "damageMultiplier": 1.5, "duration": 10, "xpRequired": 0 },
+        { "level": 2, "damageMultiplier": 1.7, "duration": 12, "xpRequired": 100 },
+        { "level": 3, "damageMultiplier": 1.9, "duration": 15, "xpRequired": 500 },
+        { "level": 4, "damageMultiplier": 2.2, "duration": 18, "xpRequired": 1000 },
+        { "level": 5, "damageMultiplier": 2.5, "duration": 20, "xpRequired": 5000 }
+      ],
+      "allowedSubMutagens": ["iron_skin", "seismic_fists", "berserker", "titan_anchor"]
+    },
+    {
+      "id": "mutagen_speed",
+      "name": "Velocidad",
+      "description": "Tus reflejos alcanzan velocidades sobrehumanas.",
+      "inspiration": "Undying: Haste",
+      "eveCost": 20,
+      "cooldown": 12,
+      "baseEffect": { "type": "speed_boost", "speedMultiplier": 1.8, "duration": 8 },
+      "levels": [
+        { "level": 1, "speedMultiplier": 1.8, "duration": 8, "xpRequired": 0 },
+        { "level": 2, "speedMultiplier": 2.0, "duration": 10, "xpRequired": 100 },
+        { "level": 3, "speedMultiplier": 2.2, "duration": 12, "xpRequired": 500 },
+        { "level": 4, "speedMultiplier": 2.4, "duration": 15, "xpRequired": 1000 },
+        { "level": 5, "speedMultiplier": 2.6, "duration": 18, "xpRequired": 5000 }
+      ],
+      "allowedSubMutagens": ["phase_shift", "temporal_echo", "quantum_reflexes", "infinite_sprint"]
+    },
+    {
+      "id": "mutagen_perception",
+      "name": "Percepción",
+      "description": "Tus sentidos detectan lo invisible.",
+      "inspiration": "Undying: Scrye + BioShock: Security Bullseye",
+      "eveCost": 35,
+      "cooldown": 25,
+      "baseEffect": { "type": "vision_enhancement", "seeInvisible": true, "markEnemies": true, "radius": 20, "duration": 15 },
+      "levels": [
+        { "level": 1, "seeInvisible": true, "markEnemies": true, "radius": 20, "duration": 15, "xpRequired": 0 },
+        { "level": 2, "seeInvisible": true, "markEnemies": true, "radius": 25, "duration": 18, "xpRequired": 100 },
+        { "level": 3, "seeInvisible": true, "markEnemies": true, "radius": 30, "duration": 20, "xpRequired": 500 },
+        { "level": 4, "seeInvisible": true, "markEnemies": true, "radius": 35, "duration": 25, "xpRequired": 1000 },
+        { "level": 5, "seeInvisible": true, "markEnemies": true, "radius": 40, "duration": 30, "xpRequired": 5000 }
+      ],
+      "allowedSubMutagens": ["omniscient_eye", "vital_mark", "prediction", "sonic_radar"]
+    },
+    {
+      "id": "mutagen_anomaly",
+      "name": "Anomalía",
+      "description": "Tu cuerpo se conecta con la brecha multiversal.",
+      "inspiration": "BioShock: Telekinesis + Undying: Flight",
+      "eveCost": 50,
+      "cooldown": 60,
+      "baseEffect": { "type": "multiversal_breach", "radius": 15, "damage": 500, "duration": 5 },
+      "levels": [
+        { "level": 1, "radius": 15, "damage": 500, "duration": 5, "xpRequired": 0 },
+        { "level": 2, "radius": 18, "damage": 650, "duration": 6, "xpRequired": 100 },
+        { "level": 3, "radius": 20, "damage": 800, "duration": 7, "xpRequired": 500 },
+        { "level": 4, "radius": 25, "damage": 1000, "duration": 8, "xpRequired": 1000 },
+        { "level": 5, "radius": 30, "damage": 1250, "duration": 10, "xpRequired": 5000 }
+      ],
+      "allowedSubMutagens": ["double_portal", "portable_breach", "dimensional_absorption", "singularity"]
+    }
+  ]
+}

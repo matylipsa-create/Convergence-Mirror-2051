@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "subMutagens": [
+    { "id": "cauterization", "parentBase": "mutagen_regeneration", "name": "Cauterización", "description": "Fénix cura a aliados al revivir", "modifiers": { "allyHealOnRevive": 50 } },
+    { "id": "mutagen_blood", "parentBase": "mutagen_regeneration", "name": "Sangre Mutágena", "description": "Una reserva de sangre concede una vida extra", "modifiers": { "extraRevives": 1 } },
+    { "id": "acid_regen", "parentBase": "mutagen_regeneration", "name": "Regeneración Ácida", "description": "La regeneración quema a quien hiere al portador", "modifiers": { "retaliationDamage": 8 } },
+    { "id": "double_heart", "parentBase": "mutagen_regeneration", "name": "Doble Corazón", "description": "Un segundo corazón acelera la recuperación", "modifiers": { "healingMultiplier": 1.25 } },
+
+    { "id": "iron_skin", "parentBase": "mutagen_strength", "name": "Piel de Hierro", "description": "La mutación endurece la piel", "modifiers": { "damageReduction": 0.2 } },
+    { "id": "seismic_fists", "parentBase": "mutagen_strength", "name": "Puños Sísmicos", "description": "Los golpes producen una onda de choque", "modifiers": { "splashDamage": 20 } },
+    { "id": "berserker", "parentBase": "mutagen_strength", "name": "Berserker", "description": "El daño aumenta cuando la salud es crítica", "modifiers": { "lowHealthDamageMultiplier": 1.5 } },
+    { "id": "titan_anchor", "parentBase": "mutagen_strength", "name": "Ancla Titánica", "description": "El cuerpo resiste desplazamientos", "modifiers": { "knockbackResistance": 0.75 } },
+
+    { "id": "phase_shift", "parentBase": "mutagen_speed", "name": "Desfase", "description": "Un breve cambio de fase esquiva el peligro", "modifiers": { "dodgeCooldownMultiplier": 0.75 } },
+    { "id": "temporal_echo", "parentBase": "mutagen_speed", "name": "Eco Temporal", "description": "Deja una silueta residual al moverse", "modifiers": { "echoDuration": 1.5 } },
+    { "id": "quantum_reflexes", "parentBase": "mutagen_speed", "name": "Reflejos Cuánticos", "description": "Los reflejos reducen el tiempo entre acciones", "modifiers": { "attackCooldownMultiplier": 0.8 } },
+    { "id": "infinite_sprint", "parentBase": "mutagen_speed", "name": "Carrera Infinita", "description": "La carrera consume menos resistencia", "modifiers": { "staminaCostMultiplier": 0.5 } },
+
+    { "id": "omniscient_eye", "parentBase": "mutagen_perception", "name": "Ojo Omnisciente", "description": "Amplía el alcance de detección", "modifiers": { "visionRadiusMultiplier": 1.5 } },
+    { "id": "vital_mark", "parentBase": "mutagen_perception", "name": "Marca Vital", "description": "Las marcas revelan puntos vulnerables", "modifiers": { "markedTargetDamageMultiplier": 1.2 } },
+    { "id": "prediction", "parentBase": "mutagen_perception", "name": "Predicción", "description": "Anticipa el movimiento hostil", "modifiers": { "warningLeadSeconds": 0.35 } },
+    { "id": "sonic_radar", "parentBase": "mutagen_perception", "name": "Radar Sónico", "description": "Detecta presencias a través de obstáculos", "modifiers": { "sonarPulseInterval": 2 } },
+
+    { "id": "double_portal", "parentBase": "mutagen_anomaly", "name": "Portal Doble", "description": "La brecha deja una segunda abertura", "modifiers": { "portalCount": 2 } },
+    { "id": "portable_breach", "parentBase": "mutagen_anomaly", "name": "Brecha Portátil", "description": "Reduce el coste de abrir la brecha", "modifiers": { "eveCostMultiplier": 0.8 } },
+    { "id": "dimensional_absorption", "parentBase": "mutagen_anomaly", "name": "Absorción Dimensional", "description": "La brecha absorbe energía de sus víctimas", "modifiers": { "evePerAbsorbedEnemy": 5 } },
+    { "id": "singularity", "parentBase": "mutagen_anomaly", "name": "Singularidad", "description": "Concentra la brecha y aumenta su atracción", "modifiers": { "pullForceMultiplier": 2 } }
+  ]
+}

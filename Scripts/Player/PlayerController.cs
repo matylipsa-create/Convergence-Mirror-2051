@@ -2,6 +2,7 @@ using System;
 using Godot;
 using Sinerys.Visuals;
 using Sinerys.Vision.Systems;
+using Sinerys.Vision.Combat;
 
 namespace ConquerOfDarkness;
 
@@ -78,6 +79,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private CapsuleShape3D? _capsuleShape;
     private float _standingCameraHeight;
     private WeaponController? _weapon;
+    private DualWieldController? _dualWield;
+    private float _baseWeaponDamage;
+    private float _mutagenDamageMultiplier = 1.0f;
+    private float _mutagenMoveSpeedMultiplier = 1.0f;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -97,7 +102,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
     public float CurrentMovementSpeed =>
-        MoveSpeed * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
+        MoveSpeed * _mutagenMoveSpeedMultiplier * (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     public float Heal(float amount)
     {
@@ -138,9 +143,27 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _collisionShape.Position.Z);
         _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
+        _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
+        _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
         Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    public void SetMutagenDamageMultiplier(float multiplier)
+    {
+        if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(multiplier));
+        _mutagenDamageMultiplier = multiplier;
+        if (_weapon is not null)
+            _weapon.Damage = _baseWeaponDamage * multiplier;
+    }
+
+    public void SetMutagenMoveSpeedMultiplier(float multiplier)
+    {
+        if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(multiplier));
+        _mutagenMoveSpeedMultiplier = multiplier;
     }
 
     public void ApplyDamage(float amount)
@@ -312,7 +335,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _weapon is not null &&
             _inputBuffer?.ConsumeIfPressedRecently("fire") == true)
         {
-            _weapon.Fire(-_camera.GlobalBasis.Z);
+            if (_dualWield is not null)
+                _dualWield.FireWeapon(-_camera.GlobalBasis.Z);
+            else
+                _weapon.Fire(-_camera.GlobalBasis.Z);
         }
 
         if (input != _previousInput)
