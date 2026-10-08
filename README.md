@@ -89,6 +89,38 @@ For step-by-step local setup, see [GETTING_STARTED.md](./GETTING_STARTED.md).
 - `Q`: cycle the selected mutagen; right mouse button: cast it.
 - Left mouse button: fire; `Escape`: release or recapture the mouse.
 
+## Mutagen visuals
+
+The mutagen HUD and EVE resource remain driven by the existing five-mutagen
+system. In third-person views, the player prototype capsule uses a procedural
+shader for EVE-depletion veins and strength-mutagen hypertrophy; first-person
+view hides that body mesh. Screen grading is event-driven by crisis tension
+and EVE depletion. A level-five mutagen activation triggers a short ultimate
+burst; this is a visual cue for maximum mastery, not a separate gameplay
+ultimate ability. Mutagen visuals keep the selected global style mode and do
+not modify the point-line renderer or its unified shader.
+
+## Shelter camp and vehicle arcade
+
+The main menu opens either the campaign map or the isometric Shelter Camp. Its
+Shelter, Administration, R&D, and Hangar modules reuse the existing squad,
+campaign, and progression systems. Camp structures are built from the shared
+point-line data and unified renderer.
+
+The Hangar loads four validated chassis from `Data/Vehicles`: land, amphibious,
+hover, and interdimensional, with a point-line outlined hangar preview. Paint,
+decals, and compatible installed modules are carried into the arcade run. WASD moves, the left mouse button fires, `E`
+boosts, `Shift` dashes, and `Q` changes hover polarity. The 60-second route has
+three nodes, pooled targets/projectiles/pickups, streak-based score multipliers,
+and Scrap rewards. Dynamic HUD text refreshes on state changes and a short timer,
+not on every frame.
+
+Run the vehicle data and scoring checks in Godot with:
+
+```bash
+godot --headless --path . res://Tests/VehicleSystemTestRunner.tscn
+```
+
 ## Build commands
 
 From the project root:

@@ -1271,8 +1271,8 @@
                          "weather":  "rift_storm",
                          "mapX":  2410,
                          "reward":  "mission_18_rewards",
-                         "description":  "La nave Gummy puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
-                         "vehicleType":  "vehicle_gummy",
+                         "description":  "El Rift Runner puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
+                         "vehicleType":  "vehicle_interdimensional",
                          "isUnlocked":  false,
                          "mapScene":  "",
                          "anomalies":  [

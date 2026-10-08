@@ -1,0 +1,28 @@
+{
+  "terrains": ["land", "water", "air"],
+  "slots": {
+    "armor": 2,
+    "weapons": 2,
+    "gadgets": 3,
+    "engine": 2,
+    "shield": 3
+  },
+  "baseStats": {
+    "armor": 40,
+    "firepower": 62,
+    "speed": 84,
+    "shield": 58
+  },
+  "name": "Aerial Hover",
+  "type": "hover",
+  "customization": {
+    "colorPrimary": "#67AFC7",
+    "colorSecondary": "#D5E7EA",
+    "decal": null,
+    "liftShape": "twin",
+    "stabilizerShape": "vector"
+  },
+  "role": "Low-altitude traversal with precise vertical control.",
+  "schemaVersion": 1,
+  "vehicleId": "vehicle_hover"
+}

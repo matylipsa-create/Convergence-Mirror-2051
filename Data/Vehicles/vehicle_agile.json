@@ -16,8 +16,8 @@
                       "speed":  96,
                       "shield":  24
                   },
-    "name":  "Moto Hover",
-    "type":  "agile",
+    "name":  "Landrunner",
+    "type":  "land",
     "customization":  {
                           "colorPrimary":  "#D68B32",
                           "frameShape":  "light",
@@ -25,7 +25,7 @@
                           "decal":  null,
                           "colorSecondary":  "#333A42"
                       },
-    "role":  "Reconocimiento rápido y recuperación de objetivos.",
+    "role":  "Fast terrestrial chassis for reconnaissance and objective recovery.",
     "schemaVersion":  1,
     "vehicleId":  "vehicle_agile"
 }
