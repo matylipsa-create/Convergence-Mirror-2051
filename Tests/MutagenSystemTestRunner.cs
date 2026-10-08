@@ -50,11 +50,12 @@ public partial class MutagenSystemTestRunner : Node
             });
 
             RunTest("Weapon fire and mutagen cast work in the same frame", TestDualWield);
+            RunTest("Player has a procedural EVE mutation visual", TestMutationVisual);
             RunTest("Amplifier stone advances the target mutagen only", TestAmplifierStone);
             RunTest("Cycle action changes the selected mutagen", TestMutagenCycle);
             RunTest("All five mutagens and their gameplay effects work", TestAllBaseMutagens);
 
-            GD.Print($"Mutagen system tests: {(_failures == 0 ? "PASS" : "FAIL")}; passed={_passed}/8.");
+            GD.Print($"Mutagen system tests: {(_failures == 0 ? "PASS" : "FAIL")}; passed={_passed}/9.");
             double headlessFps = Performance.GetMonitor(Performance.Monitor.TimeFps);
             double renderBufferBytes = Performance.GetMonitor(Performance.Monitor.RenderBufferMemUsed);
             GD.Print(
@@ -127,6 +128,28 @@ public partial class MutagenSystemTestRunner : Node
         AssertEqual(unrelatedMutagenLevel, system.GetLevel("mutagen_speed"),
             "Stone changed a mutagen other than its target.");
         AssertEqual(100, system.GetExperience("mutagen_anomaly"), "Stone mastery XP threshold");
+    }
+
+    private void TestMutationVisual()
+    {
+        PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
+            ?? throw new InvalidOperationException("Player scene could not be loaded.");
+        Node3D player = playerScene.Instantiate<Node3D>();
+        try
+        {
+            MeshInstance3D visual = player.GetNode<MeshInstance3D>("MutationVisual");
+            Assert(visual.Mesh is CapsuleMesh, "Mutation visual must use the lightweight capsule mesh.");
+            Assert(visual.MaterialOverride is ShaderMaterial,
+                "Mutation visual must use its procedural shader material.");
+            Assert(visual.IsInGroup("MutagenVisual"),
+                "Mutation visual must be preserved by the global style manager.");
+            Assert(player.GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual") is not null,
+                "Player mutation visual controller is missing.");
+        }
+        finally
+        {
+            player.Free();
+        }
     }
 
     private void TestMutagenCycle()

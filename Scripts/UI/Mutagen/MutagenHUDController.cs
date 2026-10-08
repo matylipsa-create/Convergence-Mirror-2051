@@ -24,6 +24,9 @@ public partial class MutagenHUDController : Control
     private MutagenCooldownRing? _cooldownRing;
     private MutagenSystem? _system;
     private string _shownMutagenId = string.Empty;
+    private int _lastCooldownTenths = int.MinValue;
+    private int _lastEveCurrent = int.MinValue;
+    private int _lastEveMaximum = int.MinValue;
 
     public override void _Ready()
     {
@@ -45,6 +48,7 @@ public partial class MutagenHUDController : Control
         _system.EveChanged += OnEveChanged;
         _system.ActiveMutagenChanged += OnActiveMutagenChanged;
         _system.MutagenLevelUp += OnMutagenLevelUp;
+        _system.MutagenCooldownChanged += OnMutagenCooldownChanged;
         OnEveChanged(_system.CurrentEve, _system.MaxEve);
         OnActiveMutagenChanged(_system.ActiveMutagenId, _system.ActiveMutagenId.Length == 0
             ? 1
@@ -59,19 +63,34 @@ public partial class MutagenHUDController : Control
         _system.EveChanged -= OnEveChanged;
         _system.ActiveMutagenChanged -= OnActiveMutagenChanged;
         _system.MutagenLevelUp -= OnMutagenLevelUp;
+        _system.MutagenCooldownChanged -= OnMutagenCooldownChanged;
     }
 
-    public override void _Process(double delta)
+    private void OnMutagenCooldownChanged(string mutagenId, float remaining, float duration)
     {
-        if (_system is null || _shownMutagenId.Length == 0)
+        if (mutagenId != _shownMutagenId)
             return;
 
-        float remaining = _system.GetCooldownRemaining(_shownMutagenId);
-        float duration = _system.GetDefinition(_shownMutagenId).Cooldown;
+        UpdateCooldownDisplay(remaining, duration);
+    }
+
+    private void UpdateCooldownDisplay(float remaining, float duration)
+    {
         float progress = duration > 0.0f ? 1.0f - remaining / duration : 1.0f;
         _cooldownRing?.SetProgress(progress);
-        if (_cooldownLabel is not null)
-            _cooldownLabel.Text = remaining > 0.0f ? $"{remaining:0.0}s" : "READY";
+        if (_cooldownLabel is null)
+            return;
+
+        int cooldownTenths = remaining > 0.0f
+            ? Mathf.RoundToInt(remaining * 10.0f)
+            : -1;
+        if (cooldownTenths == _lastCooldownTenths)
+            return;
+
+        _lastCooldownTenths = cooldownTenths;
+        _cooldownLabel.Text = cooldownTenths < 0
+            ? "READY"
+            : $"{cooldownTenths / 10.0f:0.0}s";
     }
 
     private void OnEveChanged(float current, float maximum)
@@ -81,7 +100,17 @@ public partial class MutagenHUDController : Control
 
         _eveBar.MaxValue = maximum;
         _eveBar.Value = current;
-        _eveLabel.Text = $"EVE  {current:0}/{maximum:0}";
+        int displayedCurrent = Mathf.RoundToInt(current);
+        int displayedMaximum = Mathf.RoundToInt(maximum);
+        if (displayedCurrent == _lastEveCurrent &&
+            displayedMaximum == _lastEveMaximum)
+        {
+            return;
+        }
+
+        _lastEveCurrent = displayedCurrent;
+        _lastEveMaximum = displayedMaximum;
+        _eveLabel.Text = $"EVE  {displayedCurrent}/{displayedMaximum}";
     }
 
     private void OnActiveMutagenChanged(string mutagenId, int level)
@@ -89,6 +118,7 @@ public partial class MutagenHUDController : Control
         _shownMutagenId = mutagenId;
         if (mutagenId.Length == 0 || _system is null)
         {
+            _lastCooldownTenths = int.MinValue;
             _iconLabel!.Text = "◇";
             _activeLabel!.Text = "NO MUTAGEN";
             _levelLabel!.Text = "MASTERY  -";
@@ -101,6 +131,10 @@ public partial class MutagenHUDController : Control
         _iconLabel!.Text = GetIcon(mutagenId);
         _activeLabel!.Text = definition.Name.ToUpperInvariant();
         _levelLabel!.Text = $"MASTERY  {level}/5";
+        _lastCooldownTenths = int.MinValue;
+        UpdateCooldownDisplay(
+            _system.GetCooldownRemaining(mutagenId),
+            definition.Cooldown);
     }
 
     private void OnMutagenLevelUp(string mutagenId, int newLevel)

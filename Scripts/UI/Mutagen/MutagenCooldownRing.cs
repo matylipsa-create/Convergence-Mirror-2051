@@ -13,7 +13,7 @@ public partial class MutagenCooldownRing : Control
         if (!float.IsFinite(progress))
             throw new System.ArgumentOutOfRangeException(nameof(progress));
 
-        float clampedProgress = Mathf.Clamp(progress, 0.0f, 1.0f);
+        float clampedProgress = Mathf.Round(Mathf.Clamp(progress, 0.0f, 1.0f) * 100.0f) / 100.0f;
         if (Mathf.IsEqualApprox(_progress, clampedProgress))
             return;
 

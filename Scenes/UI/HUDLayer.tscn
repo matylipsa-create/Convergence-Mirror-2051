@@ -1,9 +1,15 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Scripts/UI/HUDLayer.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/UI/ShelterManagementPanel.cs" id="2"]
 [ext_resource type="Script" path="res://Scripts/UI/RadarWidget.cs" id="3"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/Mutagen/MutagenHUD.tscn" id="4_mutagen_hud"]
+[ext_resource type="Script" path="res://Scripts/Visuals/MutationScreenEffectController.cs" id="5_mutation_effect"]
+[ext_resource type="Shader" path="res://Shaders/Styles/mutation_screen_grade.gdshader" id="6_mutation_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mutation_screen"]
+resource_local_to_scene = true
+shader = ExtResource("6_mutation_shader")
 
 [node name="HUDLayer" type="CanvasLayer"]
 script = ExtResource("1")
@@ -15,6 +21,20 @@ FatigueBarPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueBar")
 HealthLabelPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/HealthLabel")
 FatigueLabelPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueLabel")
 ShelterPanelPath = NodePath("ShelterManagementPanel")
+
+[node name="MutationPostProcessLayer" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="MutationScreenEffects" type="ColorRect" parent="MutationPostProcessLayer"]
+visible = false
+material = SubResource("ShaderMaterial_mutation_screen")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_mutation_effect")
 
 [node name="Overlay" type="Control" parent="."]
 layout_mode = 3
