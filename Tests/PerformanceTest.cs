@@ -10,7 +10,7 @@ public partial class PerformanceTest : Node
     private const int EnemyCount = 100;
     private const int WarmupFrames = 300;
     private const int MeasurementFrames = 600;
-    private const double TargetP95Milliseconds = 20.0;
+    private const double TargetFrameBudgetMilliseconds = 1000.0 / 120.0;
 
     [Export]
     public PackedScene? EnemyScene { get; set; }
@@ -19,6 +19,7 @@ public partial class PerformanceTest : Node
     private readonly List<double> _engineProcessTimesMilliseconds = new(MeasurementFrames);
     private int _frame;
     private long _allocatedBytesAtMeasurementStart;
+    private long _managedHeapAtMeasurementStart;
     private bool _isFinishing;
 
     public override void _Ready()
@@ -41,7 +42,10 @@ public partial class PerformanceTest : Node
         if (_frame <= WarmupFrames)
         {
             if (_frame == WarmupFrames)
+            {
                 _allocatedBytesAtMeasurementStart = GC.GetTotalAllocatedBytes(precise: false);
+                _managedHeapAtMeasurementStart = GC.GetTotalMemory(forceFullCollection: false);
+            }
             return;
         }
 
@@ -59,6 +63,15 @@ public partial class PerformanceTest : Node
         long allocatedBytes = Math.Max(
             0,
             GC.GetTotalAllocatedBytes(precise: false) - _allocatedBytesAtMeasurementStart);
+        long managedHeapBytes = GC.GetTotalMemory(forceFullCollection: false);
+        long managedHeapDeltaBytes = managedHeapBytes - _managedHeapAtMeasurementStart;
+        bool isHeadless = DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase);
+        bool engineProcessBudgetMet = p95EngineProcessMilliseconds < TargetFrameBudgetMilliseconds;
+        bool observedFrameBudgetMet = p95ElapsedMilliseconds < TargetFrameBudgetMilliseconds;
+        bool benchmarkPassed = engineProcessBudgetMet && (isHeadless || observedFrameBudgetMet);
+        string observedFrameBudgetStatus = isHeadless
+            ? "not_measured_headless"
+            : observedFrameBudgetMet.ToString();
         double averageEngineProcessMilliseconds = 0.0;
         foreach (double sample in _engineProcessTimesMilliseconds)
             averageEngineProcessMilliseconds += sample;
@@ -69,9 +82,16 @@ public partial class PerformanceTest : Node
             $"p95_engine_process_ms={p95EngineProcessMilliseconds:F3} " +
             $"p95_elapsed_ms={p95ElapsedMilliseconds:F3} " +
             $"avg_engine_process_ms={averageEngineProcessMilliseconds:F3} " +
-            $"managed_allocated_bytes={allocatedBytes} target_p95_ms={TargetP95Milliseconds:F1}");
+            $"managed_allocated_bytes={allocatedBytes} " +
+            $"managed_heap_bytes={managedHeapBytes} " +
+            $"managed_heap_delta_bytes={managedHeapDeltaBytes} " +
+            $"process_working_set_bytes={System.Environment.WorkingSet} " +
+            $"display_driver={DisplayServer.GetName()} " +
+            $"frame_budget_ms={TargetFrameBudgetMilliseconds:F3} " +
+            $"engine_process_budget_met={engineProcessBudgetMet} " +
+            $"observed_frame_budget_met={observedFrameBudgetStatus}");
 
-        _ = FinishBenchmarkAsync(p95EngineProcessMilliseconds < TargetP95Milliseconds ? 0 : 1);
+        _ = FinishBenchmarkAsync(benchmarkPassed ? 0 : 1);
     }
 
     private async Task FinishBenchmarkAsync(int exitCode)

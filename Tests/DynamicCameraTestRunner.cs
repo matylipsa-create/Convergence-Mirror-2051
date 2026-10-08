@@ -12,12 +12,14 @@ public partial class DynamicCameraTestRunner : Node
     {
         RunTest("Player scene includes a configured third-person camera", TestCameraSetup);
         RunTest("FPS camera is active by default", TestFirstPersonDefault);
-        RunTest("V activates the third-person camera", TestSwitchToThirdPerson);
-        RunTest("V switches back to the FPS camera", TestSwitchBackToFirstPerson);
+        RunTest("Forward input moves toward negative Z", TestForwardMovementDirection);
+        RunTest("V switches from FPS to shoulder camera", TestSwitchToShoulderCamera);
+        RunTest("V switches from shoulder to isometric camera", TestSwitchToIsometricCamera);
+        RunTest("V cycles from isometric back to FPS", TestCycleBackToFirstPerson);
         RunTest("C activates the tactical camera", TestSwitchToTacticalCamera);
         RunTest("C switches back to the FPS camera", TestSwitchBackFromTacticalCamera);
 
-        GD.Print($"Dynamic camera tests: {6 - _failures}/6 passed.");
+        GD.Print($"Dynamic camera tests: {8 - _failures}/8 passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
@@ -29,6 +31,11 @@ public partial class DynamicCameraTestRunner : Node
 
         Assert(dynamicCamera.Camera is not null, "Third-person Camera3D was not resolved.");
         AssertEqual(4.0f, springArm.SpringLength, "Third-person spring-arm distance");
+        Assert(dynamicCamera.CameraOffset.X != 0.0f,
+            "Third-person camera must have a shoulder offset.");
+        TacticalCamera tacticalCamera = player.GetNode<TacticalCamera>("TacticalCamera3D");
+        Assert(tacticalCamera.TargetOffset.X != 0.0f && tacticalCamera.TargetOffset.Z > 0.0f,
+            "Tactical camera must use an elevated diagonal offset for isometric framing.");
     }
 
     private void TestFirstPersonDefault()
@@ -38,22 +45,39 @@ public partial class DynamicCameraTestRunner : Node
         Assert(firstPersonCamera.Current, "FPS camera should be current at startup.");
     }
 
-    private void TestSwitchToThirdPerson()
+    private void TestForwardMovementDirection()
+    {
+        PlayerController player = GetOrCreatePlayer();
+        Vector3 direction = player.GetMovementDirection(new Vector2(0.0f, -1.0f));
+        Vector3 expectedForward = -player.GlobalBasis.Z;
+        Assert(direction.Dot(expectedForward) > 0.999f,
+            "move_forward must move along the player's forward (-Z) direction.");
+    }
+
+    private void TestSwitchToShoulderCamera()
     {
         PlayerController player = GetOrCreatePlayer();
         player._UnhandledInput(CreateToggleKeyEvent());
         Camera3D thirdPersonCamera = player
             .GetNode<DynamicCamera3D>("DynamicCamera3D")
             .Camera ?? throw new InvalidOperationException("Third-person camera is missing.");
-        Assert(thirdPersonCamera.Current, "V did not activate the third-person camera.");
+        Assert(thirdPersonCamera.Current, "First V press did not activate the shoulder camera.");
     }
 
-    private void TestSwitchBackToFirstPerson()
+    private void TestSwitchToIsometricCamera()
+    {
+        PlayerController player = GetOrCreatePlayer();
+        player._UnhandledInput(CreateToggleKeyEvent());
+        TacticalCamera tacticalCamera = player.GetNode<TacticalCamera>("TacticalCamera3D");
+        Assert(tacticalCamera.Current, "Second V press did not activate the isometric camera.");
+    }
+
+    private void TestCycleBackToFirstPerson()
     {
         PlayerController player = GetOrCreatePlayer();
         player._UnhandledInput(CreateToggleKeyEvent());
         Camera3D firstPersonCamera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
-        Assert(firstPersonCamera.Current, "Second V press did not restore the FPS camera.");
+        Assert(firstPersonCamera.Current, "Third V press did not restore the FPS camera.");
     }
 
     private void TestSwitchToTacticalCamera()
