@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Scripts/UI/HUDLayer.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/UI/ShelterManagementPanel.cs" id="2"]
 [ext_resource type="Script" path="res://Scripts/UI/RadarWidget.cs" id="3"]
+[ext_resource type="PackedScene" path="res://Scenes/UI/Mutagen/MutagenHUD.tscn" id="4_mutagen_hud"]
 
 [node name="HUDLayer" type="CanvasLayer"]
 script = ExtResource("1")
@@ -33,6 +34,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="MutagenHUD" parent="Overlay" instance=ExtResource("4_mutagen_hud")]
 
 [node name="TopLeft_Corner" type="Control" parent="Overlay"]
 layout_mode = 1

@@ -102,6 +102,16 @@ public partial class FourthWallSystem : Node
         _currentIntensity = Mathf.Clamp(intensity, 0.0f, 1.0f);
     }
 
+    public void NotifyMutagenCast(float intensity = 0.35f)
+    {
+        if (!float.IsFinite(intensity))
+            throw new System.ArgumentOutOfRangeException(nameof(intensity));
+
+        float clampedIntensity = Mathf.Clamp(intensity, 0.0f, 1.0f);
+        EmitSignal(SignalName.Heartbeat, clampedIntensity);
+        TriggerHapticFeedback(clampedIntensity);
+    }
+
     public void OnPlayerDamaged(float damage, Vector2 screenPosition)
     {
         if (!float.IsFinite(damage) || damage < 0.0f)

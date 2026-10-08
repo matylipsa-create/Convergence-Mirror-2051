@@ -1,0 +1,105 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/UI/Mutagen/MutagenHUDController.cs" id="1_controller"]
+[ext_resource type="Script" path="res://Scripts/UI/Mutagen/MutagenCooldownRing.cs" id="2_ring"]
+
+[node name="MutagenHUD" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_controller")
+
+[node name="EvePanel" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -218.0
+offset_top = 108.0
+offset_right = -12.0
+offset_bottom = 146.0
+grow_horizontal = 0
+theme_override_constants/separation = 2
+mouse_filter = 2
+
+[node name="EveLabel" type="Label" parent="EvePanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.94, 0.74, 1)
+theme_override_font_sizes/font_size = 12
+text = "EVE  100/100"
+horizontal_alignment = 2
+
+[node name="EveBar" type="ProgressBar" parent="EvePanel"]
+custom_minimum_size = Vector2(196, 10)
+layout_mode = 2
+show_percentage = false
+
+[node name="ActivePanel" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -218.0
+offset_top = -78.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+alignment = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="Identity" type="VBoxContainer" parent="ActivePanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 1
+mouse_filter = 2
+
+[node name="ActiveMutagen" type="Label" parent="ActivePanel/Identity"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.93, 0.87, 1)
+theme_override_font_sizes/font_size = 11
+text = "REGENERACIÓN"
+horizontal_alignment = 2
+
+[node name="MasteryLevel" type="Label" parent="ActivePanel/Identity"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.76, 0.71, 1)
+theme_override_font_sizes/font_size = 9
+text = "MASTERY  1/5"
+horizontal_alignment = 2
+
+[node name="MutagenIcon" type="Label" parent="ActivePanel"]
+custom_minimum_size = Vector2(42, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.94, 0.74, 1)
+theme_override_font_sizes/font_size = 18
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CooldownRing" type="Control" parent="ActivePanel"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_ring")
+
+[node name="CooldownValue" type="Label" parent="ActivePanel/CooldownRing"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.91, 0.97, 0.95, 1)
+theme_override_font_sizes/font_size = 8
+text = "READY"
+horizontal_alignment = 1
+vertical_alignment = 1

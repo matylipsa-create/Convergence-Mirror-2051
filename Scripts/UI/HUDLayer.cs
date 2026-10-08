@@ -65,6 +65,7 @@ public partial class HUDLayer : CanvasLayer
 
     public override void _Ready()
     {
+        AddToGroup("HUDLayer");
         _tensionLabel = GetNodeOrNull<Label>(TensionLabelPath);
         _pointsLabel = GetNodeOrNull<Label>(PointsLabelPath);
         _scrapLabel = GetNodeOrNull<Label>(ScrapLabelPath);
@@ -201,23 +202,26 @@ public partial class HUDLayer : CanvasLayer
             return;
         }
 
-        if (_mantisOverlay.Visible)
+        SetMantisVisionEnabled(!_mantisOverlay.Visible);
+    }
+
+    public void SetMantisVisionEnabled(bool enabled)
+    {
+        if (_mantisOverlay is null || _mantisButton is null)
         {
-            _mantisOverlay.Visible = false;
-            _mantisButton.Text = "MANTIS";
-            EmitSignal(SignalName.MantisRequested);
+            GD.PushError("Mantis vision controls are not initialized.");
             return;
         }
 
-        if (_mantisOverlay.Material is null && !TryLoadMantisShader())
+        if (enabled && _mantisOverlay.Material is null && !TryLoadMantisShader())
         {
             _mantisOverlay.Visible = false;
             _mantisButton.Text = "MANTIS";
             return;
         }
 
-        _mantisOverlay.Visible = true;
-        _mantisButton.Text = "MANTIS ON";
+        _mantisOverlay.Visible = enabled;
+        _mantisButton.Text = enabled ? "MANTIS ON" : "MANTIS";
         EmitSignal(SignalName.MantisRequested);
     }
 

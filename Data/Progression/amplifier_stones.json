@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "amplifierStones": [
+    { "id": "stone_regeneration", "mutagenId": "mutagen_regeneration", "tier": 1, "dropChance": 0.15 },
+    { "id": "stone_strength", "mutagenId": "mutagen_strength", "tier": 1, "dropChance": 0.15 },
+    { "id": "stone_speed", "mutagenId": "mutagen_speed", "tier": 1, "dropChance": 0.15 },
+    { "id": "stone_perception", "mutagenId": "mutagen_perception", "tier": 1, "dropChance": 0.15 },
+    { "id": "stone_anomaly", "mutagenId": "mutagen_anomaly", "tier": 1, "dropChance": 0.15 }
+  ]
+}

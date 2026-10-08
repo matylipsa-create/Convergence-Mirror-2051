@@ -1,9 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
 [ext_resource type="Script" path="res://Scripts/Player/DynamicCamera3D.cs" id="3"]
 [ext_resource type="Script" path="res://Scripts/Visuals/TacticalCamera.cs" id="4"]
+[ext_resource type="Script" path="res://Scripts/Combat/DualWieldController.cs" id="5"]
+[ext_resource type="Script" path="res://Scripts/Progression/MutagenEffectController.cs" id="6"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -24,6 +26,9 @@ position = Vector3(0, 1.6, 0)
 current = true
 fov = 75.0
 
+[node name="MutagenHand" type="Node3D" parent="CameraPivot"]
+position = Vector3(0.32, -0.24, -0.45)
+
 [node name="DynamicCamera3D" type="Node3D" parent="."]
 script = ExtResource("3")
 
@@ -43,3 +48,11 @@ fov = 75.0
 script = ExtResource("2")
 Damage = 24.0
 Range = 90.0
+
+[node name="DualWieldController" type="Node" parent="."]
+script = ExtResource("5")
+LeftHandPath = NodePath("../CameraPivot/Camera3D/WeaponController")
+RightHandPath = NodePath("../CameraPivot/MutagenHand")
+
+[node name="MutagenEffectController" type="Node" parent="."]
+script = ExtResource("6")
