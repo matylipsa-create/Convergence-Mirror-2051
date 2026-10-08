@@ -28,7 +28,7 @@ offset_top = 80
 offset_right = 200
 offset_bottom = 140
 theme_override_font_sizes/font_size = 48
-text = "SINERYS GAME MOTOR"
+text = "CAN YOU SURVIVE"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="."]
@@ -41,30 +41,59 @@ offset_top = 145
 offset_right = 200
 offset_bottom = 170
 theme_override_font_sizes/font_size = 16
-text = "Can You Survive — 30 Mission Campaign"
+text = "Choose your operation"
 horizontal_alignment = 1
 
-[node name="StartButton" type="Button" parent="."]
+[node name="CampaignButton" type="Button" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100
-offset_top = 270
+offset_top = 235
+offset_right = 100
+offset_bottom = 278
+text = "Campaign"
+
+[node name="DifficultyOption" type="OptionButton" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100
+offset_top = 282
 offset_right = 100
 offset_bottom = 320
-text = "Start Campaign"
+selected = 0
+item_count = 3
+popup/item_0/text = "Normal"
+popup/item_0/id = 0
+popup/item_1/text = "Difícil"
+popup/item_1/id = 1
+popup/item_2/text = "Pesadilla"
+popup/item_2/id = 2
 
-[node name="ExitButton" type="Button" parent="."]
+[node name="HordeButton" type="Button" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100
-offset_top = 400
+offset_top = 324
 offset_right = 100
-offset_bottom = 440
-text = "Exit"
+offset_bottom = 367
+text = "Horde Survival"
+
+[node name="PvPvEButton" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100
+offset_top = 371
+offset_right = 100
+offset_bottom = 414
+text = "PvPvE"
 
 [node name="ShelterButton" type="Button" parent="."]
 layout_mode = 1
@@ -72,7 +101,18 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100
-offset_top = 335
+offset_top = 418
 offset_right = 100
-offset_bottom = 390
-text = "Enter Shelter"
+offset_bottom = 461
+text = "Shelter Camp"
+
+[node name="ExitButton" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100
+offset_top = 465
+offset_right = 100
+offset_bottom = 505
+text = "Exit"

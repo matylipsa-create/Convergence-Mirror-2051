@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Text.Json;
+using Sinerys.Vision.Core.Payloads;
 
 namespace Sinerys.Vision.Core
 {
@@ -11,6 +13,8 @@ namespace Sinerys.Vision.Core
         Combat,
         VehicleBonus,
         ShelterCamp,
+        Horde,
+        PvPvE,
         Paused,
         GameOver
     }
@@ -21,12 +25,16 @@ namespace Sinerys.Vision.Core
         PortalCombat,
         VehicleBonusStage,
         InterdimensionalRun,
+        HordeSurvival,
+        PvPvE,
         Transition
     }
 
     public partial class GlobalManager : Node
     {
         private static GlobalManager? _instance;
+        private const int BasePlayerMaxHealth = 100;
+        private int _appliedGlobalVitalityRank;
         public static GlobalManager Instance =>
             _instance ?? throw new System.InvalidOperationException("GlobalManager is not initialized.");
 
@@ -41,12 +49,181 @@ namespace Sinerys.Vision.Core
         public int PlayerScore { get; set; } = 0;
         public int PlayerHealth { get; set; } = 100;
         public int PlayerMaxHealth { get; set; } = 100;
+        public int CampaignDifficulty { get; set; } = 1;
+        public string LastMissionResultJson { get; private set; } = string.Empty;
+        public string HordeProgressJson { get; private set; } = GamePayloadJson.Serialize(new HordeProgressPayload());
+        public string PermanentBossRewardsJson { get; private set; } =
+            GamePayloadJson.Serialize(new PermanentBossRewardLedgerPayload());
+
+        [Signal]
+        public delegate void MissionResultRecordedEventHandler(string payloadJson);
+
+        [Signal]
+        public delegate void HordeProgressUpdatedEventHandler(string payloadJson);
 
         public override void _Ready()
         {
             _instance = this;
+            LoadHordeProgress();
+            LoadPermanentBossRewards();
+            RefreshPermanentPlayerHealth();
             GD.Print($"[GlobalManager] Sinerys Game Motor initialized — {TotalMissions} missions loaded.");
             SetState(GameState.MainMenu);
+        }
+
+        public void LaunchFromJson(string payloadJson)
+        {
+            GameModeLaunchPayload payload = GamePayloadJson.Deserialize<GameModeLaunchPayload>(payloadJson);
+            payload.Validate();
+            CampaignDifficulty = payload.Difficulty;
+
+            switch (payload.Mode)
+            {
+                case GameModeLaunch.Campaign:
+                    SetMode(GameMode.FFTCampaign);
+                    SetState(GameState.CampaignMap);
+                    SceneTransitionManager.Instance.TransitionToCampaignMap();
+                    break;
+                case GameModeLaunch.Horde:
+                    SetMode(GameMode.HordeSurvival);
+                    SetState(GameState.Horde);
+                    SceneTransitionManager.Instance.TransitionToHorde();
+                    break;
+                case GameModeLaunch.PvPvE:
+                    SetMode(GameMode.PvPvE);
+                    SetState(GameState.PvPvE);
+                    SceneTransitionManager.Instance.TransitionToPvPvE();
+                    break;
+                case GameModeLaunch.Shelter:
+                    OpenShelterCamp();
+                    SceneTransitionManager.Instance.TransitionToShelterCamp();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(payload.Mode));
+            }
+        }
+
+        public void RecordMissionResultJson(string payloadJson)
+        {
+            MissionResultPayload payload = GamePayloadJson.Deserialize<MissionResultPayload>(payloadJson);
+            payload.Validate();
+            LastMissionResultJson = GamePayloadJson.Serialize(payload);
+            EmitSignal(SignalName.MissionResultRecorded, LastMissionResultJson);
+        }
+
+        public void RecordHordeProgressJson(string payloadJson)
+        {
+            HordeProgressPayload incoming = GamePayloadJson.Deserialize<HordeProgressPayload>(payloadJson);
+            incoming.Validate();
+            HordeProgressPayload current = GamePayloadJson.Deserialize<HordeProgressPayload>(HordeProgressJson);
+            if (incoming.HighestWave < current.HighestWave ||
+                current.DefeatedBossMilestones.Exists(wave => !incoming.DefeatedBossMilestones.Contains(wave)) ||
+                current.DefeatedLeaderWaves.Exists(wave => !incoming.DefeatedLeaderWaves.Contains(wave)) ||
+                current.PermanentRewards.Exists(reward => !incoming.PermanentRewards.Contains(reward)))
+            {
+                throw new InvalidOperationException("Horde progress cannot move backwards.");
+            }
+
+            HordeProgressJson = GamePayloadJson.Serialize(incoming);
+            SaveHordeProgress();
+            EmitSignal(SignalName.HordeProgressUpdated, HordeProgressJson);
+        }
+
+        public void RecordPermanentBossRewardJson(string payloadJson)
+        {
+            PermanentBossRewardPayload reward = GamePayloadJson.Deserialize<PermanentBossRewardPayload>(payloadJson);
+            reward.Validate();
+            PermanentBossRewardLedgerPayload ledger =
+                GamePayloadJson.Deserialize<PermanentBossRewardLedgerPayload>(PermanentBossRewardsJson);
+            PermanentBossRewardPayload? existing = ledger.Rewards.Find(item => item.RewardId == reward.RewardId);
+            if (existing is not null)
+            {
+                if (existing.BossId != reward.BossId || existing.Mode != reward.Mode)
+                    throw new InvalidOperationException("Permanent reward identifier conflicts with saved data.");
+                return;
+            }
+
+            ledger.Rewards.Add(reward);
+            ledger.Validate();
+            PermanentBossRewardsJson = GamePayloadJson.Serialize(ledger);
+            SavePermanentBossRewards();
+        }
+
+        private void RefreshPermanentPlayerHealth()
+        {
+            int vitalityRank = GetPermanentHordeUpgradeRank("vitality");
+            int previousMaxHealth = PlayerMaxHealth;
+            PlayerMaxHealth = BasePlayerMaxHealth + vitalityRank * 10;
+            if (vitalityRank > _appliedGlobalVitalityRank)
+                PlayerHealth = Math.Min(PlayerMaxHealth, PlayerHealth + PlayerMaxHealth - previousMaxHealth);
+            else
+                PlayerHealth = Math.Min(PlayerHealth, PlayerMaxHealth);
+            _appliedGlobalVitalityRank = vitalityRank;
+        }
+
+        public PermanentBossRewardPayload? GetPendingHordeUpgradeReward()
+        {
+            PermanentBossRewardLedgerPayload ledger =
+                GamePayloadJson.Deserialize<PermanentBossRewardLedgerPayload>(PermanentBossRewardsJson);
+            ledger.Validate();
+            return ledger.Rewards.Find(reward =>
+                reward.Mode == "horde" &&
+                reward.HighestWave > 0 &&
+                reward.HighestWave % 100 == 0 &&
+                string.IsNullOrEmpty(reward.PassiveUpgradeId));
+        }
+
+        public int GetPermanentHordeUpgradeRank(string upgradeId)
+        {
+            if (upgradeId is not ("vitality" or "weapon_calibration" or "field_training"))
+                throw new ArgumentException("Unknown permanent Horde upgrade.", nameof(upgradeId));
+
+            PermanentBossRewardLedgerPayload ledger =
+                GamePayloadJson.Deserialize<PermanentBossRewardLedgerPayload>(PermanentBossRewardsJson);
+            ledger.Validate();
+            int rank = 0;
+            foreach (PermanentBossRewardPayload reward in ledger.Rewards)
+            {
+                if (reward.Mode == "horde" && reward.PassiveUpgradeId == upgradeId)
+                    rank++;
+            }
+            return rank;
+        }
+
+        public void ApplyPermanentHordeUpgrade(string rewardId, string upgradeId)
+        {
+            if (string.IsNullOrWhiteSpace(rewardId))
+                throw new ArgumentException("A Horde reward identifier is required.", nameof(rewardId));
+            if (upgradeId is not ("vitality" or "weapon_calibration" or "field_training"))
+                throw new ArgumentException("Unknown permanent Horde upgrade.", nameof(upgradeId));
+
+            PermanentBossRewardLedgerPayload ledger =
+                GamePayloadJson.Deserialize<PermanentBossRewardLedgerPayload>(PermanentBossRewardsJson);
+            ledger.Validate();
+            PermanentBossRewardPayload reward = ledger.Rewards.Find(item => item.RewardId == rewardId)
+                ?? throw new InvalidOperationException($"Horde reward '{rewardId}' is not recorded.");
+            if (reward.Mode != "horde" || reward.HighestWave <= 0 || reward.HighestWave % 100 != 0)
+                throw new InvalidOperationException($"Reward '{rewardId}' cannot unlock a Horde upgrade.");
+            if (reward.PassiveUpgradeId == upgradeId)
+                return;
+            if (!string.IsNullOrEmpty(reward.PassiveUpgradeId))
+                throw new InvalidOperationException($"Reward '{rewardId}' has already been spent.");
+            if (GetPermanentHordeUpgradeRank(upgradeId) >= 10)
+                throw new InvalidOperationException($"Permanent upgrade '{upgradeId}' has reached its rank limit.");
+
+            reward.PassiveUpgradeId = upgradeId;
+            reward.Validate();
+            ledger.Validate();
+            PermanentBossRewardsJson = GamePayloadJson.Serialize(ledger);
+            SavePermanentBossRewards();
+            RefreshPermanentPlayerHealth();
+            foreach (Node node in GetTree().GetNodesInGroup("Player"))
+            {
+                if (node is ConquerOfDarkness.PlayerController player)
+                    player.RefreshPermanentHordeUpgrades();
+                else if (node is Sinerys.Vision.Combat.PlayerController legacyPlayer)
+                    legacyPlayer.RefreshPermanentHordeUpgrades();
+            }
         }
 
         public void SetState(GameState newState)
@@ -117,6 +294,50 @@ namespace Sinerys.Vision.Core
                 SetState(GameState.Paused);
             else if (@event.IsActionPressed("pause") && CurrentState == GameState.Paused)
                 SetState(GameState.Combat);
+        }
+
+        private void LoadHordeProgress()
+        {
+            const string path = "user://horde_progress.json";
+            if (!Godot.FileAccess.FileExists(path))
+                return;
+
+            using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read)
+                ?? throw new InvalidOperationException("Could not open saved horde progression.");
+            HordeProgressPayload payload = GamePayloadJson.Deserialize<HordeProgressPayload>(file.GetAsText());
+            payload.Validate();
+            HordeProgressJson = GamePayloadJson.Serialize(payload);
+        }
+
+        private void SaveHordeProgress()
+        {
+            const string path = "user://horde_progress.json";
+            using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write)
+                ?? throw new InvalidOperationException($"Could not save horde progression: {Godot.FileAccess.GetOpenError()}.");
+            file.StoreString(HordeProgressJson);
+        }
+
+        private void LoadPermanentBossRewards()
+        {
+            const string path = "user://permanent_boss_rewards.json";
+            if (!Godot.FileAccess.FileExists(path))
+                return;
+
+            using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read)
+                ?? throw new InvalidOperationException("Could not open permanent boss rewards.");
+            PermanentBossRewardLedgerPayload ledger =
+                GamePayloadJson.Deserialize<PermanentBossRewardLedgerPayload>(file.GetAsText());
+            ledger.Validate();
+            PermanentBossRewardsJson = GamePayloadJson.Serialize(ledger);
+        }
+
+        private void SavePermanentBossRewards()
+        {
+            const string path = "user://permanent_boss_rewards.json";
+            using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write)
+                ?? throw new InvalidOperationException(
+                    $"Could not save permanent boss rewards: {Godot.FileAccess.GetOpenError()}.");
+            file.StoreString(PermanentBossRewardsJson);
         }
     }
 }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
+using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace Sinerys.Vision.Modes.PvPvE;
@@ -12,6 +14,8 @@ public partial class PvPvEArenaController : Node3D
     public const int PlayersPerTeam = 4;
     public const float ArenaSize = 200.0f;
     public const float BaseBossHealthPerTeam = 2500.0f;
+    private const float MinibossSpawnInterval = 180.0f;
+    private const float MinibossMaximumHealth = 1200.0f;
 
     private static readonly Color[] BiomeColors =
     {
@@ -33,12 +37,18 @@ public partial class PvPvEArenaController : Node3D
     private readonly List<LineInstanceData> _lines = new();
     private readonly bool[] _teamAlive = new bool[TeamCount];
     private readonly float[] _teamBossDamage = new float[TeamCount];
+    private readonly float[] _teamMinibossDamage = new float[TeamCount];
     private readonly bool[] _coverIntact = new bool[16];
     private readonly Dictionary<long, int> _peerTeams = new();
     private P2PSquadHostAggregator? _squadAggregator;
     private StandardMaterial3D? _bossMaterial;
+    private Node3D? _minibossVisual;
     private float _bossHealth;
+    private float _minibossHealth;
+    private float _minibossSpawnTimer;
     private int _aliveTeams;
+    private int _minibossDefeatCount;
+    private bool _minibossActive;
 
     [Signal]
     public delegate void TeamAssignedEventHandler(long peerId, int teamIndex, int slotIndex);
@@ -54,6 +64,9 @@ public partial class PvPvEArenaController : Node3D
 
     [Signal]
     public delegate void BossDefeatedEventHandler(int winningTeamIndex);
+
+    [Signal]
+    public delegate void MinibossEventReceivedEventHandler(string payloadJson);
 
     [Signal]
     public delegate void CoverDestroyedEventHandler(int coverIndex);
@@ -73,6 +86,9 @@ public partial class PvPvEArenaController : Node3D
         BuildFloorAndBoss();
         BuildPointLineGeometry();
         InitializeTeamAssignments();
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network is not null)
+            network.ModeEventReceived += OnModeEventReceived;
     }
 
     public override void _ExitTree()
@@ -82,7 +98,22 @@ public partial class PvPvEArenaController : Node3D
         {
             network.PeerJoined -= OnPeerJoined;
             network.PeerLeft -= OnPeerLeft;
+            network.ModeEventReceived -= OnModeEventReceived;
         }
+    }
+
+    public override void _Process(double delta)
+    {
+        _minibossSpawnTimer += (float)delta;
+        if (_minibossSpawnTimer < MinibossSpawnInterval)
+            return;
+
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network?.IsNetworkActive == true && !network.IsHost)
+            return;
+
+        _minibossSpawnTimer = 0.0f;
+        SpawnMiniboss();
     }
 
     public static string GetBiomeName(int quadrantIndex)
@@ -162,6 +193,49 @@ public partial class PvPvEArenaController : Node3D
             if (winner >= 0 && _teamAlive[winner])
                 EmitSignal(SignalName.MatchWon, winner);
         }
+    }
+
+    public void ApplyMinibossDamage(int teamIndex, float damage)
+    {
+        ValidateTeamIndex(teamIndex);
+        if (!float.IsFinite(damage) || damage <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(damage), "Damage must be finite and positive.");
+        if (!_minibossActive)
+            return;
+
+        float appliedDamage = Mathf.Min(damage, _minibossHealth);
+        _minibossHealth -= appliedDamage;
+        _teamMinibossDamage[teamIndex] += appliedDamage;
+        if (_minibossHealth > 0.0f)
+            return;
+
+        _minibossActive = false;
+        _minibossDefeatCount++;
+        int winner = GetDamageWinner(_teamMinibossDamage);
+        string rewardId = $"pvpve_miniboss_{_minibossDefeatCount}";
+        var reward = new PermanentBossRewardPayload
+        {
+            Mode = "pvpve",
+            BossId = "arena_miniboss",
+            RewardId = rewardId,
+            DefeatCount = _minibossDefeatCount
+        };
+        reward.Validate();
+        GlobalManager.Instance.RecordPermanentBossRewardJson(GamePayloadJson.Serialize(reward));
+
+        var bossEvent = new ModeBossEventPayload
+        {
+            Mode = "pvpve",
+            BossId = "arena_miniboss",
+            TeamIndex = winner,
+            Defeated = true,
+            RewardId = rewardId
+        };
+        string bossEventJson = GamePayloadJson.Serialize(bossEvent);
+        EmitSignal(SignalName.MinibossEventReceived, bossEventJson);
+        BroadcastMinibossEvent("pvpve_boss_defeated", bossEventJson);
+        _minibossVisual?.QueueFree();
+        _minibossVisual = null;
     }
 
     public bool DestroyCover(int coverIndex)
@@ -308,7 +382,6 @@ public partial class PvPvEArenaController : Node3D
             RegisterPeer(P2PSquadHostAggregator.HostPlayerId);
             return;
         }
-
         network.PeerJoined += OnPeerJoined;
         network.PeerLeft += OnPeerLeft;
         if (network.IsNetworkActive && network.IsHost)
@@ -321,6 +394,102 @@ public partial class PvPvEArenaController : Node3D
         {
             RegisterPeer(P2PSquadHostAggregator.HostPlayerId);
         }
+    }
+
+    private void SpawnMiniboss()
+    {
+        if (_minibossActive)
+            return;
+
+        _minibossActive = true;
+        _minibossHealth = MinibossMaximumHealth;
+        Array.Clear(_teamMinibossDamage);
+        _minibossVisual = new Node3D
+        {
+            Name = $"ArenaMiniboss_{_minibossDefeatCount + 1}",
+            Position = new Vector3(0.0f, 3.0f, 18.0f)
+        };
+        _minibossVisual.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 1.8f, Height = 3.6f },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.75f, 0.12f, 0.62f),
+                EmissionEnabled = true,
+                Emission = new Color(0.32f, 0.03f, 0.25f)
+            }
+        });
+        AddChild(_minibossVisual);
+
+        var bossEvent = new ModeBossEventPayload
+        {
+            Mode = "pvpve",
+            BossId = "arena_miniboss",
+            TeamIndex = -1,
+            Defeated = false
+        };
+        string payloadJson = GamePayloadJson.Serialize(bossEvent);
+        EmitSignal(SignalName.MinibossEventReceived, payloadJson);
+        BroadcastMinibossEvent("pvpve_boss_spawned", payloadJson);
+    }
+
+    private void OnModeEventReceived(string payloadJson)
+    {
+        ModeEventPayload modeEvent = GamePayloadJson.Deserialize<ModeEventPayload>(payloadJson);
+        modeEvent.Validate();
+        if (modeEvent.EventType is not ("pvpve_boss_spawned" or "pvpve_boss_defeated"))
+            return;
+
+        ModeBossEventPayload bossEvent =
+            GamePayloadJson.Deserialize<ModeBossEventPayload>(modeEvent.PayloadJson);
+        bossEvent.Validate();
+        if (bossEvent.Mode != "pvpve" || bossEvent.BossId != "arena_miniboss")
+            return;
+
+        _minibossActive = !bossEvent.Defeated;
+        if (bossEvent.Defeated)
+        {
+            _minibossVisual?.QueueFree();
+            _minibossVisual = null;
+            _minibossDefeatCount++;
+        }
+        else if (_minibossVisual is null)
+        {
+            _minibossHealth = MinibossMaximumHealth;
+            _minibossVisual = new Node3D
+            {
+                Name = $"ArenaMiniboss_{_minibossDefeatCount + 1}",
+                Position = new Vector3(0.0f, 3.0f, 18.0f)
+            };
+            _minibossVisual.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 1.8f, Height = 3.6f },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.75f, 0.12f, 0.62f),
+                    EmissionEnabled = true,
+                    Emission = new Color(0.32f, 0.03f, 0.25f)
+                }
+            });
+            AddChild(_minibossVisual);
+        }
+        EmitSignal(SignalName.MinibossEventReceived, GamePayloadJson.Serialize(bossEvent));
+    }
+
+    private void BroadcastMinibossEvent(string eventType, string payloadJson)
+    {
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        if (network?.IsHost != true)
+            return;
+
+        var modeEvent = new ModeEventPayload
+        {
+            EventType = eventType,
+            PayloadJson = payloadJson
+        };
+        Error result = network.BroadcastModeEventJson(GamePayloadJson.Serialize(modeEvent));
+        if (result != Error.Ok)
+            GD.PushError($"PvPvE boss event synchronization failed: {result}.");
     }
 
     private void OnPeerJoined(long peerId)
@@ -383,6 +552,29 @@ public partial class PvPvEArenaController : Node3D
                 tied = false;
             }
             else if (Mathf.IsEqualApprox(_teamBossDamage[team], highestDamage))
+            {
+                tied = true;
+            }
+        }
+        return tied ? -1 : winner;
+    }
+
+    private int GetDamageWinner(float[] damageByTeam)
+    {
+        int winner = -1;
+        float highestDamage = -1.0f;
+        bool tied = false;
+        for (int team = 0; team < TeamCount; team++)
+        {
+            if (!_teamAlive[team])
+                continue;
+            if (damageByTeam[team] > highestDamage)
+            {
+                highestDamage = damageByTeam[team];
+                winner = team;
+                tied = false;
+            }
+            else if (Mathf.IsEqualApprox(damageByTeam[team], highestDamage))
             {
                 tied = true;
             }
