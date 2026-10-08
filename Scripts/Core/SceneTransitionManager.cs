@@ -15,15 +15,16 @@ namespace Sinerys.Vision.Core
 
     public partial class SceneTransitionManager : Node
     {
-        public static SceneTransitionManager Instance { get; private set; }
+        private static SceneTransitionManager? _instance;
+        public static SceneTransitionManager Instance =>
+            _instance ?? throw new System.InvalidOperationException("SceneTransitionManager is not initialized.");
 
-        private ColorRect _overlay;
-        private AnimationPlayer _animPlayer;
+        private ColorRect? _overlay;
         private bool _transitioning = false;
 
         public override void _Ready()
         {
-            Instance = this;
+            _instance = this;
             _overlay = new ColorRect
             {
                 Color = new Color(0, 0, 0, 0),
@@ -32,13 +33,17 @@ namespace Sinerys.Vision.Core
             _overlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(_overlay);
 
-            _animPlayer = new AnimationPlayer();
-            _overlay.AddChild(_animPlayer);
+            var animPlayer = new AnimationPlayer();
+            _overlay.AddChild(animPlayer);
             GD.Print("[SceneTransitionManager] Ready.");
         }
 
         public void TransitionTo(string scenePath, TransitionType type = TransitionType.FadeToBlack, float duration = 0.8f)
         {
+            if (_overlay == null)
+                throw new System.InvalidOperationException("Scene transition overlay is not initialized.");
+
+            ColorRect overlay = _overlay;
             if (_transitioning) return;
             _transitioning = true;
             GD.Print($"[SceneTransitionManager] Transition → {scenePath} ({type}, {duration}s)");
@@ -50,7 +55,7 @@ namespace Sinerys.Vision.Core
 
             tween.TweenMethod(Callable.From<float>((float alpha) =>
             {
-                _overlay.Color = new Color(0, 0, 0, alpha);
+                overlay.Color = new Color(0, 0, 0, alpha);
             }), 0.0f, 1.0f, halfDur);
 
             tween.TweenCallback(Callable.From(() =>
@@ -60,7 +65,7 @@ namespace Sinerys.Vision.Core
 
             tween.TweenMethod(Callable.From<float>((float alpha) =>
             {
-                _overlay.Color = new Color(0, 0, 0, alpha);
+                overlay.Color = new Color(0, 0, 0, alpha);
             }), 1.0f, 0.0f, halfDur);
 
             tween.TweenCallback(Callable.From(() =>

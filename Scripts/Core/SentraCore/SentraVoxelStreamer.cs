@@ -40,7 +40,7 @@ public partial class SentraVoxelStreamer : Node3D
 	public int ChunkApplyCellBudgetPerFrame { get; set; } = 768;
 
 	[Export]
-	public Material VoxelMaterial { get; set; }
+	public Material? VoxelMaterial { get; set; }
 
 	private struct ChunkBuildRecord
 	{
@@ -56,10 +56,10 @@ public partial class SentraVoxelStreamer : Node3D
 	private readonly long[] _activeSeeds = new long[ActiveChunkCapacity];
 	private readonly MultiMeshInstance3D[] _activeInstances = new MultiMeshInstance3D[ActiveChunkCapacity];
 
-	private Node _bridge;
-	private Node3D _chunksRoot;
+	private Node? _bridge;
+	private Node3D? _chunksRoot;
 	private Callable _bridgeRequestCallable;
-	private BoxMesh _voxelMesh;
+	private BoxMesh? _voxelMesh;
 	private Vector2I _requestedCenterChunk;
 	private long _requestedSeed;
 	private Vector2I _pendingCenterChunk;
@@ -79,7 +79,7 @@ public partial class SentraVoxelStreamer : Node3D
 	private bool _hasBuildResult;
 	private bool _chunkBuildStarted;
 	private volatile bool _shuttingDown;
-	private MultiMeshInstance3D _currentBuildInstance;
+	private MultiMeshInstance3D? _currentBuildInstance;
 
 	public int CurrentGeneration => _generation;
 	public bool WorkerBusy => _workerBusy;
@@ -279,7 +279,15 @@ public partial class SentraVoxelStreamer : Node3D
 
 	private void ApplyBuildBatch()
 	{
-		if (!_hasBuildResult || _completedGeneration != _generation) return;
+		if (!_hasBuildResult || _completedGeneration != _generation)
+			return;
+		if (_chunksRoot == null || _voxelMesh == null)
+		{
+			GD.PushError("SentraVoxelStreamer: cannot apply a build without a valid chunk root and voxel mesh.");
+			CancelMainThreadBuild();
+			return;
+		}
+
 		int remainingCells = ChunkApplyCellBudgetPerFrame;
 		bool startedChunkThisFrame = false;
 
@@ -295,7 +303,20 @@ public partial class SentraVoxelStreamer : Node3D
 			}
 
 			byte[] occupancy = _occupancyBuffers[_applyChunkIndex];
-			MultiMesh multimesh = _currentBuildInstance.Multimesh;
+			MultiMeshInstance3D? currentBuildInstance = _currentBuildInstance;
+			if (currentBuildInstance == null)
+			{
+				GD.PushError("SentraVoxelStreamer: current chunk instance was not prepared.");
+				CancelMainThreadBuild();
+				return;
+			}
+			MultiMesh? multimesh = currentBuildInstance.Multimesh;
+			if (multimesh == null)
+			{
+				GD.PushError("SentraVoxelStreamer: a chunk has no multimesh to populate.");
+				CancelMainThreadBuild();
+				return;
+			}
 			int inspected = 0;
 			while (_applyCellCursor < CellsPerChunk && inspected < remainingCells)
 			{
@@ -317,14 +338,14 @@ public partial class SentraVoxelStreamer : Node3D
 			remainingCells -= inspected;
 
 			if (_applyCellCursor < CellsPerChunk) return;
-			_currentBuildInstance.Visible = true;
+			currentBuildInstance.Visible = true;
 			EmitSignal(
 				SignalName.ChunkApplied,
 				_generation,
 				record.Coordinate.X,
 				record.Coordinate.Y,
 				record.PortalMask);
-			_currentBuildInstance = null;
+				_currentBuildInstance = null;
 			_applyChunkIndex++;
 			_applyCellCursor = 0;
 			_applyInstanceIndex = 0;
@@ -341,6 +362,10 @@ public partial class SentraVoxelStreamer : Node3D
 
 	private void PrepareChunkInstance(ChunkBuildRecord record)
 	{
+		if (_chunksRoot == null || _voxelMesh == null)
+			throw new InvalidOperationException(
+				"SentraVoxelStreamer: chunk root and voxel mesh must be initialized before preparing a chunk.");
+
 		int activeIndex = FindActiveChunk(record.Coordinate);
 		if (activeIndex < 0)
 		{
@@ -393,7 +418,7 @@ public partial class SentraVoxelStreamer : Node3D
 		_applyCellCursor = 0;
 		_applyInstanceIndex = 0;
 		_chunkBuildStarted = false;
-		if (GodotObject.IsInstanceValid(_currentBuildInstance))
+		if (_currentBuildInstance != null && GodotObject.IsInstanceValid(_currentBuildInstance))
 		{
 			int activeIndex = FindActiveInstance(_currentBuildInstance);
 			if (activeIndex >= 0)
@@ -401,7 +426,7 @@ public partial class SentraVoxelStreamer : Node3D
 			else
 				_currentBuildInstance.QueueFree();
 		}
-		_currentBuildInstance = null;
+			_currentBuildInstance = null;
 	}
 
 	private bool HasCompleteDesiredRegion()

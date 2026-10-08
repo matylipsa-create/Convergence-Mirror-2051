@@ -23,14 +23,14 @@ public partial class SentraShaderOrchestrator : Node
 		new Godot.Collections.Array<MeshInstance3D>();
 
 	[Export]
-	public Shader OutlineShader { get; set; }
+	public Shader? OutlineShader { get; set; }
 
 	[Export(PropertyHint.Range, "0.01,0.2,0.01")]
 	public float OutlineWidth { get; set; } = 0.018f;
 
-	private SentraCoreEngine _sentraCore;
-	private Node _mantisPostProcess;
-	private SentraOrchestratorBridge _orchestratorBridge;
+	private SentraCoreEngine? _sentraCore;
+	private Node? _mantisPostProcess;
+	private SentraOrchestratorBridge? _orchestratorBridge;
 	private Callable _globalTensionCallable;
 	private float _lastTension = -1f;
 

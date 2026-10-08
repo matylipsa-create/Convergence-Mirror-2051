@@ -21,7 +21,7 @@ public partial class SentraVoxelBridge : Node
     [Export]
     public NodePath StreamerPath { get; set; } = new NodePath("../SentraVoxelStreamer");
 
-    private SentraVoxelStreamer _streamer;
+    private SentraVoxelStreamer? _streamer;
     private Callable _chunkAppliedCallable;
     private Callable _snapshotCompletedCallable;
     private Callable _buildFailedCallable;
@@ -94,6 +94,12 @@ public partial class SentraVoxelBridge : Node
     private void ConnectStreamerSignal(string signalName, Callable callable)
     {
         StringName signal = new StringName(signalName);
+        if (_streamer == null || !GodotObject.IsInstanceValid(_streamer))
+        {
+            GD.PushError($"SentraVoxelBridge: cannot connect '{signalName}' without a valid streamer.");
+            return;
+        }
+
         Error result = _streamer.Connect(signal, callable);
         if (result != Error.Ok)
             GD.PushError($"SentraVoxelBridge: failed to connect streamer signal '{signalName}': {result}.");

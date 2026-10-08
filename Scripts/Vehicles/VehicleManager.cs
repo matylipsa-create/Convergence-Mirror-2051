@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 
 namespace Sinerys.Vision.Vehicles;
@@ -260,7 +261,17 @@ public partial class VehicleManager : Node
             return;
         }
 
-        global.MissionCompleted(global.CurrentMissionIndex);
+        bool campaignNodeHandled = CampaignManager.Instance.CompleteSelectedVehicleBonusNode(success);
+        if (success && !campaignNodeHandled)
+        {
+            global.MissionCompleted(global.CurrentMissionIndex);
+        }
+        else
+        {
+            global.SetMode(GameMode.FFTCampaign);
+            global.SetState(GameState.CampaignMap);
+        }
+
         SceneTransitionManager.Instance?.TransitionToCampaignMap();
     }
 

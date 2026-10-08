@@ -33,8 +33,8 @@ public partial class SentraWeaponBridge : Node3D
     [Export]
     public bool AutomaticFire { get; set; } = true;
 
-    private RayCast3D _ray;
-    private StringName _fireAction;
+    private RayCast3D? _ray;
+    private StringName _fireAction = new StringName("fire");
     private float _shotCooldown;
 
     public override void _Ready()
@@ -91,8 +91,8 @@ public partial class SentraWeaponBridge : Node3D
             return true;
         }
 
-        GodotObject collider = _ray.GetCollider();
-        Node target = collider as Node;
+        GodotObject? collider = _ray.GetCollider();
+        Node? target = collider as Node;
         Vector3 position = _ray.GetCollisionPoint();
         Vector3 normal = _ray.GetCollisionNormal();
         float dealt = ResolveDamage(target, sourceId);
@@ -112,7 +112,7 @@ public partial class SentraWeaponBridge : Node3D
         return true;
     }
 
-    private float ResolveDamage(Node target, long sourceId)
+    private float ResolveDamage(Node? target, long sourceId)
     {
         for (int depth = 0; target != null && depth < 5; depth++, target = target.GetParent())
         {

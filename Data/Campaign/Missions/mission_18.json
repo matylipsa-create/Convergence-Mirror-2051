@@ -30,7 +30,7 @@
     "vehicleReward":  "vehicle_interdimensional",
     "waveCount":  3,
     "weather":  "rift_storm",
-    "description":  "El Rift Runner puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
+    "description":  "El vehículo interdimensional puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
     "missionId":  "mission_18",
     "rewards":  {
                     "currency":  530,

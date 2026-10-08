@@ -61,7 +61,7 @@ public partial class PerceptionFieldProcessor : Node
 	private volatile bool _shuttingDown;
 	private int _pendingSlot;
 
-	internal event Action<PerceptionBatchView> BatchReady;
+	internal event Action<PerceptionBatchView>? BatchReady;
 
 	public int Generation => _generation;
 	public int DroppedInputSamples { get; private set; }

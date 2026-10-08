@@ -30,7 +30,9 @@ namespace Sinerys.Vision.Combat
 
     public partial class CombatManager : Node
     {
-        public static CombatManager Instance { get; private set; }
+        private static CombatManager? _instance;
+        public static CombatManager Instance =>
+            _instance ?? throw new System.InvalidOperationException("CombatManager is not initialized.");
 
         [Signal] public delegate void PhaseChangedEventHandler(int phase);
         [Signal] public delegate void WaveStartedEventHandler(int waveNumber, int enemyCount);
@@ -54,7 +56,7 @@ namespace Sinerys.Vision.Combat
 
         public override void _Ready()
         {
-            Instance = this;
+            _instance = this;
             GlobalManager.Instance.StateChanged += OnStateChanged;
             GD.Print("[CombatManager] Ready — Serious Sam-style portal combat system.");
         }

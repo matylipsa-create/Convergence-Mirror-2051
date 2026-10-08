@@ -1271,7 +1271,7 @@
                          "weather":  "rift_storm",
                          "mapX":  2410,
                          "reward":  "mission_18_rewards",
-                         "description":  "El Rift Runner puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
+                         "description":  "El vehículo interdimensional puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
                          "vehicleType":  "vehicle_interdimensional",
                          "isUnlocked":  false,
                          "mapScene":  "",

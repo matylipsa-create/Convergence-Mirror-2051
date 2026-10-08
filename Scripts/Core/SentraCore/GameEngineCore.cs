@@ -2,8 +2,8 @@ using Godot;
 
 public partial class GameEngineCore : Node
 {
-    private StrategicParadoxDirector paradoxDirector;
-    private MultiversalDriftManager multiversalManager;
+    private StrategicParadoxDirector? paradoxDirector;
+    private MultiversalDriftManager? multiversalManager;
     private bool isRunning = false;
 
     public override void _Ready()

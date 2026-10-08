@@ -13,7 +13,7 @@
     "speed": 84,
     "shield": 58
   },
-  "name": "Aerial Hover",
+  "name": "Hovercraft",
   "type": "hover",
   "customization": {
     "colorPrimary": "#67AFC7",

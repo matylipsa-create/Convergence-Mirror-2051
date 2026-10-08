@@ -26,10 +26,10 @@ public partial class CrisisThreatDirector : Node
     [Export(PropertyHint.Range, "0,1,0.01")]
     public float CriticalThreshold { get; set; } = 0.68f;
 
-    internal event Action<CrisisSnapshot> SnapshotChanged;
-    internal event Action<ThreatDirective> DirectiveIssued;
+    internal event Action<CrisisSnapshot>? SnapshotChanged;
+    internal event Action<ThreatDirective>? DirectiveIssued;
 
-    private SentraCoreEngine _engine;
+    private SentraCoreEngine? _engine;
     private PlayerTelemetry _playerTelemetry =
         new PlayerTelemetry(Vector3.Zero, 1f, 0f, 0f, 0f, 0f, 0f, 0);
     private double _updateAccumulator;

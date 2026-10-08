@@ -24,7 +24,9 @@ namespace Sinerys.Vision.Campaign
 
     public partial class CampaignManager : Node
     {
-        public static CampaignManager Instance { get; private set; }
+        private static CampaignManager? _instance;
+        public static CampaignManager Instance =>
+            _instance ?? throw new System.InvalidOperationException("CampaignManager is not initialized.");
 
         [Signal] public delegate void NodeSelectedEventHandler(int nodeId);
         [Signal] public delegate void CampaignProgressEventHandler(int completed, int total);
@@ -33,10 +35,11 @@ namespace Sinerys.Vision.Campaign
 
         public Godot.Collections.Dictionary<int, CampaignNode> Nodes { get; private set; } = new();
         public int CurrentNodeId { get; private set; } = 0;
+        private bool _vehicleBonusNodeActive;
 
         public override void _Ready()
         {
-            Instance = this;
+            _instance = this;
             BuildCampaignMap();
             GD.Print($"[CampaignManager] FFT-style map built — {Nodes.Count} nodes.");
             EmitSignal(SignalName.MapReady);
@@ -179,13 +182,13 @@ namespace Sinerys.Vision.Campaign
                     StartCampaignMission(node);
                     break;
                 case CampaignNodeType.VehicleBonus:
-                    CompleteOptionalNode(node);
+                    _vehicleBonusNodeActive = true;
                     VehicleManager.Instance?.SetReturnToShelterAfterStage(false);
                     GlobalManager.Instance.StartVehicleBonus();
                     SceneTransitionManager.Instance.TransitionToVehicleBonus();
                     break;
                 case CampaignNodeType.InterdimensionalRun:
-                    CompleteOptionalNode(node);
+                    _vehicleBonusNodeActive = true;
                     VehicleManager.Instance?.TrySelectVehicle("vehicle_interdimensional");
                     VehicleManager.Instance?.SetReturnToShelterAfterStage(false);
                     GlobalManager.Instance.StartInterdimensionalRun();
@@ -233,6 +236,26 @@ namespace Sinerys.Vision.Campaign
 
             CompleteMapNode(node);
             GD.Print($"[CampaignManager] Node {node.Id} completed — {node.Name}.");
+        }
+
+        public bool CompleteSelectedVehicleBonusNode(bool success)
+        {
+            if (!_vehicleBonusNodeActive)
+                return false;
+
+            _vehicleBonusNodeActive = false;
+            CampaignNode? node = GetNode(CurrentNodeId);
+            if (node is null ||
+                node.Type is not (CampaignNodeType.VehicleBonus or CampaignNodeType.InterdimensionalRun))
+            {
+                GD.PushError("[CampaignManager] Active vehicle bonus node is missing or has the wrong type.");
+                return true;
+            }
+
+            if (success)
+                CompleteOptionalNode(node);
+
+            return true;
         }
 
         private void StartCampaignMission(CampaignNode node)

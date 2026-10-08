@@ -41,17 +41,17 @@ public partial class FirstPersonController : CharacterBody3D
 	[Export] public string DodgeAction { get; set; } = "dodge";
 	[Export] public string AttackAction { get; set; } = "attack";
 
-	private Camera3D _camera;
-	private RayCast3D _attackRay;
-	private SentraCoreEngine _sentraCore;
+	private Camera3D? _camera;
+	private RayCast3D? _attackRay;
+	private SentraCoreEngine? _sentraCore;
 	private GameplayMovementState _movementState;
-	private StringName _moveLeft;
-	private StringName _moveRight;
-	private StringName _moveForward;
-	private StringName _moveBack;
-	private StringName _sprint;
-	private StringName _dodge;
-	private StringName _attack;
+	private StringName _moveLeft = new StringName("ui_left");
+	private StringName _moveRight = new StringName("ui_right");
+	private StringName _moveForward = new StringName("ui_up");
+	private StringName _moveBack = new StringName("ui_down");
+	private StringName _sprint = new StringName("sprint");
+	private StringName _dodge = new StringName("dodge");
+	private StringName _attack = new StringName("attack");
 	private float _rotationX;
 	private float _gravity;
 	private float _dodgeTimer;
@@ -299,16 +299,16 @@ public partial class FirstPersonController : CharacterBody3D
 		_attackRay.TargetPosition = new Vector3(0f, 0f, -AttackRange);
 		_attackRay.Enabled = true;
 		_attackRay.ForceRaycastUpdate();
-		GodotObject collider = _attackRay.IsColliding()
+		GodotObject? collider = _attackRay.IsColliding()
 			? _attackRay.GetCollider()
 			: null;
 		_attackRay.Enabled = false;
 		if (collider == null) return;
 
-		IDamageable damageable = FindDamageable(collider as Node);
+		IDamageable? damageable = FindDamageable(collider as Node);
 		if (damageable == null) return;
 
-		Node targetNode = collider as Node;
+		Node? targetNode = collider as Node;
 		float dealt = damageable.ApplyDamage(
 			AttackDamage,
 			unchecked((long)GetInstanceId()));
@@ -321,9 +321,9 @@ public partial class FirstPersonController : CharacterBody3D
 			dealt);
 	}
 
-	private static IDamageable FindDamageable(Node node)
+	private static IDamageable? FindDamageable(Node? node)
 	{
-		Node current = node;
+		Node? current = node;
 		for (int depth = 0; current != null && depth < 5; depth++)
 		{
 			if (current is IDamageable damageable) return damageable;

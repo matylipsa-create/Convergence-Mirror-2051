@@ -71,7 +71,7 @@ namespace Sinerys.Vision.Core
 
     public partial class JSONSyncManager : Node
     {
-        public static JSONSyncManager Instance { get; private set; }
+        public static JSONSyncManager? Instance { get; private set; }
 
         private string _jsonPath = "res://Data/Json/campaign.json";
         private string _configPath = "res://Data/Configs/";

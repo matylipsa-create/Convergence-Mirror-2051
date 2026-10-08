@@ -14,7 +14,7 @@ public partial class PlayerBehaviorAnalyzer : Node
         float exploration,
         int sequence);
 
-    internal event Action<PlayerBehaviorProfile> ProfileChanged;
+    internal event Action<PlayerBehaviorProfile>? ProfileChanged;
 
     private float _movementDistance;
     private float _damageTaken;
