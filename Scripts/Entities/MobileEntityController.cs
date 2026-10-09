@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -41,6 +42,11 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver
 	private float _perceptionTimer;
 	private float _attackTimer;
 	private float _gravity;
+	private Node.ProcessModeEnum _poolProcessMode;
+	private uint _poolCollisionLayer;
+	private uint _poolCollisionMask;
+
+	internal Action<MobileEntityController>? PoolReturnHandler { get; set; }
 
 	public float Health => _health;
 	public float MaxHealth => _maxHealth;
@@ -56,6 +62,9 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver
 	{
 		AttackRequested += OnAttackRequested;
 		_gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
+		_poolProcessMode = ProcessMode;
+		_poolCollisionLayer = CollisionLayer;
+		_poolCollisionMask = CollisionMask;
 		ApplyProfile();
 		AddToGroup("SynerisMobileUnits");
 		AddToGroup($"SynerisKind:{Profile?.Kind.ToString() ?? "Unspecified"}");
@@ -134,13 +143,36 @@ public partial class MobileEntityController : CharacterBody3D, IDamageReceiver
 		if (_health <= 0.0f)
 		{
 			EmitSignal(SignalName.Destroyed);
-			QueueFree();
+			if (PoolReturnHandler is { } returnToPool)
+				returnToPool(this);
+			else
+				QueueFree();
 		}
 	}
 
 	public void ApplyImpulse(Vector3 impulse)
 	{
 		Velocity += impulse;
+	}
+
+	internal void ResetForPool()
+	{
+		_health = _maxHealth;
+		Velocity = Vector3.Zero;
+		_attackTimer = 0.0f;
+		_perceptionTimer = 0.0f;
+		Target = null;
+		TargetDistanceSquared = float.PositiveInfinity;
+		ApplyProfile();
+		RefreshTarget();
+	}
+
+	internal void SetPoolActive(bool active)
+	{
+		Visible = active;
+		ProcessMode = active ? _poolProcessMode : Node.ProcessModeEnum.Disabled;
+		SetDeferred("collision_layer", active ? _poolCollisionLayer : 0u);
+		SetDeferred("collision_mask", active ? _poolCollisionMask : 0u);
 	}
 
 	protected virtual Vector3 GetDesiredDirection()

@@ -257,6 +257,39 @@ public static class SentraFastMath
         return IsFinite(value.X) && IsFinite(value.Y) && IsFinite(value.Z);
     }
 
+    /// <summary>Golden ratio φ = (1 + √5) / 2 ≈ 1.6180339887.</summary>
+    public const float GoldenRatio = 1.6180339887f;
+
+    /// <summary>1/φ ≈ 0.6180339887 — used for proportional segment shrinking.</summary>
+    public const float InverseGoldenRatio = 0.6180339887f;
+
+    /// <summary>φ² = φ + 1 ≈ 2.6180339887.</summary>
+    public const float GoldenRatioSquared = 2.6180339887f;
+
+    /// <summary>
+    /// Golden-angle step in radians: 2π(1 − 1/φ) ≈ 2.39996323 rad.
+    /// Each successive joint on the spiral is rotated by this angle around the chain axis.
+    /// </summary>
+    public const float GoldenAngle = 2.39996323f;
+
+    /// <summary>
+    /// Fibonacci number for index n (n ≥ 0). Used for spiral radius scaling.
+    /// F(0)=0, F(1)=1, F(2)=1, F(3)=2, F(4)=3, F(5)=5, F(6)=8, F(7)=13, F(8)=21 …
+    /// </summary>
+    public static int Fibonacci(int n)
+    {
+        if (n <= 0) return 0;
+        if (n <= 2) return 1;
+        int a = 1, b = 1;
+        for (int i = 3; i <= n; i++)
+        {
+            int c = a + b;
+            a = b;
+            b = c;
+        }
+        return b;
+    }
+
     private static bool IsFinite(float value)
     {
         return !float.IsNaN(value) && !float.IsInfinity(value);

@@ -59,6 +59,7 @@ public partial class EnemySpawner : Node3D
     private int _pendingSpawns;
     private float _spawnTimer;
     private bool _loadRequested;
+    private int _uniqueEnemyTypeCount = 1;
 
     public override void _Ready()
     {
@@ -105,6 +106,8 @@ public partial class EnemySpawner : Node3D
 
                 EnemyPool[index] = enemyId;
             }
+
+            _uniqueEnemyTypeCount = CountUniqueEnemyTypes();
         }
         else if (string.IsNullOrWhiteSpace(EnemyScenePath) ||
                  !ResourceLoader.Exists(EnemyScenePath, "PackedScene"))
@@ -311,12 +314,12 @@ public partial class EnemySpawner : Node3D
             () => CreatePooledEnemy(enemyId),
             enemy => OnEnemyAcquired(enemy, leasedEnemy => pool!.Release(leasedEnemy)),
             OnEnemyReleased,
-            maxRetained: Math.Max(0, MaximumPooledEnemies / GetUniqueEnemyTypeCount()));
+            maxRetained: Math.Max(0, MaximumPooledEnemies / _uniqueEnemyTypeCount));
         _typedEnemyPools.Add(enemyId, pool);
         return pool;
     }
 
-    private int GetUniqueEnemyTypeCount()
+    private int CountUniqueEnemyTypes()
     {
         var uniqueTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string enemyId in EnemyPool)

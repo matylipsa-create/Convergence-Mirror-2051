@@ -71,7 +71,7 @@ public partial class IKChainTestRunner : Node
         Assert(_threeSegmentChain.JointCount == 4, "Three segments must expose four joints.");
         Assert(
             _threeSegmentChain.GetJointGlobalPosition(3).DistanceTo(target) < 0.03f,
-            "Three-segment FABRIK chain did not reach its target.");
+            "Three-segment golden-spiral chain did not reach its target.");
     }
 
     private void TestEightSegmentsLagTarget()
