@@ -75,11 +75,20 @@ public sealed class ObjectPool<T> where T : Node
 
     public void ReleaseAll()
     {
-        var activeItems = new T[_leased.Count];
-        _leased.CopyTo(activeItems);
-        foreach (T item in activeItems)
+        _releaseBuffer ??= new T[4];
+        if (_leased.Count > _releaseBuffer.Length)
+            _releaseBuffer = new T[_leased.Count];
+
+        _leased.CopyTo(_releaseBuffer);
+        for (int i = 0; i < _leased.Count; i++)
+        {
+            T item = _releaseBuffer[i];
+            _releaseBuffer[i] = default!;
             Release(item);
+        }
     }
+
+    private T[]? _releaseBuffer;
 
     public void ClearAvailable()
     {

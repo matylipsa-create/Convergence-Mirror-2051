@@ -1,0 +1,10 @@
+{
+  "name": "can-you-survive",
+  "version": "1.0.0",
+  "description": "Godot 4.7 / C# high-performance survival game — point-line renderer, golden-spiral IK, object-pooled spawning",
+  "private": true,
+  "scripts": {
+    "build": "echo \"This is a Godot C# project. Build with: dotnet build ConquerOfDarkness.csproj\""
+  },
+  "license": "UNLICENSED"
+}
