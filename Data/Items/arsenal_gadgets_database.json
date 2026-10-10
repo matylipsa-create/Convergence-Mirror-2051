@@ -1,0 +1,31 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/arsenal_gadgets.schema.json",
+  "version": "1.0.0",
+  "gadgets": [
+    {
+      "id": "gadget_barricade",
+      "name": "Field Barricade",
+      "deployment_id": "barricade"
+    },
+    {
+      "id": "gadget_proximity_mine",
+      "name": "Proximity Mine",
+      "deployment_id": "mine"
+    },
+    {
+      "id": "gadget_auto_turret",
+      "name": "Automated Turret",
+      "deployment_id": "turret"
+    },
+    {
+      "id": "gadget_euclidean_anchor",
+      "name": "Euclidean Anchor",
+      "deployment_id": "euclidean_anchor"
+    },
+    {
+      "id": "gadget_emp_turret",
+      "name": "EMP Turret",
+      "deployment_id": "emp_turret"
+    }
+  ]
+}

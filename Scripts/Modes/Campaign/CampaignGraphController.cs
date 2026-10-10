@@ -8,6 +8,7 @@ using ConquerOfDarkness;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Visuals.PointLineSystem;
+using ConquerOfDarkness.UI;
 
 namespace Sinerys.Vision.Modes.Campaign;
 
@@ -31,6 +32,9 @@ public partial class CampaignGraphController : Node3D
     private Label? _statusLabel;
     private CampaignManager? _campaignManager;
     private DataMasterLoader? _dataMaster;
+    private TacticalRadarMapUI? _tacticalRadar;
+    private ArsenalCatalog? _arsenalCatalog;
+    private PlayerController? _player;
 
     [Signal]
     public delegate void NodeSelectedEventHandler(int nodeId);
@@ -48,6 +52,7 @@ public partial class CampaignGraphController : Node3D
 
         _dataMaster = new DataMasterLoader();
         _dataMaster.LoadAllGameSystems();
+        _arsenalCatalog = ArsenalCatalog.Load();
         _pointRenderer = GetNodeOrNull<PointCloudRenderer>(PointRendererPath);
         _lineRenderer = GetNodeOrNull<LineChainRenderer>(LineRendererPath);
         _nodesContainer = GetNodeOrNull<Node3D>("CampaignNodes");
@@ -59,6 +64,27 @@ public partial class CampaignGraphController : Node3D
             throw new InvalidOperationException(
                 "CampaignGraph scene is missing a required renderer, container, camera, or status label.");
         }
+
+        CanvasLayer interfaceLayer = GetNode<CanvasLayer>("Interface");
+        _tacticalRadar = new TacticalRadarMapUI
+        {
+            Name = "TacticalRadarMapUI",
+            AnchorLeft = 1.0f,
+            AnchorTop = 1.0f,
+            AnchorRight = 1.0f,
+            AnchorBottom = 1.0f,
+            OffsetLeft = -356.0f,
+            OffsetTop = -348.0f,
+            OffsetRight = -16.0f,
+            OffsetBottom = -16.0f,
+            ZIndex = 10
+        };
+        _tacticalRadar.EntrySelected += OnRadarEntrySelected;
+        interfaceLayer.AddChild(_tacticalRadar);
+        _player = GetTree().GetFirstNodeInGroup("Player") as PlayerController;
+        if (_player is not null)
+            _player.MentalStabilityChanged += OnMentalStabilityChanged;
+        _tacticalRadar.Initialize(_dataMaster, GetOperatorMentalStability());
 
         _campaignManager.CampaignMapUpdated += RefreshGraph;
         _campaignManager.MapReady += RefreshGraph;
@@ -72,6 +98,10 @@ public partial class CampaignGraphController : Node3D
             _campaignManager.CampaignMapUpdated -= RefreshGraph;
             _campaignManager.MapReady -= RefreshGraph;
         }
+        if (_tacticalRadar is not null)
+            _tacticalRadar.EntrySelected -= OnRadarEntrySelected;
+        if (_player is not null && GodotObject.IsInstanceValid(_player))
+            _player.MentalStabilityChanged -= OnMentalStabilityChanged;
     }
 
     public void SelectNode(int nodeId)
@@ -111,6 +141,52 @@ public partial class CampaignGraphController : Node3D
             _statusLabel.Text =
                 $"CAMPAIGN  {completedCount}/{nodes.Count} complete\nSelect an unlocked node";
         }
+        _tacticalRadar?.Refresh(GetOperatorMentalStability());
+    }
+
+    public IReadOnlyList<OperatorArsenalLoadout> BuildEcoOneLoadout(
+        IReadOnlyList<string> operatorIds,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> assignments) =>
+        (_arsenalCatalog
+            ?? throw new InvalidOperationException("Campaign arsenal catalog is not initialized."))
+            .BuildEcoOneLoadout(operatorIds, assignments);
+
+    private float GetOperatorMentalStability() =>
+        _player is { } player && GodotObject.IsInstanceValid(player)
+            ? player.MentalStability
+            : 1.0f;
+
+    private void OnMentalStabilityChanged(float stability) =>
+        _tacticalRadar?.Refresh(stability);
+
+    private void OnRadarEntrySelected(string entryId, bool isSubBreach)
+    {
+        if (_statusLabel is null || _dataMaster is null)
+            return;
+
+        string entryName;
+        if (isSubBreach)
+        {
+            DynamicSubBreach? breach = _dataMaster.Continent.DynamicSubBreaches.Nodes.Find(
+                candidate => string.Equals(
+                    candidate.SubBreachId,
+                    entryId,
+                    StringComparison.OrdinalIgnoreCase));
+            entryName = breach?.Title ?? entryId;
+        }
+        else
+        {
+            ContinentCampaignNode? node = _dataMaster.Continent.CampaignNodes.Find(
+                candidate => string.Equals(
+                    candidate.NodeId,
+                    entryId,
+                    StringComparison.OrdinalIgnoreCase));
+            entryName = node?.Title ?? entryId;
+        }
+
+        _statusLabel.Text =
+            $"{entryName}\n" +
+            $"Estimated nearby horde: {_tacticalRadar?.EstimatedNearbyHordeUnits ?? 0} units";
     }
 
     public static PointLineData ConvertNodesToPointLineData(IReadOnlyList<CampaignNode> nodes)

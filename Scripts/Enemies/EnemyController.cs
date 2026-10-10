@@ -420,7 +420,16 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 				: aggression < 0.8f
 					? 0.75f
 					: 1.0f;
-			receiver.ApplyDamage(AttackDamage * damageMultiplier);
+			float damage = AttackDamage * damageMultiplier;
+			if (target is PlayerController player && GetMeta(
+					"SonicDistortionActive", false).AsBool())
+			{
+				player.ApplySonicSanityDrain(damage);
+			}
+			else
+			{
+				receiver.ApplyDamage(damage);
+			}
 			damagedTargets.Add(target);
 		}
 

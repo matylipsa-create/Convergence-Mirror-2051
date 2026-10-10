@@ -16,6 +16,18 @@ public sealed class DataMasterLoader
     public NpcPopulationCatalog Population { get; private set; } = null!;
     public WorldStateLedger WorldState { get; private set; } = null!;
     private CampaignContinentCatalog _continents = null!;
+    public CampaignContinentCatalog Continents
+    {
+        get
+        {
+            EnsureLoaded();
+            return _continents;
+        }
+    }
+
+    public bool IsLoaded => Aberrations is not null && Continent is not null &&
+                            Population is not null && WorldState is not null &&
+                            _continents is not null;
 
     public void LoadAllGameSystems(
         string aberrationsPath = DefaultAberrationsPath,
