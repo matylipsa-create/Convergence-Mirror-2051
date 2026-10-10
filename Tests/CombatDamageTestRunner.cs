@@ -18,12 +18,14 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Player death signal is emitted only once", TestPlayerDiesOnce);
         RunTest("Mitigation item catalog loads all equipment and consumables", TestMitigationCatalog);
         RunTest("ARS armor mitigates physical damage and activates STF at low health", TestArmorMitigationAndStf);
+        RunTest("RMM Juggernaut protects impact and resists horde knockback", TestRmmJuggernaut);
         RunTest("Blackout helmet prevents sonic sanity drain", TestSonicImmunity);
         RunTest("Food buffs expire and affect player stats", TestFoodBuffDuration);
         RunTest("Paranoia gambit raises critical chance while fractured", TestParanoiaCriticalChance);
         RunTest("Imaginary stability increases incoming damage by 25 percent", TestImaginaryDamagePenalty);
         RunTest("Moral veto blocks friendly fire and consumes granted adrenaline", TestMoralVeto);
         RunTest("Arsenal catalogs classify source items and build a four-operator loadout", TestArsenalCatalog);
+        RunTest("Specialized catalogs validate and link all four data sources", TestSpecializedCatalogs);
         RunTest("Swarm manager enforces boss, elite, and nearby horde limits", TestSwarmDensityLimits);
         RunTest("Breach director adapts pressure and distortion to stability", TestBreachDirector);
 
@@ -107,7 +109,7 @@ public partial class CombatDamageTestRunner : Node
     {
         MitigationItemCatalog catalog = MitigationItemCatalog.Load();
         AssertEqual(4, catalog.ConsumableCount, "Consumable item count");
-        AssertEqual(2, catalog.EquipmentCount, "Equipment item count");
+        AssertEqual(3, catalog.EquipmentCount, "Equipment item count");
     }
 
     private static void TestArmorMitigationAndStf()
@@ -133,6 +135,31 @@ public partial class CombatDamageTestRunner : Node
         armor.AdvanceTime(3.1f);
         if (armor.IsStfSolidified)
             throw new InvalidOperationException("STF did not expire after its configured duration.");
+    }
+
+    private void TestRmmJuggernaut()
+    {
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        float originalSpeed = player.CurrentMovementSpeed;
+        player.EquipEquipment("armor_rmm_juggernaut");
+        AssertEqual(originalSpeed * 0.8f, player.CurrentMovementSpeed, "Juggernaut equipped movement speed");
+        player.ApplyHordeKnockback(Vector3.One);
+        AssertEqual(0.0f, player.Velocity.Length(), "Juggernaut horde knockback immunity");
+
+        MitigationItemCatalog catalog = MitigationItemCatalog.Load();
+        EquipmentItem juggernaut = catalog.CreateEquipmentRuntimeInstance("armor_rmm_juggernaut");
+        var stats = new OperatorStats { MaxHealth = 100.0f, CurrentHealth = 100.0f };
+        float impactDamage = CombatMitigationEngine.CalculateFinalDamage(
+            100.0f,
+            CombatDamageTypes.Physical,
+            stats,
+            juggernaut,
+            new ConsumableBuffs(),
+            1.0f);
+        AssertEqual(20.0f, impactDamage, "Juggernaut impact damage after 80% absorption");
+        AssertEqual(0.8f, juggernaut.MovementSpeedMultiplier, "Juggernaut movement multiplier");
+        if (!juggernaut.HordeKnockbackImmunity)
+            throw new InvalidOperationException("Juggernaut does not provide horde knockback immunity.");
     }
 
     private static void TestSonicImmunity()
@@ -226,7 +253,7 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(10, catalog.WeaponCount, "Weapon count from source catalog");
         AssertEqual(5, catalog.GadgetCount, "Deployable gadget count");
         AssertEqual(4, catalog.ConsumableCount, "Consumable count from mitigation catalog");
-        AssertEqual(2, catalog.ArsArmorCount, "ARS equipment count");
+        AssertEqual(3, catalog.ArsArmorCount, "ARS equipment count");
 
         string[] operators = { "eco1-1", "eco1-2", "eco1-3", "eco1-4" };
         var assignments = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
@@ -258,7 +285,28 @@ public partial class CombatDamageTestRunner : Node
             manager.RegisterSpawn(EnemyCategory.Horde);
         if (manager.CanSpawnEnemy(EnemyCategory.Horde))
             throw new InvalidOperationException("Swarm manager exceeded the nearby horde cap.");
-        AssertEqual(64, manager.ActiveScreenUnitCount, "Tracked active screen units");
+        AssertEqual(60, manager.ActiveNearbyHordeCount, "Tracked nearby horde units");
+
+        for (int index = 0; index < 236; index++)
+            manager.RegisterSpawn(EnemyCategory.Horde, isNearby: false);
+        AssertEqual(300, manager.ActiveScreenUnitCount, "Tracked active screen units");
+        if (manager.CanSpawnEnemy(EnemyCategory.Horde, isNearby: false))
+            throw new InvalidOperationException("Swarm manager exceeded the total screen-unit cap.");
+    }
+
+    private void TestSpecializedCatalogs()
+    {
+        var campaignData = new DataMasterLoader();
+        campaignData.LoadAllGameSystems();
+        SpecializedGameData data =
+            new SpecializedDataMasterLoader().LoadAll(campaignData.Continent);
+        AssertEqual(10, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
+        AssertEqual(5, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
+        AssertEqual(4, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
+        AssertEqual(3, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
+        AssertEqual(2, data.TacticalRadar.Routes.Count, "Tactical radar route count");
+        AssertEqual(300, data.BreachDirectorRules.MaximumScreenUnits, "Configured swarm screen cap");
+        AssertEqual(3.0f, data.FluidSwarm.CohesionSpeed, "Configured swarm cohesion speed");
     }
 
     private static void TestBreachDirector()

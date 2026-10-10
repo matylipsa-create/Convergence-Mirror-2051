@@ -71,6 +71,13 @@ public sealed class MitigationItemCatalog
         return _equipment.TryGetValue(id, out item);
     }
 
+    public EquipmentItem CreateEquipmentRuntimeInstance(string id)
+    {
+        if (!TryGetEquipment(id, out EquipmentItem? item) || item is null)
+            throw new KeyNotFoundException($"Equipment '{id}' is not present in the mitigation catalog.");
+        return item.CreateRuntimeInstance();
+    }
+
     private sealed class MitigationItemDocument
     {
         [JsonPropertyName("version")]

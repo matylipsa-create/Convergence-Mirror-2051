@@ -66,9 +66,9 @@ public static class CombatMitigationEngine
         float mitigation = damageType switch
         {
             _ when IsDamageType(damageType, CombatDamageTypes.Physical) =>
-                armor?.BallisticProtection ?? 0.0f,
+                Mathf.Max(armor?.BallisticProtection ?? 0.0f, armor?.ImpactProtection ?? 0.0f),
             _ when IsDamageType(damageType, CombatDamageTypes.Slash) =>
-                armor?.SlashProtection ?? 0.0f,
+                Mathf.Max(armor?.SlashProtection ?? 0.0f, armor?.ImpactProtection ?? 0.0f),
             _ when IsDamageType(damageType, CombatDamageTypes.Quantum) =>
                 CombineResistance(
                     CombineResistance(stats.QuantumDamageResistance, armor?.QuantumResistance ?? 0.0f),
@@ -107,7 +107,7 @@ public static class CombatMitigationEngine
                 stats.MaxHealth,
                 Mathf.Max(0.0f, stats.CurrentHealth - finalDamage)))
         {
-            GD.Print($"[CombatMitigationEngine] STF solidified ({armor.StfDurationSeconds:F1}s).");
+            GD.Print($"[CombatMitigationEngine] RMM STF solidified ({armor.StfDurationSeconds:F1}s).");
         }
 
         if (physicalDamage && armor is { StfRemainingSeconds: > 0.0f })

@@ -78,6 +78,10 @@ public partial class ProjectileController : Node3D
             return;
         }
 
+        _direction = BreachAnomalyEffects.Instance?.CurveProjectileDirection(
+            GlobalPosition,
+            _direction,
+            (float)delta) ?? _direction;
         Vector3 nextPosition = GlobalPosition + _direction * Speed * (float)delta;
         PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
             _previousPosition, nextPosition, CollisionMask);

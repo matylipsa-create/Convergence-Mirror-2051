@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Data.DTOs;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Visuals.PointLineSystem;
@@ -32,6 +33,7 @@ public partial class CampaignGraphController : Node3D
     private Label? _statusLabel;
     private CampaignManager? _campaignManager;
     private DataMasterLoader? _dataMaster;
+    private SpecializedGameData? _specializedData;
     private TacticalRadarMapUI? _tacticalRadar;
     private ArsenalCatalog? _arsenalCatalog;
     private PlayerController? _player;
@@ -52,7 +54,16 @@ public partial class CampaignGraphController : Node3D
 
         _dataMaster = new DataMasterLoader();
         _dataMaster.LoadAllGameSystems();
-        _arsenalCatalog = ArsenalCatalog.Load();
+        _specializedData = new SpecializedDataMasterLoader().LoadAll(_dataMaster.Continent);
+        if (!string.Equals(
+                _specializedData.TacticalRadar.ContinentId,
+                _dataMaster.Continent.ContinentId,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(
+                "Tactical radar configuration does not match the loaded campaign continent.");
+        }
+        _arsenalCatalog = _specializedData.ArsenalCatalog;
         _pointRenderer = GetNodeOrNull<PointCloudRenderer>(PointRendererPath);
         _lineRenderer = GetNodeOrNull<LineChainRenderer>(LineRendererPath);
         _nodesContainer = GetNodeOrNull<Node3D>("CampaignNodes");
@@ -84,7 +95,10 @@ public partial class CampaignGraphController : Node3D
         _player = GetTree().GetFirstNodeInGroup("Player") as PlayerController;
         if (_player is not null)
             _player.MentalStabilityChanged += OnMentalStabilityChanged;
-        _tacticalRadar.Initialize(_dataMaster, GetOperatorMentalStability());
+        _tacticalRadar.Initialize(
+            _dataMaster,
+            GetOperatorMentalStability(),
+            _specializedData.TacticalRadar);
 
         _campaignManager.CampaignMapUpdated += RefreshGraph;
         _campaignManager.MapReady += RefreshGraph;

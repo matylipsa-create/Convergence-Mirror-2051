@@ -1,0 +1,10 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/breach_anomaly_effects.schema.json",
+  "version": "1.0.0",
+  "gravitational_lens_radius": 24.0,
+  "gravitational_lens_strength": 0.18,
+  "projectile_curvature_strength": 7.5,
+  "spectrum_detection_range": 55.0,
+  "spectrum_stability_drain_per_second": 1.5,
+  "refresh_interval_seconds": 0.2
+}
