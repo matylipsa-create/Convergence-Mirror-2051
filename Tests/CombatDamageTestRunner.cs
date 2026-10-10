@@ -28,6 +28,8 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Specialized catalogs validate and link all four data sources", TestSpecializedCatalogs);
         RunTest("Swarm manager enforces boss, elite, and nearby horde limits", TestSwarmDensityLimits);
         RunTest("Breach director adapts pressure and distortion to stability", TestBreachDirector);
+        RunTest("Gravitational lens activates and curves projectiles around a mythic boss", TestGravitationalLens);
+        RunTest("Spectrum visor reveals aberrations and drains mental stability", TestSpectrumVisor);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -322,6 +324,67 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(44, fractured.RecommendedNearbyHordeUnits, "Fractured operator recommended density");
         if (!fractured.EnableSonicDistortion || fractured.PhantomUiJitter <= 0.0f)
             throw new InvalidOperationException("Imaginary stability did not activate distortion.");
+    }
+
+    private void TestGravitationalLens()
+    {
+        BreachAnomalyEffects effects = BreachAnomalyEffects.Instance
+            ?? throw new InvalidOperationException("Breach anomaly effects are not initialized.");
+        Node3D boss = new() { Position = new Vector3(8.0f, 0.0f, 0.0f) };
+        boss.AddToGroup(BreachAnomalyEffects.MythicBossGroup);
+        AddChild(boss);
+
+        effects._Process(1.0);
+        if (!effects.IsGravitationalLensActive)
+            throw new InvalidOperationException("A mythic boss did not activate the gravitational lens.");
+
+        Vector3 direction = Vector3.Forward;
+        Vector3 curvedDirection = effects.CurveProjectileDirection(
+            Vector3.Zero, direction, 1.0f);
+        if ((curvedDirection - direction).LengthSquared() <= 0.000001f)
+            throw new InvalidOperationException("The active lens did not curve the projectile trajectory.");
+
+        boss.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
+        effects._Process(1.0);
+        if (effects.IsGravitationalLensActive)
+            throw new InvalidOperationException("The gravitational lens remained active without a mythic boss.");
+        AssertEqual(0.0f, (effects.CurveProjectileDirection(
+            Vector3.Zero, direction, 1.0f) - direction).Length(),
+            "Projectile direction without an active lens");
+    }
+
+    private void TestSpectrumVisor()
+    {
+        BreachAnomalyEffects effects = BreachAnomalyEffects.Instance
+            ?? throw new InvalidOperationException("Breach anomaly effects are not initialized.");
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        player.SetMentalStability(1.0f);
+
+        Node3D aberration = new() { Position = new Vector3(2.0f, 0.0f, 0.0f) };
+        AddChild(aberration);
+        effects.RegisterSpectralAberration(aberration);
+        if (aberration.Visible)
+            throw new InvalidOperationException("A hidden spectral aberration was visible before detection.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            PhysicalKeycode = Key.B
+        });
+        if (!aberration.Visible)
+            throw new InvalidOperationException("The B key did not reveal a nearby spectral aberration.");
+
+        effects._Process(1.0);
+        if (player.MentalStability >= 1.0f)
+            throw new InvalidOperationException("The active spectrum visor did not drain mental stability.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            PhysicalKeycode = Key.B
+        });
+        if (aberration.Visible)
+            throw new InvalidOperationException("Disabling the spectrum visor did not hide the aberration.");
     }
 
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
