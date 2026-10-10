@@ -43,7 +43,7 @@ void vertex() {
         vec3 tangent = normalize(cross(radial_bend, vec3(0.0, 1.0, 0.0)) + vec3(0.0001));
         vec3 parametric_bend = tangent * sin(TIME * 2.0 + lens_distance * frequency_scale)
             * vector_field_intensity * 0.04;
-        VERTEX += mat3(INV_MODEL_MATRIX) * (radial_bend + parametric_bend);
+        VERTEX += inverse(mat3(MODEL_MATRIX)) * (radial_bend + parametric_bend);
     }
     float jitter = max(breach_instability, wireframe_jitter_intensity);
     VERTEX.x += sin(TIME * 19.0 + VERTEX.y * 23.0 + VERTEX.z * 11.0)

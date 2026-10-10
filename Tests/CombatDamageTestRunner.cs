@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ConquerOfDarkness.Systems;
 using Godot;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
@@ -32,6 +33,8 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Gravitational lens activates and curves projectiles around a mythic boss", TestGravitationalLens);
         RunTest("Spectrum visor reveals aberrations and drains mental stability", TestSpectrumVisor);
         RunTest("Unified point-line shader loads with parametric vector-field support", TestPointLineShader);
+        RunTest("Internal offline workflow applies chained trigger filters and actions", TestInternalWorkflow);
+        RunTest("Player tactical LIDAR toggles its cyan point-cloud scanner", TestTacticalLidar);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -422,6 +425,72 @@ public partial class CombatDamageTestRunner : Node
     private static void TestPointLineShader()
     {
         PointLineShaderLibrary.WarmUp();
+    }
+
+    private void TestInternalWorkflow()
+    {
+        var engine = new InternalWorkflowEngine { Name = "WorkflowTestEngine" };
+        AddChild(engine);
+        bool actionExecuted = false;
+        var trigger = new InternalWorkflowNode("test.trigger", InternalWorkflowNodeType.Trigger)
+        {
+            ExecutionLogic = _ => { }
+        };
+        var filter = new InternalWorkflowNode("test.filter", InternalWorkflowNodeType.Filter)
+        {
+            Filter = payload =>
+                payload.TryGetValue("allow_action", out object? value) &&
+                value is bool allowAction &&
+                allowAction
+        };
+        var action = new InternalWorkflowNode("test.action", InternalWorkflowNodeType.Action)
+        {
+            ExecutionLogic = _ => actionExecuted = true
+        };
+        engine.RegisterNode(trigger);
+        engine.RegisterNode(filter);
+        engine.RegisterNode(action);
+        trigger.NextNodeIds.Add(filter.NodeId);
+        filter.NextNodeIds.Add(action.NodeId);
+
+        engine.TriggerEvent("test.trigger", new Dictionary<string, object>
+        {
+            ["allow_action"] = false
+        });
+        if (actionExecuted)
+            throw new InvalidOperationException("Workflow filter did not block the action.");
+
+        engine.TriggerEvent("test.trigger", new Dictionary<string, object>
+        {
+            ["allow_action"] = true
+        });
+        if (!actionExecuted)
+            throw new InvalidOperationException("Workflow did not execute the connected action.");
+        AssertEqual(3, engine.RegisteredNodeCount, "Registered workflow node count");
+    }
+
+    private void TestTacticalLidar()
+    {
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            Keycode = Key.L
+        });
+        if (!player.TacticalLidarActive)
+            throw new InvalidOperationException("L key did not activate the player's tactical LIDAR.");
+
+        TacticalLidarScanner scanner = player.GetNode<TacticalLidarScanner>("TacticalLidarScanner");
+        if (scanner.DetectedSurfaceCount <= 0)
+            throw new InvalidOperationException("Tactical LIDAR did not render any detected surfaces.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            Keycode = Key.L
+        });
+        if (player.TacticalLidarActive)
+            throw new InvalidOperationException("L key did not deactivate the tactical LIDAR.");
     }
 
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)

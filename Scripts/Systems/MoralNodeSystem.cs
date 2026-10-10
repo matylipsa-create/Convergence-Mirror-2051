@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System;
+using ConquerOfDarkness.Systems;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -11,6 +13,9 @@ public partial class MoralNodeSystem : Node
     private int _availableAdrenalineDoses;
     private bool _vetoActive;
     private bool _automaticDoseInjected;
+    private readonly Dictionary<string, object> _stabilityPayload =
+        new(StringComparer.Ordinal);
+    private InternalWorkflowEngine? _workflowEngine;
 
     public int AvailableAdrenalineDoses => _availableAdrenalineDoses;
     public bool VetoActive => _vetoActive;
@@ -32,6 +37,9 @@ public partial class MoralNodeSystem : Node
     public override void _Ready()
     {
         _operator = GetParent<PlayerController>();
+        if (_operator is null)
+            throw new InvalidOperationException("MoralNodeSystem must be a child of PlayerController.");
+
         if (_emergencyAdrenaline is null)
         {
             MitigationItemCatalog catalog = MitigationItemCatalog.Load();
@@ -42,6 +50,35 @@ public partial class MoralNodeSystem : Node
                     "MoralNodeSystem requires item_dea_adrenaline in the mitigation catalog.");
             }
         }
+
+        _workflowEngine = new InternalWorkflowEngine { Name = "MoralWorkflowEngine" };
+        var stabilityTrigger = new InternalWorkflowNode(
+            "operator.stability.changed",
+            InternalWorkflowNodeType.Trigger)
+        {
+            ExecutionLogic = _ => { }
+        };
+        var criticalFilter = new InternalWorkflowNode(
+            "filter.critical_stability",
+            InternalWorkflowNodeType.Filter)
+        {
+            Filter = payload =>
+                payload.TryGetValue("stability", out object? value) &&
+                value is float stability &&
+                stability <= 0.0f
+        };
+        InternalWorkflowNode activateVeto = new(
+            "action.activate_human_veto",
+            InternalWorkflowNodeType.Action)
+        {
+            ExecutionLogic = _ => ActivateHumanVeto()
+        };
+        _workflowEngine.RegisterNode(stabilityTrigger);
+        _workflowEngine.RegisterNode(criticalFilter);
+        _workflowEngine.RegisterNode(activateVeto);
+        stabilityTrigger.NextNodeIds.Add(criticalFilter.NodeId);
+        criticalFilter.NextNodeIds.Add(activateVeto.NodeId);
+        AddChild(_workflowEngine);
     }
 
     public void GrantAdrenalineDoses(int quantity)
@@ -63,11 +100,13 @@ public partial class MoralNodeSystem : Node
         if (!float.IsFinite(stability) || stability is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(stability));
 
+        _stabilityPayload["stability"] = stability;
+        (_workflowEngine ?? throw new InvalidOperationException(
+            "Moral workflow engine was not initialized.")).TriggerEvent(
+                "operator.stability.changed",
+                _stabilityPayload);
         if (stability <= 0.0f)
-        {
-            ActivateHumanVeto();
             return;
-        }
 
         _automaticDoseInjected = false;
         if (_vetoActive)
