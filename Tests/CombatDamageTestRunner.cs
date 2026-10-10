@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ConquerOfDarkness.Systems;
 using Godot;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace ConquerOfDarkness;
 
@@ -28,6 +30,11 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Specialized catalogs validate and link all four data sources", TestSpecializedCatalogs);
         RunTest("Swarm manager enforces boss, elite, and nearby horde limits", TestSwarmDensityLimits);
         RunTest("Breach director adapts pressure and distortion to stability", TestBreachDirector);
+        RunTest("Gravitational lens activates and curves projectiles around a mythic boss", TestGravitationalLens);
+        RunTest("Spectrum visor reveals aberrations and drains mental stability", TestSpectrumVisor);
+        RunTest("Unified point-line shader loads with parametric vector-field support", TestPointLineShader);
+        RunTest("Internal offline workflow applies chained trigger filters and actions", TestInternalWorkflow);
+        RunTest("Player tactical LIDAR toggles its cyan point-cloud scanner", TestTacticalLidar);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -108,8 +115,8 @@ public partial class CombatDamageTestRunner : Node
     private static void TestMitigationCatalog()
     {
         MitigationItemCatalog catalog = MitigationItemCatalog.Load();
-        AssertEqual(4, catalog.ConsumableCount, "Consumable item count");
-        AssertEqual(3, catalog.EquipmentCount, "Equipment item count");
+        AssertEqual(10, catalog.ConsumableCount, "Consumable item count");
+        AssertEqual(8, catalog.EquipmentCount, "Equipment item count");
     }
 
     private static void TestArmorMitigationAndStf()
@@ -247,13 +254,16 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(90.0f, target.Health, "Friendly-fire damage after the veto is lifted");
     }
 
-    private static void TestArsenalCatalog()
+    private void TestArsenalCatalog()
     {
         ArsenalCatalog catalog = ArsenalCatalog.Load();
-        AssertEqual(10, catalog.WeaponCount, "Weapon count from source catalog");
-        AssertEqual(5, catalog.GadgetCount, "Deployable gadget count");
-        AssertEqual(4, catalog.ConsumableCount, "Consumable count from mitigation catalog");
-        AssertEqual(3, catalog.ArsArmorCount, "ARS equipment count");
+        AssertEqual(12, catalog.WeaponCount, "Weapon count from source catalog");
+        AssertEqual(10, catalog.GadgetCount, "Deployable gadget count");
+        AssertEqual(10, catalog.ConsumableCount, "Consumable count from mitigation catalog");
+        AssertEqual(8, catalog.ArsArmorCount, "ARS equipment count");
+        AssertEqual(40, catalog.Count, "Complete arsenal item count");
+        if (!catalog.IsComplete || catalog.MissingItemCount != 0)
+            throw new InvalidOperationException("The arsenal does not meet all 40 configured item targets.");
 
         string[] operators = { "eco1-1", "eco1-2", "eco1-3", "eco1-4" };
         var assignments = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
@@ -267,6 +277,21 @@ public partial class CombatDamageTestRunner : Node
             catalog.BuildEcoOneLoadout(operators, assignments);
         AssertEqual(4, loadout.Count, "Eco 1 loadout operator count");
         AssertEqual("gadget_emp_turret", loadout[0].Gadgets[0], "Assigned gadget id");
+
+        string[] newGadgets =
+        {
+            "gadget_distortion_beacon",
+            "gadget_spectral_telemetry_module",
+            "gadget_directional_field_emitter",
+            "gadget_scout_sensor_drone",
+            "gadget_stf_resupply_cache"
+        };
+        foreach (string gadgetId in newGadgets)
+        {
+            if (!catalog.TryGet(gadgetId, out ArsenalItem? item) ||
+                item is not { Category: ArsenalCategory.Gadget })
+                throw new InvalidOperationException($"Gadget '{gadgetId}' did not resolve as a deployable arsenal entry.");
+        }
     }
 
     private static void TestSwarmDensityLimits()
@@ -300,10 +325,21 @@ public partial class CombatDamageTestRunner : Node
         campaignData.LoadAllGameSystems();
         SpecializedGameData data =
             new SpecializedDataMasterLoader().LoadAll(campaignData.Continent);
-        AssertEqual(10, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
-        AssertEqual(5, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
-        AssertEqual(4, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
-        AssertEqual(3, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
+        AssertEqual(12, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
+        AssertEqual(10, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
+        AssertEqual(10, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
+        AssertEqual(8, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
+        if (!data.ArsenalCatalog.IsComplete ||
+            !data.ArsenalCatalog.TryGet("weapon_kinetic_pulse_rifle", out _) ||
+            !data.ArsenalCatalog.TryGet("weapon_directional_field_emitter", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_distortion_beacon", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_spectral_telemetry_module", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_directional_field_emitter", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_scout_sensor_drone", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_stf_resupply_cache", out _) ||
+            !data.ArsenalCatalog.TryGet("item_stf_cell_stimulant", out _) ||
+            !data.ArsenalCatalog.TryGet("armor_rmm_swarm_dissipator", out _))
+            throw new InvalidOperationException("The expanded arsenal entries did not resolve in their source catalogs.");
         AssertEqual(2, data.TacticalRadar.Routes.Count, "Tactical radar route count");
         AssertEqual(300, data.BreachDirectorRules.MaximumScreenUnits, "Configured swarm screen cap");
         AssertEqual(3.0f, data.FluidSwarm.CohesionSpeed, "Configured swarm cohesion speed");
@@ -324,6 +360,139 @@ public partial class CombatDamageTestRunner : Node
             throw new InvalidOperationException("Imaginary stability did not activate distortion.");
     }
 
+    private void TestGravitationalLens()
+    {
+        BreachAnomalyEffects effects = BreachAnomalyEffects.Instance
+            ?? throw new InvalidOperationException("Breach anomaly effects are not initialized.");
+        Node3D boss = new() { Position = new Vector3(8.0f, 0.0f, 0.0f) };
+        boss.AddToGroup(BreachAnomalyEffects.MythicBossGroup);
+        AddChild(boss);
+
+        effects._Process(1.0);
+        if (!effects.IsGravitationalLensActive)
+            throw new InvalidOperationException("A mythic boss did not activate the gravitational lens.");
+
+        Vector3 direction = Vector3.Forward;
+        Vector3 curvedDirection = effects.CurveProjectileDirection(
+            Vector3.Zero, direction, 1.0f);
+        if ((curvedDirection - direction).LengthSquared() <= 0.000001f)
+            throw new InvalidOperationException("The active lens did not curve the projectile trajectory.");
+
+        boss.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
+        for (int index = 0; index < 10; index++)
+            effects._Process(0.21);
+        if (effects.IsGravitationalLensActive)
+            throw new InvalidOperationException("The gravitational lens remained active without a mythic boss.");
+        AssertEqual(0.0f, (effects.CurveProjectileDirection(
+            Vector3.Zero, direction, 1.0f) - direction).Length(),
+            "Projectile direction without an active lens");
+    }
+
+    private void TestSpectrumVisor()
+    {
+        BreachAnomalyEffects effects = BreachAnomalyEffects.Instance
+            ?? throw new InvalidOperationException("Breach anomaly effects are not initialized.");
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        player.SetMentalStability(1.0f);
+
+        Node3D aberration = new() { Position = new Vector3(2.0f, 0.0f, 0.0f) };
+        AddChild(aberration);
+        effects.RegisterSpectralAberration(aberration);
+        if (aberration.Visible)
+            throw new InvalidOperationException("A hidden spectral aberration was visible before detection.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            PhysicalKeycode = Key.B
+        });
+        if (!aberration.Visible)
+            throw new InvalidOperationException("The B key did not reveal a nearby spectral aberration.");
+
+        effects._Process(1.0);
+        if (player.MentalStability >= 1.0f)
+            throw new InvalidOperationException("The active spectrum visor did not drain mental stability.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            PhysicalKeycode = Key.B
+        });
+        if (aberration.Visible)
+            throw new InvalidOperationException("Disabling the spectrum visor did not hide the aberration.");
+    }
+
+    private static void TestPointLineShader()
+    {
+        PointLineShaderLibrary.WarmUp();
+    }
+
+    private void TestInternalWorkflow()
+    {
+        var engine = new InternalWorkflowEngine { Name = "WorkflowTestEngine" };
+        AddChild(engine);
+        bool actionExecuted = false;
+        var trigger = new InternalWorkflowNode("test.trigger", InternalWorkflowNodeType.Trigger)
+        {
+            ExecutionLogic = _ => { }
+        };
+        var filter = new InternalWorkflowNode("test.filter", InternalWorkflowNodeType.Filter)
+        {
+            Filter = payload =>
+                payload.TryGetValue("allow_action", out object? value) &&
+                value is bool allowAction &&
+                allowAction
+        };
+        var action = new InternalWorkflowNode("test.action", InternalWorkflowNodeType.Action)
+        {
+            ExecutionLogic = _ => actionExecuted = true
+        };
+        engine.RegisterNode(trigger);
+        engine.RegisterNode(filter);
+        engine.RegisterNode(action);
+        trigger.NextNodeIds.Add(filter.NodeId);
+        filter.NextNodeIds.Add(action.NodeId);
+
+        engine.TriggerEvent("test.trigger", new Dictionary<string, object>
+        {
+            ["allow_action"] = false
+        });
+        if (actionExecuted)
+            throw new InvalidOperationException("Workflow filter did not block the action.");
+
+        engine.TriggerEvent("test.trigger", new Dictionary<string, object>
+        {
+            ["allow_action"] = true
+        });
+        if (!actionExecuted)
+            throw new InvalidOperationException("Workflow did not execute the connected action.");
+        AssertEqual(3, engine.RegisteredNodeCount, "Registered workflow node count");
+    }
+
+    private void TestTacticalLidar()
+    {
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            Keycode = Key.L
+        });
+        if (!player.TacticalLidarActive)
+            throw new InvalidOperationException("L key did not activate the player's tactical LIDAR.");
+
+        TacticalLidarScanner scanner = player.GetNode<TacticalLidarScanner>("TacticalLidarScanner");
+        if (scanner.DetectedSurfaceCount <= 0)
+            throw new InvalidOperationException("Tactical LIDAR did not render any detected surfaces.");
+
+        player._UnhandledInput(new InputEventKey
+        {
+            Pressed = true,
+            Keycode = Key.L
+        });
+        if (player.TacticalLidarActive)
+            throw new InvalidOperationException("L key did not deactivate the tactical LIDAR.");
+    }
+
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
     {
         PlayerController player = new()
@@ -332,7 +501,16 @@ public partial class CombatDamageTestRunner : Node
             Position = position,
             PopulationProfileId = "test-neutral"
         };
-        player.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D() });
+        var collisionShape = new CollisionShape3D
+        {
+            Name = "CollisionShape3D",
+            Shape = new CapsuleShape3D
+            {
+                Radius = 0.5f,
+                Height = 1.8f
+            }
+        };
+        player.AddChild(collisionShape);
         AddChild(player);
         return player;
     }

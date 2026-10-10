@@ -26,6 +26,31 @@
       "id": "gadget_emp_turret",
       "name": "EMP Turret",
       "deployment_id": "emp_turret"
+    },
+    {
+      "id": "gadget_distortion_beacon",
+      "name": "Distortion Beacon",
+      "deployment_id": "distortion_beacon"
+    },
+    {
+      "id": "gadget_spectral_telemetry_module",
+      "name": "Spectral Telemetry Module",
+      "deployment_id": "spectrum_telemetry"
+    },
+    {
+      "id": "gadget_directional_field_emitter",
+      "name": "Directional Field Emitter",
+      "deployment_id": "directional_field"
+    },
+    {
+      "id": "gadget_scout_sensor_drone",
+      "name": "Scout Sensor Drone",
+      "deployment_id": "sensor_drone"
+    },
+    {
+      "id": "gadget_stf_resupply_cache",
+      "name": "STF Resupply Cache",
+      "deployment_id": "stf_resupply_cache"
     }
   ]
 }
