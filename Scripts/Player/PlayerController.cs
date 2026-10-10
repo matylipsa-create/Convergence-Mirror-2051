@@ -121,6 +121,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private EquipmentItem? _equippedHelmet;
     private MoralNodeSystem? _moralNode;
     private bool _friendlyFireVetoActive;
+    private float _directorVisualJitter;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -135,6 +136,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     [Signal]
     public delegate void DiedEventHandler();
+
+    [Signal]
+    public delegate void MentalStabilityChangedEventHandler(float stability);
 
     public float Health => _health;
     public bool IsDead => _isDead;
@@ -278,6 +282,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _mentalStability = stability;
         _isFractured = stability < 0.40f;
         RefreshDnaStats();
+        EmitSignal(SignalName.MentalStabilityChanged, stability);
         _moralNode?.EvaluateStability(stability);
     }
 
@@ -297,6 +302,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public void SetInsideBreach(bool insideBreach) => _isInsideBreach = insideBreach;
 
     public void SetFriendlyFireVeto(bool active) => _friendlyFireVetoActive = active;
+
+    public void SetDirectorVisualJitter(float jitter)
+    {
+        if (!float.IsFinite(jitter) || jitter is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(jitter));
+        _directorVisualJitter = jitter;
+        if (_dnaStats is { } stats)
+            UpdateDnaVisualInstability(stats.VisualInstabilityFactor);
+    }
 
     public void ApplyQuantumDamage(float amount) =>
         ApplyDamageOfType(amount, CombatDamageTypes.Quantum);
@@ -489,7 +503,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     private void UpdateDnaVisualInstability(float instability)
     {
-        instability *= 1.0f - _activeBuffs.HudJitterReduction;
+        instability = Mathf.Clamp(instability + _directorVisualJitter, 0.0f, 1.0f) *
+                      (1.0f - _activeBuffs.HudJitterReduction);
         Color? emissionColor = _populationRendering?.GetEmissionColor();
         for (int index = 0; index < GetChildCount(); index++)
             UpdateDnaVisualInstabilityRecursive(GetChild(index), instability, emissionColor);

@@ -56,6 +56,7 @@ public partial class HordeModeController : Node3D
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
         new(StringComparer.Ordinal);
     private readonly List<Node3D> _defenses = new();
+    private readonly Dictionary<EnemyController, EnemyCategory> _spawnedCategories = new();
     private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
     private Node3D? _enemiesRoot;
@@ -63,6 +64,9 @@ public partial class HordeModeController : Node3D
     private Node3D? _player;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private Label? _statusLabel;
+    private SwarmDensityManager? _swarmDensity;
+    private BreachDirectorAI? _breachDirector;
+    private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
     private Button? _squadOrderButton;
     private Button? _squadRoleButton;
@@ -76,6 +80,7 @@ public partial class HordeModeController : Node3D
     private int _squadOrder;
     private int _squadRole;
     private float _lodRefreshTimer;
+    private float _directorRefreshTimer;
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -105,6 +110,10 @@ public partial class HordeModeController : Node3D
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public int PendingEnemyCount => _pendingEnemies;
     public int ActiveEnemyCount => _activeEnemies.Count;
+    public int ActiveHordeCount => _swarmDensity?.ActiveHordeCount ?? 0;
+    public int ActiveElitesCount => _swarmDensity?.ActiveElitesCount ?? 0;
+    public int ActiveBossCount => _swarmDensity?.ActiveBossCount ?? 0;
+    public BreachDirective CurrentBreachDirective => _currentDirective;
     public int PooledEnemyCount
     {
         get
@@ -128,6 +137,11 @@ public partial class HordeModeController : Node3D
         _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
         _progress.Validate();
         BuildCampGeometry();
+        _swarmDensity = new SwarmDensityManager { Name = "SwarmDensityManager" };
+        AddChild(_swarmDensity);
+        _breachDirector = new BreachDirectorAI { Name = "BreachDirectorAI" };
+        _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
+        AddChild(_breachDirector);
         _enemiesRoot = new Node3D { Name = "Enemies" };
         AddChild(_enemiesRoot);
         BuildHordeHud();
@@ -153,6 +167,8 @@ public partial class HordeModeController : Node3D
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived -= OnModeEventReceived;
+        if (_breachDirector is not null)
+            _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
         foreach (EnemyController enemy in _activeEnemies)
         {
             if (GodotObject.IsInstanceValid(enemy))
@@ -174,6 +190,20 @@ public partial class HordeModeController : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        _directorRefreshTimer += (float)delta;
+        if (_directorRefreshTimer >= LodRefreshInterval)
+        {
+            _directorRefreshTimer -= LodRefreshInterval;
+            RefreshBreachDirective();
+        }
+
+        if (_spawningEnabled &&
+            _pendingEnemies > 0 &&
+            _activeEnemies.Count < MaximumConcurrentEnemies)
+        {
+            SpawnWithinBudget();
+        }
+
         _lodRefreshTimer += (float)delta;
         if (_lodRefreshTimer < LodRefreshInterval)
             return;
@@ -234,7 +264,9 @@ public partial class HordeModeController : Node3D
         }
 
         CurrentWave++;
-        _waveEnemyCount = GetEnemyCountForWave(CurrentWave);
+        RefreshBreachDirective();
+        _waveEnemyCount = Mathf.CeilToInt(
+            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
         _pendingEnemies = _waveEnemyCount;
         _spawnedInWave = 0;
         _waveBossDefeated = false;
@@ -269,9 +301,17 @@ public partial class HordeModeController : Node3D
             case "turret":
                 AddTurret(position);
                 break;
+            case "euclidean_anchor":
+                AddEuclideanAnchor(position);
+                break;
+            case "emp_turret":
+                AddEmpTurret(position);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(
-                    nameof(defenseType), defenseType, "Supported defenses are barricade, mine, and turret.");
+                    nameof(defenseType),
+                    defenseType,
+                    "Supported defenses are barricade, mine, turret, euclidean_anchor, and emp_turret.");
         }
 
         EmitSignal(SignalName.DefenseDeployed, defenseType, position);
@@ -401,6 +441,39 @@ public partial class HordeModeController : Node3D
         _defenses.Add(turret);
     }
 
+    private void AddEuclideanAnchor(Vector3 position)
+    {
+        var anchor = new Node3D { Name = $"EuclideanAnchor{_defenses.Count}", Position = position };
+        anchor.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.55f, Height = 1.8f },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.12f, 0.85f, 1.0f),
+                EmissionEnabled = true,
+                Emission = new Color(0.05f, 0.45f, 0.65f)
+            }
+        });
+        anchor.AddToGroup("EuclideanAnchors");
+        AddChild(anchor);
+        _defenses.Add(anchor);
+    }
+
+    private void AddEmpTurret(Vector3 position)
+    {
+        AddTurret(position);
+        Node3D turret = _defenses[^1];
+        turret.Name = $"EmpTurret{_defenses.Count - 1}";
+        turret.SetMeta("EmpEnabled", true);
+        if (turret.GetChild(0) is MeshInstance3D mesh &&
+            mesh.MaterialOverride is StandardMaterial3D material)
+        {
+            material.AlbedoColor = new Color(0.15f, 0.82f, 1.0f);
+            material.EmissionEnabled = true;
+            material.Emission = new Color(0.04f, 0.35f, 0.65f);
+        }
+    }
+
     private void AddDefenseMesh(string name, Vector3 position, Vector3 size, Color color)
     {
         AddChild(new MeshInstance3D
@@ -465,11 +538,16 @@ public partial class HordeModeController : Node3D
             return;
 
         int spawnBudget = MaximumSpawnsPerFrame;
+        int spawnedThisCall = 0;
         while (_pendingEnemies > 0 &&
             _activeEnemies.Count < MaximumConcurrentEnemies &&
             spawnBudget-- > 0)
         {
             string enemyId = GetEnemyIdForSpawn(_spawnedInWave);
+            EnemyCategory category = GetEnemyCategory(enemyId);
+            if (_swarmDensity is null || !_swarmDensity.CanSpawnEnemy(category))
+                break;
+
             EnemyController enemy = AcquireEnemy(enemyId);
 
             int frontIndex = _nextFront;
@@ -477,11 +555,22 @@ public partial class HordeModeController : Node3D
             Vector3 offset = GetSpawnOffset(_spawnedInWave);
             enemy.Position = AttackFronts[frontIndex] + offset;
             enemy.Destroyed += OnEnemyDestroyed;
+            _swarmDensity.RegisterSpawn(category);
+            _spawnedCategories.Add(enemy, category);
+            if (category == EnemyCategory.Boss)
+            {
+                enemy.SetMeta("SonicDistortionActive", _currentDirective.EnableSonicDistortion);
+                enemy.SetMeta("PhantomDuplicateUiJitter", _currentDirective.PhantomUiJitter);
+            }
             _enemiesRoot.AddChild(enemy);
             _activeEnemies.Add(enemy);
             _pendingEnemies--;
             _spawnedInWave++;
+            spawnedThisCall++;
         }
+
+        if (spawnedThisCall == 0 && _pendingEnemies > 0)
+            return;
 
         EmitSignal(SignalName.WaveProgress, CurrentWave, _spawnedInWave, _waveEnemyCount, _activeEnemies.Count);
         if (_pendingEnemies == 0 && _activeEnemies.Count == 0)
@@ -501,6 +590,8 @@ public partial class HordeModeController : Node3D
                 bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
+                if (_spawnedCategories.Remove(enemy, out EnemyCategory category))
+                    _swarmDensity?.UnregisterSpawn(category);
                 if (leaderDefeated)
                     RecordLeaderDefeat();
                 break;
@@ -542,6 +633,48 @@ public partial class HordeModeController : Node3D
             return BossEnemyId;
         int enemyIndex = (CurrentWave - 1 + spawnIndex) % EnemyRotation.Length;
         return EnemyRotation[enemyIndex];
+    }
+
+    private EnemyCategory GetEnemyCategory(string enemyId)
+    {
+        if (string.Equals(enemyId, BossEnemyId, StringComparison.OrdinalIgnoreCase))
+            return EnemyCategory.Boss;
+
+        string role = _enemyFactory?.GetData(enemyId)?.Role ?? string.Empty;
+        return role.Contains("elite", StringComparison.OrdinalIgnoreCase)
+            ? EnemyCategory.Elite
+            : EnemyCategory.Horde;
+    }
+
+    private void OnBreachDistortionTriggered(float jitter)
+    {
+        if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
+            player.SetDirectorVisualJitter(jitter);
+    }
+
+    private void RefreshBreachDirective()
+    {
+        if (_player is null || !GodotObject.IsInstanceValid(_player))
+            _player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+        float stability = _player is PlayerController player ? player.MentalStability : 1.0f;
+        _currentDirective = (_breachDirector
+            ?? throw new InvalidOperationException("Breach director is not initialized."))
+            .Evaluate(stability);
+        _swarmDensity?.SetRecommendedNearbyHordeUnits(
+            _currentDirective.RecommendedNearbyHordeUnits);
+        if (_player is PlayerController operatorPlayer)
+            operatorPlayer.SetDirectorVisualJitter(_currentDirective.PhantomUiJitter);
+
+        if (!IsWaveInProgress || _spawnedInWave == 0)
+            return;
+
+        int updatedWaveCount = Mathf.CeilToInt(
+            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
+        bool spawnTargetIncreased = updatedWaveCount > _waveEnemyCount;
+        _waveEnemyCount = Math.Max(_spawnedInWave, updatedWaveCount);
+        _pendingEnemies = Math.Max(0, _waveEnemyCount - _spawnedInWave);
+        if (spawnTargetIncreased && _pendingEnemies > 0)
+            CallDeferred(nameof(SpawnWithinBudget));
     }
 
     private void RecordLeaderDefeat()
@@ -805,6 +938,7 @@ public partial class HordeModeController : Node3D
         player.Name = "HordePlayer";
         player.Position = new Vector3(0.0f, 0.0f, 4.0f);
         AddChild(player);
+        _player = player;
 
         _squadController = new SquadController { Name = "HordeSquadController" };
         AddChild(_squadController);
@@ -859,7 +993,8 @@ public partial class HordeModeController : Node3D
             return;
         int nextWave = Math.Min(CurrentWave + 1, MaximumWave);
         _statusLabel.Text =
-            $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count}   PENDING {_pendingEnemies}\n" +
+            $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count} " +
+            $"(H {_swarmDensity?.ActiveHordeCount ?? 0}/60 E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
             $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
         if (_nextWaveButton is not null)
         {

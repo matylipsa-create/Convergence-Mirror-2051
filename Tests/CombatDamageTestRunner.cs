@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -22,6 +23,9 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Paranoia gambit raises critical chance while fractured", TestParanoiaCriticalChance);
         RunTest("Imaginary stability increases incoming damage by 25 percent", TestImaginaryDamagePenalty);
         RunTest("Moral veto blocks friendly fire and consumes granted adrenaline", TestMoralVeto);
+        RunTest("Arsenal catalogs classify source items and build a four-operator loadout", TestArsenalCatalog);
+        RunTest("Swarm manager enforces boss, elite, and nearby horde limits", TestSwarmDensityLimits);
+        RunTest("Breach director adapts pressure and distortion to stability", TestBreachDirector);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -216,6 +220,62 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(90.0f, target.Health, "Friendly-fire damage after the veto is lifted");
     }
 
+    private static void TestArsenalCatalog()
+    {
+        ArsenalCatalog catalog = ArsenalCatalog.Load();
+        AssertEqual(10, catalog.WeaponCount, "Weapon count from source catalog");
+        AssertEqual(5, catalog.GadgetCount, "Deployable gadget count");
+        AssertEqual(4, catalog.ConsumableCount, "Consumable count from mitigation catalog");
+        AssertEqual(2, catalog.ArsArmorCount, "ARS equipment count");
+
+        string[] operators = { "eco1-1", "eco1-2", "eco1-3", "eco1-4" };
+        var assignments = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["eco1-1"] = new[] { "sidearm_9mm", "gadget_emp_turret", "item_dea_adrenaline", "armor_ars_tactical_suit" },
+            ["eco1-2"] = new[] { "service_rifle" },
+            ["eco1-3"] = new[] { "pump_shotgun" },
+            ["eco1-4"] = new[] { "precision_rifle" }
+        };
+        IReadOnlyList<OperatorArsenalLoadout> loadout =
+            catalog.BuildEcoOneLoadout(operators, assignments);
+        AssertEqual(4, loadout.Count, "Eco 1 loadout operator count");
+        AssertEqual("gadget_emp_turret", loadout[0].Gadgets[0], "Assigned gadget id");
+    }
+
+    private static void TestSwarmDensityLimits()
+    {
+        var manager = new SwarmDensityManager();
+        manager.RegisterSpawn(EnemyCategory.Boss);
+        if (manager.CanSpawnEnemy(EnemyCategory.Boss))
+            throw new InvalidOperationException("Swarm manager allowed a second boss.");
+
+        for (int index = 0; index < 3; index++)
+            manager.RegisterSpawn(EnemyCategory.Elite);
+        if (manager.CanSpawnEnemy(EnemyCategory.Elite))
+            throw new InvalidOperationException("Swarm manager exceeded the elite cap.");
+
+        for (int index = 0; index < 60; index++)
+            manager.RegisterSpawn(EnemyCategory.Horde);
+        if (manager.CanSpawnEnemy(EnemyCategory.Horde))
+            throw new InvalidOperationException("Swarm manager exceeded the nearby horde cap.");
+        AssertEqual(64, manager.ActiveScreenUnitCount, "Tracked active screen units");
+    }
+
+    private static void TestBreachDirector()
+    {
+        BreachDirective stable = BreachDirectorAI.CalculateDirective(0.8f);
+        AssertEqual(1.25f, stable.SpawnPressureMultiplier, "Stable operator spawn multiplier");
+        AssertEqual(56, stable.RecommendedNearbyHordeUnits, "Stable operator recommended density");
+        if (stable.EnableSonicDistortion || stable.PhantomUiJitter != 0.0f)
+            throw new InvalidOperationException("Stable operator incorrectly triggered distortion.");
+
+        BreachDirective fractured = BreachDirectorAI.CalculateDirective(0.2f);
+        AssertEqual(0.85f, fractured.SpawnPressureMultiplier, "Fractured operator spawn multiplier");
+        AssertEqual(44, fractured.RecommendedNearbyHordeUnits, "Fractured operator recommended density");
+        if (!fractured.EnableSonicDistortion || fractured.PhantomUiJitter <= 0.0f)
+            throw new InvalidOperationException("Imaginary stability did not activate distortion.");
+    }
+
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
     {
         PlayerController player = new()
@@ -259,6 +319,15 @@ public partial class CombatDamageTestRunner : Node
         {
             throw new InvalidOperationException(
                 $"{description}: expected {expected}, got {actual}.");
+        }
+    }
+
+    private static void AssertEqual(string expected, string actual, string description)
+    {
+        if (!string.Equals(expected, actual, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"{description}: expected '{expected}', got '{actual}'.");
         }
     }
 }
