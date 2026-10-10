@@ -1,0 +1,34 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/arsenal_master.schema.json",
+  "version": "1.0.0",
+  "weapons": [
+    { "id": "sidearm_9mm", "name": "Pistola 9 mm" },
+    { "id": "service_rifle", "name": "Fusil de servicio" },
+    { "id": "pump_shotgun", "name": "Escopeta" },
+    { "id": "precision_rifle", "name": "Fusil de precisión" },
+    { "id": "stun_launcher", "name": "Lanzador de aturdimiento" },
+    { "id": "arc_carbine", "name": "Carabina de arco" },
+    { "id": "heavy_lmg", "name": "Ametralladora pesada" },
+    { "id": "phase_cutter", "name": "Cortador de fase" },
+    { "id": "vehicle_cannon", "name": "Cañón de vehículo" },
+    { "id": "combat_knife", "name": "Cuchillo de campaña" }
+  ],
+  "gadgets": [
+    { "id": "gadget_barricade", "name": "Field Barricade" },
+    { "id": "gadget_proximity_mine", "name": "Proximity Mine" },
+    { "id": "gadget_auto_turret", "name": "Automated Turret" },
+    { "id": "gadget_euclidean_anchor", "name": "Euclidean Anchor" },
+    { "id": "gadget_emp_turret", "name": "EMP Turret" }
+  ],
+  "consumables": [
+    { "id": "item_dea_adrenaline", "name": "Adrenalina DEA" },
+    { "id": "item_oblivion_antipsychotic", "name": "Agente Antipsicótico Oblivion" },
+    { "id": "food_tortas_fritas", "name": "Tortas Fritas en Grasa de Cerdo" },
+    { "id": "food_salamin_tandilero", "name": "Salamín Tandilero Ahumado y Queso" }
+  ],
+  "ars_armor": [
+    { "id": "armor_ars_tactical_suit", "name": "RMM Tactical Suit (Kevlar + STF + TPU)" },
+    { "id": "helmet_blackout_sensory", "name": "Casco Aislante Sensorial Blackout" },
+    { "id": "armor_rmm_juggernaut", "name": "RMM Juggernaut Class" }
+  ]
+}

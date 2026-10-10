@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ConquerOfDarkness.Data.DTOs;
 using Godot;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
@@ -18,8 +19,12 @@ public partial class FluidSwarmController : Node3D
     private PointCloudRenderer[] _pointRenderers = Array.Empty<PointCloudRenderer>();
     private LineChainRenderer[] _lineRenderers = Array.Empty<LineChainRenderer>();
     private float _recohereElapsed;
+    private float _lodRefreshElapsed;
     private float _currentDensity;
     private float _currentJitter;
+    private float _lodDensityScale = 1.0f;
+    private float _performanceDensityScale = 1.0f;
+    private FluidSwarmConfigDto _config = null!;
     private bool _isDispersed;
 
     public override void _Ready()
@@ -32,31 +37,61 @@ public partial class FluidSwarmController : Node3D
             throw new InvalidOperationException($"{nameof(FluidSwarmController)} has invalid exported settings.");
         }
 
+        _config = new SpecializedDataMasterLoader().LoadFluidSwarmConfig();
+        RecohereTimeSeconds = _config.RecohereDelaySeconds;
         var points = new List<PointCloudRenderer>();
         var lines = new List<LineChainRenderer>();
         CollectRenderers(this, points, lines);
+        if (points.Count + lines.Count > 2)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(FluidSwarmController)} supports at most two MultiMesh renderers " +
+                "to keep the swarm draw-call budget bounded.");
+        }
         _pointRenderers = points.ToArray();
         _lineRenderers = lines.ToArray();
         _currentDensity = DensityFactor;
         _currentJitter = BaseJitterIntensity;
+        foreach (PointCloudRenderer renderer in _pointRenderers)
+            renderer.VisibilityRangeEnd = _config.MaximumRenderDistanceMeters;
+        foreach (LineChainRenderer renderer in _lineRenderers)
+            renderer.VisibilityRangeEnd = _config.MaximumRenderDistanceMeters;
         AddToGroup("FluidSwarms");
         ApplyRendererState();
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        float deltaSeconds = (float)delta;
+        _lodRefreshElapsed += deltaSeconds;
+        if (_lodRefreshElapsed >= 0.5f)
+        {
+            _lodRefreshElapsed -= 0.5f;
+            RefreshDistanceLod();
+        }
+
         if (!_isDispersed)
             return;
 
-        _recohereElapsed += (float)delta;
+        _recohereElapsed += deltaSeconds;
         if (_recohereElapsed < RecohereTimeSeconds)
             return;
 
-        _isDispersed = false;
-        _currentDensity = DensityFactor;
-        _currentJitter = BaseJitterIntensity;
+        _currentDensity = Mathf.MoveToward(
+            _currentDensity,
+            DensityFactor,
+            _config.CohesionSpeed * deltaSeconds);
+        _currentJitter = Mathf.MoveToward(
+            _currentJitter,
+            BaseJitterIntensity,
+            _config.CohesionSpeed * deltaSeconds);
         ApplyRendererState();
-        GD.Print($"[FluidSwarmController] {Name} se ha reagrupado.");
+        if (Mathf.IsEqualApprox(_currentDensity, DensityFactor) &&
+            Mathf.IsEqualApprox(_currentJitter, BaseJitterIntensity))
+        {
+            _isDispersed = false;
+            GD.Print($"[FluidSwarmController] {Name} se ha reagrupado.");
+        }
     }
 
     public void OnExplosionImpact(Vector3 impactPoint, float radius, float damage)
@@ -73,7 +108,10 @@ public partial class FluidSwarmController : Node3D
             return;
 
         float impactSeverity = damage / (damage + radius * 25.0f + 0.001f);
-        float dispersion = Mathf.Clamp(1.0f - impactSeverity * 0.75f, 0.20f, 0.90f);
+        float dispersion = Mathf.Clamp(
+            1.0f - impactSeverity * _config.ExplosionDispersion,
+            0.20f,
+            0.90f);
         _currentDensity = DensityFactor * dispersion;
         _currentJitter = Mathf.Clamp(BaseJitterIntensity + impactSeverity * 0.75f, 0.0f, 1.0f);
         _recohereElapsed = 0.0f;
@@ -81,12 +119,44 @@ public partial class FluidSwarmController : Node3D
         ApplyRendererState();
     }
 
+    public void SetPerformanceDensityScale(float scale)
+    {
+        if (!float.IsFinite(scale) || scale is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(scale));
+        if (Mathf.IsEqualApprox(_performanceDensityScale, scale))
+            return;
+
+        _performanceDensityScale = scale;
+        ApplyRendererState();
+    }
+
     private void ApplyRendererState()
     {
+        float effectiveDensity = Mathf.Clamp(
+            _currentDensity * _lodDensityScale * _performanceDensityScale,
+            0.0f,
+            1.0f);
         foreach (PointCloudRenderer renderer in _pointRenderers)
-            renderer.SetFluidSwarmState(_currentDensity, _currentJitter, MinUnits, MaxUnits);
+            renderer.SetFluidSwarmState(effectiveDensity, _currentJitter, MinUnits, MaxUnits);
         foreach (LineChainRenderer renderer in _lineRenderers)
-            renderer.SetFluidSwarmState(_currentDensity, _currentJitter, MinUnits, MaxUnits);
+            renderer.SetFluidSwarmState(effectiveDensity, _currentJitter, MinUnits, MaxUnits);
+    }
+
+    private void RefreshDistanceLod()
+    {
+        Camera3D? camera = GetViewport().GetCamera3D();
+        if (camera is null)
+            return;
+
+        float distanceSquared = GlobalPosition.DistanceSquaredTo(camera.GlobalPosition);
+        float lodScale = distanceSquared >= _config.LodDistanceMeters * _config.LodDistanceMeters
+            ? _config.FarLodDensityMultiplier
+            : 1.0f;
+        if (Mathf.IsEqualApprox(_lodDensityScale, lodScale))
+            return;
+
+        _lodDensityScale = lodScale;
+        ApplyRendererState();
     }
 
     private static void CollectRenderers(

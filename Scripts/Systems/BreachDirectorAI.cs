@@ -1,4 +1,5 @@
 using System;
+using ConquerOfDarkness.Data.DTOs;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -16,15 +17,46 @@ public partial class BreachDirectorAI : Node
     private const float StableOperatorThreshold = 0.70f;
     private const int MinimumNearbyUnits = 40;
     private const int MaximumNearbyUnits = 60;
+    private static readonly BreachDirectorRulesDto DefaultRules = new()
+    {
+        ImaginaryStabilityThreshold = ImaginaryNumberThreshold,
+        StableStabilityThreshold = StableOperatorThreshold,
+        LowStabilitySpawnPressure = 0.85f,
+        StableSpawnPressure = 1.25f,
+        MinimumNearbyHordeUnits = MinimumNearbyUnits,
+        MaximumNearbyHordeUnits = MaximumNearbyUnits
+    };
 
     [Signal]
     public delegate void DistortionTriggeredEventHandler(float phantomUiJitter);
 
     private bool _distortionWasActive;
+    private BreachDirectorRulesDto _rules = DefaultRules;
+
+    public void Configure(BreachDirectorRulesDto rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (!float.IsFinite(rules.ImaginaryStabilityThreshold) ||
+            rules.ImaginaryStabilityThreshold is <= 0.0f or >= 1.0f ||
+            !float.IsFinite(rules.StableStabilityThreshold) ||
+            rules.StableStabilityThreshold <= rules.ImaginaryStabilityThreshold ||
+            rules.StableStabilityThreshold > 1.0f ||
+            !float.IsFinite(rules.LowStabilitySpawnPressure) ||
+            rules.LowStabilitySpawnPressure <= 0.0f ||
+            !float.IsFinite(rules.StableSpawnPressure) ||
+            rules.StableSpawnPressure < 1.0f ||
+            rules.MinimumNearbyHordeUnits < 1 ||
+            rules.MaximumNearbyHordeUnits < rules.MinimumNearbyHordeUnits)
+        {
+            throw new ArgumentException("Breach director rules are invalid.", nameof(rules));
+        }
+
+        _rules = rules;
+    }
 
     public BreachDirective Evaluate(float mentalStability)
     {
-        BreachDirective directive = CalculateDirective(mentalStability);
+        BreachDirective directive = CalculateDirective(mentalStability, _rules);
         if (directive.EnableSonicDistortion && !_distortionWasActive)
         {
             GD.Print("[BreachDirectorAI] Imaginary threshold crossed; activating sonic distortion.");
@@ -35,21 +67,30 @@ public partial class BreachDirectorAI : Node
     }
 
     public static BreachDirective CalculateDirective(float mentalStability)
+        => CalculateDirective(mentalStability, DefaultRules);
+
+    public static BreachDirective CalculateDirective(
+        float mentalStability,
+        BreachDirectorRulesDto rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         if (!float.IsFinite(mentalStability) || mentalStability is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(mentalStability));
 
-        bool distortionActive = mentalStability < ImaginaryNumberThreshold;
-        float spawnPressure = mentalStability >= StableOperatorThreshold
-            ? 1.25f
-            : distortionActive ? 0.85f : 1.0f;
+        bool distortionActive = mentalStability < rules.ImaginaryStabilityThreshold;
+        float spawnPressure = mentalStability >= rules.StableStabilityThreshold
+            ? rules.StableSpawnPressure
+            : distortionActive ? rules.LowStabilitySpawnPressure : 1.0f;
         int recommendedUnits = Mathf.Clamp(
-            Mathf.RoundToInt(MinimumNearbyUnits +
-                (MaximumNearbyUnits - MinimumNearbyUnits) * mentalStability),
-            MinimumNearbyUnits,
-            MaximumNearbyUnits);
+            Mathf.RoundToInt(rules.MinimumNearbyHordeUnits +
+                (rules.MaximumNearbyHordeUnits - rules.MinimumNearbyHordeUnits) * mentalStability),
+            rules.MinimumNearbyHordeUnits,
+            rules.MaximumNearbyHordeUnits);
         float jitter = distortionActive
-            ? Mathf.Clamp((ImaginaryNumberThreshold - mentalStability) / ImaginaryNumberThreshold, 0.0f, 1.0f)
+            ? Mathf.Clamp(
+                (rules.ImaginaryStabilityThreshold - mentalStability) / rules.ImaginaryStabilityThreshold,
+                0.0f,
+                1.0f)
             : 0.0f;
 
         return new BreachDirective(

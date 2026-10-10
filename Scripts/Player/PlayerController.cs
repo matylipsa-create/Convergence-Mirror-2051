@@ -129,6 +129,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private bool _isDead;
     private bool _isCrouching;
     private CameraMode _cameraMode = CameraMode.FirstPerson;
+    private string _jumpActionName = string.Empty;
+    private bool _spectrumVisorActive;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -152,7 +154,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
         _dnaMovementSpeedMultiplier *
         (1.0f + _activeBuffs.MoveSpeedBoost) *
+        (_equippedArmor?.MovementSpeedMultiplier ?? 1.0f) *
         (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
+
+    public bool IsHordeKnockbackImmune => _equippedArmor?.HordeKnockbackImmunity == true;
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
         (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
@@ -172,6 +177,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _Ready()
     {
         _baseMaxHealth = MaxHealth;
+        _jumpActionName = JumpAction.ToString();
         _health = Mathf.Max(1.0f, MaxHealth);
         AddToGroup("Player");
         AddToGroup("Operators");
@@ -232,6 +238,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _ExitTree()
     {
+        if (_spectrumVisorActive)
+            BreachAnomalyEffects.Instance?.SetSpectrumVisorActive(this, false);
         if (Orchestrator.Instance is { } eventBus && GodotObject.IsInstanceValid(eventBus))
             eventBus.PermanentBossRewardPublished -= OnPermanentBossRewardPublished;
     }
@@ -303,6 +311,25 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public void SetFriendlyFireVeto(bool active) => _friendlyFireVetoActive = active;
 
+    public void ApplyHordeKnockback(Vector3 impulse)
+    {
+        if (!float.IsFinite(impulse.X) || !float.IsFinite(impulse.Y) ||
+            !float.IsFinite(impulse.Z))
+            throw new ArgumentOutOfRangeException(nameof(impulse));
+        if (!IsHordeKnockbackImmune)
+            Velocity += impulse;
+    }
+
+    public void SetSpectrumVisorActive(bool active)
+    {
+        if (_spectrumVisorActive == active)
+            return;
+        BreachAnomalyEffects anomalyEffects = BreachAnomalyEffects.Instance
+            ?? throw new InvalidOperationException("Breach anomaly effects are not initialized.");
+        anomalyEffects.SetSpectrumVisorActive(this, active);
+        _spectrumVisorActive = active;
+    }
+
     public void SetDirectorVisualJitter(float jitter)
     {
         if (!float.IsFinite(jitter) || jitter is < 0.0f or > 1.0f)
@@ -365,14 +392,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         bool canEquipAsArmor = item.BallisticProtection > 0.0f ||
                                item.SlashProtection > 0.0f ||
                                item.QuantumResistance > 0.0f ||
+                               item.ImpactProtection > 0.0f ||
                                item.StfSolidificationThreshold > 0.0f ||
                                item.StfDamageMitigation > 0.0f;
         if (!canEquipAsArmor && !item.SonicImmunity)
             throw new InvalidDataException($"Equipment '{itemId}' does not provide a supported combat effect.");
         if (canEquipAsArmor)
-            _equippedArmor = item;
+        {
+            _equippedArmor = catalog.CreateEquipmentRuntimeInstance(itemId);
+            RefreshPermanentHordeUpgrades();
+        }
         if (item.SonicImmunity)
-            _equippedHelmet = item;
+            _equippedHelmet = catalog.CreateEquipmentRuntimeInstance(itemId);
     }
 
     internal void ConsumeConsumable(ConsumableItem item) => ApplyConsumable(item);
@@ -646,8 +677,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed("spectrum_visor") &&
+            @event is not InputEventKey { Echo: true })
+        {
+            SetSpectrumVisorActive(!_spectrumVisorActive);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event.IsActionPressed(JumpAction))
-            _inputBuffer?.RegisterPress(JumpAction.ToString());
+            _inputBuffer?.RegisterPress(_jumpActionName);
         if (@event.IsActionPressed("fire"))
             _inputBuffer?.RegisterPress("fire");
 
@@ -733,12 +772,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _coyoteTimeRemaining = Mathf.Max(0.0f, _coyoteTimeRemaining - deltaSeconds);
         }
 
-        if (_inputBuffer?.WasPressedRecently(JumpAction.ToString()) == true &&
+        if (_inputBuffer?.WasPressedRecently(_jumpActionName) == true &&
             (onFloor || _coyoteTimeRemaining > 0.0f))
         {
             velocity.Y = JumpVelocity;
             _coyoteTimeRemaining = 0.0f;
-            _inputBuffer.Consume(JumpAction.ToString());
+            _inputBuffer.Consume(_jumpActionName);
         }
 
         Vector2 input = Input.GetVector(

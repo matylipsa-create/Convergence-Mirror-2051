@@ -430,6 +430,13 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			{
 				receiver.ApplyDamage(damage);
 			}
+			if (target is PlayerController operatorPlayer)
+			{
+				Vector3 hordePush = operatorPlayer.GlobalPosition - GlobalPosition;
+				hordePush.Y = 0.0f;
+				if (hordePush.LengthSquared() > 0.000001f)
+					operatorPlayer.ApplyHordeKnockback(hordePush.Normalized() * 2.0f + Vector3.Up);
+			}
 			damagedTargets.Add(target);
 		}
 

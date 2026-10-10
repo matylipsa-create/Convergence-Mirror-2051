@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using ConquerOfDarkness.Data.DTOs;
 using Godot;
 
 namespace ConquerOfDarkness.UI;
@@ -16,6 +19,7 @@ public partial class TacticalRadarMapUI : Control
 
     private readonly List<RadarEntry> _entries = new();
     private DataMasterLoader? _dataMaster;
+    private TacticalRadarDto? _radarConfig;
     private BreachDirective _directive = new(1.0f, 40, false, 0.0f);
     private ShaderMaterial? _projectionMaterial;
     private RadarEntry? _selectedEntry;
@@ -40,10 +44,23 @@ public partial class TacticalRadarMapUI : Control
         Material = _projectionMaterial;
     }
 
-    public void Initialize(DataMasterLoader dataMaster, float mentalStability)
+    public void Initialize(
+        DataMasterLoader dataMaster,
+        float mentalStability,
+        TacticalRadarDto? radarConfig = null)
     {
         ArgumentNullException.ThrowIfNull(dataMaster);
         _dataMaster = dataMaster;
+        _radarConfig = radarConfig;
+        if (radarConfig is not null &&
+            !string.Equals(
+                radarConfig.ContinentId,
+                dataMaster.Continent.ContinentId,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(
+                $"Radar configuration '{radarConfig.ContinentId}' does not match the loaded continent.");
+        }
         Refresh(mentalStability);
     }
 
@@ -76,7 +93,8 @@ public partial class TacticalRadarMapUI : Control
                 false,
                 new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)),
                 node.EnvironmentalParameters.BreachInstability,
-                node.SpawnTable));
+                node.SpawnTable,
+                ResolveRouteColor(node.NodeId, SafeNodeColor)));
         }
 
         IReadOnlyList<DynamicSubBreach> activeBreaches =
@@ -91,13 +109,15 @@ public partial class TacticalRadarMapUI : Control
                 true,
                 new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)),
                 breach.EnvironmentalParameters.BreachInstability,
-                breach.SpawnTable));
+                breach.SpawnTable,
+                ResolveRouteColor(breach.SubBreachId, BreachColor)));
         }
 
         bool hasActiveBreach = activeBreaches.Count > 0;
-        _projectionMaterial?.SetShaderParameter(
-            "projection_color",
-            hasActiveBreach ? AcidColor : SafeRouteColor);
+        Color projectionColor = hasActiveBreach
+            ? GetActiveRouteColor()
+            : SafeRouteColor;
+        _projectionMaterial?.SetShaderParameter("projection_color", projectionColor);
         _projectionMaterial?.SetShaderParameter(
             "breach_instability",
             Mathf.Max(GetMaximumBreachInstability(), _directive.PhantomUiJitter));
@@ -121,11 +141,22 @@ public partial class TacticalRadarMapUI : Control
         Font font = ThemeDB.FallbackFont
             ?? throw new InvalidOperationException("Godot fallback font is unavailable.");
         DrawString(font, new Vector2(10.0f, 18.0f), "TACTICAL RADAR / GIS", HorizontalAlignment.Left, -1, 12, Colors.White);
+        if (_radarConfig is { } radar)
+        {
+            DrawString(
+                font,
+                new Vector2(10.0f, 32.0f),
+                $"{radar.RegionName}  {radar.GeoCenter.Latitude:F3}, {radar.GeoCenter.Longitude:F3}",
+                HorizontalAlignment.Left,
+                Size.X - 20.0f,
+                9,
+                SafeRouteColor);
+        }
         for (int index = 0; index < _entries.Count; index++)
         {
             RadarEntry entry = _entries[index];
             Vector2 nodePosition = center + entry.Direction * radius * 0.72f;
-            Color entryColor = entry.IsSubBreach ? BreachColor : SafeNodeColor;
+            Color entryColor = entry.RouteColor;
             DrawLine(center, nodePosition, entryColor.Darkened(0.18f));
             if (_selectedEntry?.Id == entry.Id)
                 DrawArc(nodePosition, NodeRadius + 3.0f, 0.0f, Mathf.Tau, 24, Colors.White, 1.5f);
@@ -203,11 +234,49 @@ public partial class TacticalRadarMapUI : Control
         return instability;
     }
 
+    private Color GetActiveRouteColor()
+    {
+        foreach (RadarEntry entry in _entries)
+        {
+            if (entry.IsSubBreach)
+                return entry.RouteColor;
+        }
+
+        return AcidColor;
+    }
+
+    private Color ResolveRouteColor(string nodeId, Color fallback)
+    {
+        if (_radarConfig is null)
+            return fallback;
+
+        foreach (TacticalRadarRouteDto route in _radarConfig.Routes)
+        {
+            if (string.Equals(route.NodeId, nodeId, StringComparison.OrdinalIgnoreCase))
+                return ParseHexColor(route.ShaderColorHex);
+        }
+
+        return fallback;
+    }
+
+    private static Color ParseHexColor(string hex)
+    {
+        uint rgb = uint.Parse(
+            hex.AsSpan(1),
+            NumberStyles.HexNumber,
+            CultureInfo.InvariantCulture);
+        return new Color(
+            ((rgb >> 16) & 0xFF) / 255.0f,
+            ((rgb >> 8) & 0xFF) / 255.0f,
+            (rgb & 0xFF) / 255.0f);
+    }
+
     private sealed record RadarEntry(
         string Id,
         string Title,
         bool IsSubBreach,
         Vector2 Direction,
         float BreachInstability,
-        CampaignSpawnTable SpawnTable);
+        CampaignSpawnTable SpawnTable,
+        Color RouteColor);
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Data.DTOs;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Pooling;
@@ -12,8 +13,10 @@ namespace Sinerys.Vision.Modes.Horde;
 public partial class HordeModeController : Node3D
 {
     public const int MaximumWave = 1000;
-    public const int MaximumConcurrentEnemies = 64;
+    public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 4;
+    private const float NearbyHordeRadius = 32.0f;
+    private const float NearbyHordeRadiusSquared = NearbyHordeRadius * NearbyHordeRadius;
     private const int MaximumRetainedEnemiesPerType = 12;
     private const float LodRefreshInterval = 0.25f;
     private const int LeaderWaveInterval = 10;
@@ -56,7 +59,7 @@ public partial class HordeModeController : Node3D
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
         new(StringComparer.Ordinal);
     private readonly List<Node3D> _defenses = new();
-    private readonly Dictionary<EnemyController, EnemyCategory> _spawnedCategories = new();
+    private readonly Dictionary<EnemyController, EnemySpawnTracking> _spawnedCategories = new();
     private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
     private Node3D? _enemiesRoot;
@@ -111,6 +114,7 @@ public partial class HordeModeController : Node3D
     public int PendingEnemyCount => _pendingEnemies;
     public int ActiveEnemyCount => _activeEnemies.Count;
     public int ActiveHordeCount => _swarmDensity?.ActiveHordeCount ?? 0;
+    public int ActiveNearbyHordeCount => _swarmDensity?.ActiveNearbyHordeCount ?? 0;
     public int ActiveElitesCount => _swarmDensity?.ActiveElitesCount ?? 0;
     public int ActiveBossCount => _swarmDensity?.ActiveBossCount ?? 0;
     public BreachDirective CurrentBreachDirective => _currentDirective;
@@ -137,9 +141,13 @@ public partial class HordeModeController : Node3D
         _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
         _progress.Validate();
         BuildCampGeometry();
+        var specializedDataLoader = new SpecializedDataMasterLoader();
+        BreachDirectorRulesDto breachRules = specializedDataLoader.LoadBreachDirectorRules();
         _swarmDensity = new SwarmDensityManager { Name = "SwarmDensityManager" };
+        _swarmDensity.Configure(breachRules);
         AddChild(_swarmDensity);
         _breachDirector = new BreachDirectorAI { Name = "BreachDirectorAI" };
+        _breachDirector.Configure(breachRules);
         _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
         AddChild(_breachDirector);
         _enemiesRoot = new Node3D { Name = "Enemies" };
@@ -222,6 +230,17 @@ public partial class HordeModeController : Node3D
                 continue;
 
             float distanceSquared = enemy.GlobalPosition.DistanceSquaredTo(playerPosition);
+            if (_spawnedCategories.TryGetValue(enemy, out EnemySpawnTracking tracking) &&
+                tracking.Category == EnemyCategory.Horde)
+            {
+                bool isNearby = distanceSquared <= NearbyHordeRadiusSquared;
+                if (isNearby != tracking.IsNearby)
+                {
+                    _swarmDensity?.UpdateHordeProximity(tracking.IsNearby, isNearby);
+                    _spawnedCategories[enemy] = tracking with { IsNearby = isNearby };
+                }
+            }
+
             int tickInterval = distanceSquared <= 625.0f ? 1
                 : distanceSquared <= 2500.0f ? 2
                 : distanceSquared <= 7225.0f ? 4
@@ -545,20 +564,28 @@ public partial class HordeModeController : Node3D
         {
             string enemyId = GetEnemyIdForSpawn(_spawnedInWave);
             EnemyCategory category = GetEnemyCategory(enemyId);
-            if (_swarmDensity is null || !_swarmDensity.CanSpawnEnemy(category))
+            Vector3 offset = GetSpawnOffset(_spawnedInWave);
+            int frontIndex = _nextFront;
+            Vector3 spawnPosition = AttackFronts[frontIndex] + offset;
+            bool isNearby = category == EnemyCategory.Horde &&
+                (_player is null ||
+                 _enemiesRoot.ToGlobal(spawnPosition)
+                     .DistanceSquaredTo(_player.GlobalPosition) <= NearbyHordeRadiusSquared);
+            if (_swarmDensity is null || !_swarmDensity.CanSpawnEnemy(category, isNearby))
                 break;
 
             EnemyController enemy = AcquireEnemy(enemyId);
 
-            int frontIndex = _nextFront;
             _nextFront = (_nextFront + 1) % AttackFronts.Length;
-            Vector3 offset = GetSpawnOffset(_spawnedInWave);
-            enemy.Position = AttackFronts[frontIndex] + offset;
+            enemy.Position = spawnPosition;
             enemy.Destroyed += OnEnemyDestroyed;
-            _swarmDensity.RegisterSpawn(category);
-            _spawnedCategories.Add(enemy, category);
+            _swarmDensity.RegisterSpawn(category, isNearby);
+            _spawnedCategories.Add(enemy, new EnemySpawnTracking(
+                category,
+                category == EnemyCategory.Horde && isNearby));
             if (category == EnemyCategory.Boss)
             {
+                enemy.AddToGroup(BreachAnomalyEffects.MythicBossGroup);
                 enemy.SetMeta("SonicDistortionActive", _currentDirective.EnableSonicDistortion);
                 enemy.SetMeta("PhantomDuplicateUiJitter", _currentDirective.PhantomUiJitter);
             }
@@ -590,8 +617,9 @@ public partial class HordeModeController : Node3D
                 bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
-                if (_spawnedCategories.Remove(enemy, out EnemyCategory category))
-                    _swarmDensity?.UnregisterSpawn(category);
+                if (_spawnedCategories.Remove(enemy, out EnemySpawnTracking tracking))
+                    _swarmDensity?.UnregisterSpawn(tracking.Category, tracking.IsNearby);
+                enemy.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
                 if (leaderDefeated)
                     RecordLeaderDefeat();
                 break;
@@ -994,7 +1022,8 @@ public partial class HordeModeController : Node3D
         int nextWave = Math.Min(CurrentWave + 1, MaximumWave);
         _statusLabel.Text =
             $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count} " +
-            $"(H {_swarmDensity?.ActiveHordeCount ?? 0}/60 E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
+            $"(H {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60} nearby, {_activeEnemies.Count}/{MaximumConcurrentEnemies} total; " +
+            $"E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
             $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
         if (_nextWaveButton is not null)
         {
@@ -1016,6 +1045,10 @@ public partial class HordeModeController : Node3D
         float radius = 2.5f + (spawnIndex / 16 % 3) * 1.5f;
         return new Vector3(Mathf.Cos(angle) * radius, 0.0f, Mathf.Sin(angle) * radius);
     }
+
+    private readonly record struct EnemySpawnTracking(
+        EnemyCategory Category,
+        bool IsNearby);
 
     private void ValidateEnemyProfiles()
     {

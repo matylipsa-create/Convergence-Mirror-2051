@@ -35,6 +35,15 @@ public sealed class EquipmentItem
     [JsonPropertyName("sonic_immunity")]
     public bool SonicImmunity { get; set; }
 
+    [JsonPropertyName("impact_protection")]
+    public float ImpactProtection { get; set; }
+
+    [JsonPropertyName("movement_speed_multiplier")]
+    public float MovementSpeedMultiplier { get; set; } = 1.0f;
+
+    [JsonPropertyName("horde_knockback_immunity")]
+    public bool HordeKnockbackImmunity { get; set; }
+
     [JsonIgnore]
     public float StfRemainingSeconds { get; private set; }
 
@@ -49,6 +58,9 @@ public sealed class EquipmentItem
             !IsNormalized(QuantumResistance) ||
             !IsNormalized(StfSolidificationThreshold) ||
             !IsNormalized(StfDamageMitigation) ||
+            !IsNormalized(ImpactProtection) ||
+            !float.IsFinite(MovementSpeedMultiplier) ||
+            MovementSpeedMultiplier is <= 0.0f or > 1.0f ||
             !float.IsFinite(StfDurationSeconds) || StfDurationSeconds < 0.0f ||
             ((StfSolidificationThreshold > 0.0f || StfDamageMitigation > 0.0f) &&
              StfDurationSeconds <= 0.0f))
@@ -56,6 +68,22 @@ public sealed class EquipmentItem
             throw new InvalidDataException($"Equipment '{ItemId}' has invalid properties.");
         }
     }
+
+    public EquipmentItem CreateRuntimeInstance() => new()
+    {
+        ItemId = ItemId,
+        Name = Name,
+        BallisticProtection = BallisticProtection,
+        SlashProtection = SlashProtection,
+        QuantumResistance = QuantumResistance,
+        StfSolidificationThreshold = StfSolidificationThreshold,
+        StfDamageMitigation = StfDamageMitigation,
+        StfDurationSeconds = StfDurationSeconds,
+        SonicImmunity = SonicImmunity,
+        ImpactProtection = ImpactProtection,
+        MovementSpeedMultiplier = MovementSpeedMultiplier,
+        HordeKnockbackImmunity = HordeKnockbackImmunity
+    };
 
     public void AdvanceTime(float deltaSeconds)
     {

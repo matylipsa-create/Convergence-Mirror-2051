@@ -41,14 +41,17 @@
   "equipment": [
     {
       "id": "armor_ars_tactical_suit",
-      "name": "Traje Táctico ARS (Kevlar + STF + TPU)",
+      "name": "RMM Tactical Suit (Kevlar + STF + TPU)",
       "ballistic_protection": 0.4,
       "slash_protection": 0.4,
       "quantum_resistance": 0.0,
       "stf_solidification_threshold": 0.3,
       "stf_damage_mitigation": 0.5,
       "stf_duration_seconds": 3.0,
-      "sonic_immunity": false
+      "sonic_immunity": false,
+      "impact_protection": 0.0,
+      "movement_speed_multiplier": 1.0,
+      "horde_knockback_immunity": false
     },
     {
       "id": "helmet_blackout_sensory",
@@ -59,7 +62,24 @@
       "stf_solidification_threshold": 0.0,
       "stf_damage_mitigation": 0.0,
       "stf_duration_seconds": 0.0,
-      "sonic_immunity": true
+      "sonic_immunity": true,
+      "impact_protection": 0.0,
+      "movement_speed_multiplier": 1.0,
+      "horde_knockback_immunity": false
+    },
+    {
+      "id": "armor_rmm_juggernaut",
+      "name": "RMM Juggernaut Class",
+      "ballistic_protection": 0.0,
+      "slash_protection": 0.0,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.8,
+      "movement_speed_multiplier": 0.8,
+      "horde_knockback_immunity": true
     }
   ]
 }

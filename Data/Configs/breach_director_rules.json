@@ -1,0 +1,13 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/breach_director_rules.schema.json",
+  "version": "1.0.0",
+  "imaginary_stability_threshold": 0.3,
+  "stable_stability_threshold": 0.7,
+  "low_stability_spawn_pressure": 0.85,
+  "stable_spawn_pressure": 1.25,
+  "maximum_screen_units": 300,
+  "maximum_bosses": 1,
+  "maximum_elites": 3,
+  "minimum_nearby_horde_units": 40,
+  "maximum_nearby_horde_units": 60
+}

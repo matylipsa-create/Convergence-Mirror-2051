@@ -31,6 +31,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     {
         ValidateSettings();
         SetupMultiMesh();
+        AddToGroup("PointLineRenderers");
     }
 
     public void LoadFromJson(string jsonPath)
@@ -85,6 +86,16 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         _pointMaterial?.SetShaderParameter("breach_instability", factor);
     }
 
+    public void SetGravitationalLens(Vector3 center, float radius, float strength)
+    {
+        if (!float.IsFinite(radius) || radius <= 0.0f ||
+            !float.IsFinite(strength) || strength is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(radius));
+        _pointMaterial?.SetShaderParameter("gravitational_lens_center", center);
+        _pointMaterial?.SetShaderParameter("gravitational_lens_radius", radius);
+        _pointMaterial?.SetShaderParameter("gravitational_lens_strength", strength);
+    }
+
     public void SetFluidSwarmState(float density, float jitterIntensity, int minimumInstances, int maximumInstances)
     {
         ValidateFluidState(density, jitterIntensity, minimumInstances, maximumInstances);
@@ -128,10 +139,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
 
     private ShaderMaterial CreateMaterial()
     {
-        Shader? shader = PointShader ?? GD.Load<Shader>(
-            "res://Shaders/PointLine/point_line_unified.gdshader");
-        if (shader is null)
-            throw new InvalidOperationException("Unified point-line shader could not be loaded.");
+        Shader shader = PointShader ?? PointLineShaderLibrary.LoadUnifiedShader();
 
         return new ShaderMaterial
         {

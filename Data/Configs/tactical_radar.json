@@ -1,0 +1,24 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/tactical_radar.schema.json",
+  "version": "1.0.0",
+  "continent_id": "asia_east",
+  "region_name": "Taipei Sector & East China Basin",
+  "geo_center": {
+    "latitude": 25.033,
+    "longitude": 121.5654
+  },
+  "routes": [
+    {
+      "node_id": "taipei_node_01_mandatory",
+      "route_state": "active_breach",
+      "palette": "psychedelic_violet_acid",
+      "shader_color_hex": "#D13EFF"
+    },
+    {
+      "node_id": "sb_taipei_waterfront_02",
+      "route_state": "active_breach",
+      "palette": "abyssal_green_cyan",
+      "shader_color_hex": "#62FF55"
+    }
+  ]
+}

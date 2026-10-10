@@ -1,0 +1,10 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/fluid_swarm_config.schema.json",
+  "version": "1.0.0",
+  "cohesion_speed": 3.0,
+  "explosion_dispersion": 0.75,
+  "recohere_delay_seconds": 2.5,
+  "lod_distance_meters": 45.0,
+  "far_lod_density_multiplier": 0.5,
+  "maximum_render_distance_meters": 120.0
+}
