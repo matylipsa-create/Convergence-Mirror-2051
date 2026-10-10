@@ -1,0 +1,57 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/aberrations.schema.json",
+  "version": "1.0.0",
+  "aberrations": [
+    {
+      "id": "enemy_piderjoke",
+      "name": "PiderJoke",
+      "category": "Arachnid-Humanoid Aberration",
+      "design_notes": "Araña antropomórfica con rasgos grotescos de payaso clásico (corbata, pantalones a rayas)",
+      "base_stats": {
+        "max_health": 450.0,
+        "movement_speed": 6.8,
+        "base_damage": 35.0,
+        "quantum_resistance": 0.4
+      },
+      "ai_behavior": {
+        "type": "Ambush_WallCrawler",
+        "abilities": ["QuantumWeb_Stun", "Paranoia_Laughter_Aura"],
+        "target_priority": "Lowest_Mental_Stability"
+      },
+      "rendering": {
+        "shader_type": "point_line_voxel",
+        "mesh_node_density": 1.4,
+        "emission_color_hex": "#CC00FF",
+        "wireframe_jitter_intensity": 0.35,
+        "phantom_ghosts_enabled": true
+      }
+    },
+    {
+      "id": "enemy_smile_vamp",
+      "name": "Smile Vamp",
+      "category": "Colossal Aerial Aberration",
+      "design_notes": "Titan volador quiróptero de 6 metros de envergadura con cavidades oculares y dentadas en el torso",
+      "dimensions": {
+        "wingspan_meters": 6.0
+      },
+      "base_stats": {
+        "max_health": 1200.0,
+        "movement_speed": 11.5,
+        "base_damage": 75.0,
+        "quantum_resistance": 0.75
+      },
+      "ai_behavior": {
+        "type": "Aerial_DiveBomber",
+        "abilities": ["Sonic_Sanity_Drain", "MultiEye_Gaze_Blindness"],
+        "target_priority": "Vehicles_And_Drones"
+      },
+      "rendering": {
+        "shader_type": "point_line_hyperbolic",
+        "mesh_node_density": 2.0,
+        "emission_color_hex": "#00FF66",
+        "wireframe_jitter_intensity": 0.5,
+        "phantom_ghosts_enabled": true
+      }
+    }
+  ]
+}

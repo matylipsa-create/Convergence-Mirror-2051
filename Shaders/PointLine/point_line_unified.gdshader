@@ -6,11 +6,14 @@ uniform float emission_strength : hint_range(0.0, 5.0) = 0.0;
 uniform int style_mode : hint_range(0, 2) = 0;
 uniform bool billboard_enabled = true;
 uniform bool line_mode = false;
+uniform float breach_instability : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 instance_color;
 
 void vertex() {
     instance_color = COLOR;
+    VERTEX.x += sin(TIME * 19.0 + VERTEX.y * 23.0 + VERTEX.z * 11.0)
+        * breach_instability * 0.025;
     if (billboard_enabled) {
         float scale_x = length(MODEL_MATRIX[0].xyz);
         float scale_y = length(MODEL_MATRIX[1].xyz);

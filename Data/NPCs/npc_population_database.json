@@ -1,0 +1,55 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/population.schema.json",
+  "version": "1.0.0",
+  "entities": [
+    {
+      "id": "npc_opt_rattrap",
+      "full_name": "Alex Sanderson",
+      "aka": "Rattrap",
+      "job": "Tactical Operator",
+      "assignment": "Eco 1 Squad - Mobile HQ",
+      "dna_profile": {
+        "radiation_resistance": 0.88,
+        "quantum_stability": 0.42,
+        "synaptic_degeneration_risk": 0.65,
+        "biases": [
+          "Hyper-Adrenocortical",
+          "CERN Pulse Immunity",
+          "Dissociative Propensity"
+        ]
+      },
+      "mental_state": {
+        "current_stability": 38.5,
+        "threshold_mode": "IMAGINARY_NUMBER"
+      },
+      "rendering_params": {
+        "emission_color_hex": "#FF007F",
+        "wireframe_jitter_intensity": 0.25
+      }
+    },
+    {
+      "id": "npc_civ_settler",
+      "full_name": "Gabriel Morales",
+      "aka": "Scrap",
+      "job": "Refugee Specialist / Scavenger",
+      "assignment": "Mar del Plata Earth Shelter",
+      "dna_profile": {
+        "radiation_resistance": 0.5,
+        "quantum_stability": 0.2,
+        "synaptic_degeneration_risk": 0.82,
+        "biases": [
+          "Spontaneous Cell Mutation",
+          "Organic Heavy Metal Tolerance"
+        ]
+      },
+      "mental_state": {
+        "current_stability": 22.0,
+        "threshold_mode": "IMAGINARY_NUMBER"
+      },
+      "rendering_params": {
+        "emission_color_hex": "#FF3300",
+        "wireframe_jitter_intensity": 0.6
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "save_timestamp_utc": "2026-10-10T04:20:44Z",
+  "world_metrics": {
+    "order_vs_morality_balance": -0.15,
+    "hover_hq_mutiny_risk_percentage": 24.5,
+    "hq_stability": 100.0,
+    "total_civilians_rescued_global": 1280,
+    "total_loot_points": 14250
+  },
+  "unlocked_continents": ["south_america", "asia_east"],
+  "active_breaches_collapsed_count": 3,
+  "squad_roster": ["npc_opt_rattrap"],
+  "permanently_locked_sub_breaches": [],
+  "resolved_sub_breaches": [],
+  "shelter_inventory": {}
+}

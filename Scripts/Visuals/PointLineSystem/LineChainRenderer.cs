@@ -94,6 +94,24 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         _lineMaterial?.SetShaderParameter("style_mode", styleMode);
     }
 
+    public void SetVisualInstabilityFactor(float factor)
+    {
+        if (!float.IsFinite(factor) || factor is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(factor));
+
+        _lineMaterial?.SetShaderParameter("breach_instability", factor);
+    }
+
+    public void SetAberrationRendering(float instability, Color emissionColor)
+        => SetVisualParameters(instability, emissionColor);
+
+    public void SetVisualParameters(float instability, Color emissionColor)
+    {
+        SetVisualInstabilityFactor(instability);
+        _lineMaterial?.SetShaderParameter("base_color", emissionColor);
+        _lineMaterial?.SetShaderParameter("emission_strength", 1.0f);
+    }
+
     public long GetEstimatedInstanceBufferBytes() => (long)LineCount * 64;
 
     private void SetupMultiMesh()
