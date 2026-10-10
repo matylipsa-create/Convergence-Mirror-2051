@@ -22,6 +22,7 @@ public partial class ProjectileController : Node3D
     private Vector3 _previousPosition;
     private float _lifeTimer;
     private Rid _ownerRid;
+    private Node3D? _ownerNode;
 
     internal Action<ProjectileController>? PoolReturnHandler { get; set; }
 
@@ -47,12 +48,19 @@ public partial class ProjectileController : Node3D
         _ownerRid = ownerRid;
     }
 
+    public void SetOwnerNode(Node3D ownerNode)
+    {
+        ArgumentNullException.ThrowIfNull(ownerNode);
+        _ownerNode = ownerNode;
+    }
+
     internal void ResetForPool()
     {
         _direction = Vector3.Forward;
         _previousPosition = GlobalPosition;
         _lifeTimer = Mathf.Max(0.1f, Lifetime);
         _ownerRid = default;
+        _ownerNode = null;
     }
 
     internal void SetPoolActive(bool active)
@@ -99,7 +107,17 @@ public partial class ProjectileController : Node3D
         {
             if (current is IDamageReceiver receiver)
             {
-                receiver.ApplyDamage(Damage);
+                if (receiver is PlayerController player)
+                {
+                    Node3D? source = _ownerNode is { } owner && GodotObject.IsInstanceValid(owner)
+                        ? owner
+                        : null;
+                    player.ApplyDamageFrom(Damage, source);
+                }
+                else
+                {
+                    receiver.ApplyDamage(Damage);
+                }
                 return;
             }
 

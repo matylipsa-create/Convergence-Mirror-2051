@@ -12,6 +12,9 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     private ShaderMaterial? _pointMaterial;
     private PointInstanceData[] _points = Array.Empty<PointInstanceData>();
     private int _styleMode;
+    private float _fluidDensity = 1.0f;
+    private int _minimumFluidInstances;
+    private int _maximumFluidInstances = int.MaxValue;
 
     [Export(PropertyHint.Range, "0.001,10.0,0.001")]
     public float DefaultPointSize { get; set; } = 0.1f;
@@ -82,6 +85,18 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         _pointMaterial?.SetShaderParameter("breach_instability", factor);
     }
 
+    public void SetFluidSwarmState(float density, float jitterIntensity, int minimumInstances, int maximumInstances)
+    {
+        ValidateFluidState(density, jitterIntensity, minimumInstances, maximumInstances);
+        _fluidDensity = density;
+        _minimumFluidInstances = minimumInstances;
+        _maximumFluidInstances = maximumInstances;
+        if (_pointInstances is not null)
+            _pointInstances.VisibleInstanceCount = GetVisibleInstanceCount();
+        _pointMaterial?.SetShaderParameter("swarm_density", density);
+        _pointMaterial?.SetShaderParameter("wireframe_jitter_intensity", jitterIntensity);
+    }
+
     public void SetAberrationRendering(float instability, Color emissionColor)
         => SetVisualParameters(instability, emissionColor);
 
@@ -105,6 +120,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
             InstanceCount = 0
         };
         _pointMaterial.SetShaderParameter("style_mode", _styleMode);
+        _pointMaterial.SetShaderParameter("swarm_density", _fluidDensity);
         Multimesh = _pointInstances;
         MaterialOverride = _pointMaterial;
         ApplyPoints();
@@ -130,7 +146,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
             return;
 
         _pointInstances.InstanceCount = _points.Length;
-        _pointInstances.VisibleInstanceCount = _points.Length;
+        _pointInstances.VisibleInstanceCount = GetVisibleInstanceCount();
         for (int index = 0; index < _points.Length; index++)
         {
             PointInstanceData point = _points[index];
@@ -148,6 +164,26 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
             throw new InvalidOperationException("MaximumInstances must be positive.");
     }
 
+    private int GetVisibleInstanceCount() =>
+        Mathf.Clamp(
+            Mathf.RoundToInt(_points.Length * _fluidDensity),
+            Mathf.Min(_minimumFluidInstances, _points.Length),
+            Mathf.Min(_maximumFluidInstances, _points.Length));
+
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private static void ValidateFluidState(
+        float density,
+        float jitterIntensity,
+        int minimumInstances,
+        int maximumInstances)
+    {
+        if (!float.IsFinite(density) || density is < 0.0f or > 1.0f ||
+            !float.IsFinite(jitterIntensity) || jitterIntensity is < 0.0f or > 1.0f ||
+            minimumInstances < 0 || maximumInstances < minimumInstances)
+        {
+            throw new ArgumentOutOfRangeException(nameof(density), "Fluid swarm renderer state is invalid.");
+        }
+    }
 }

@@ -3,6 +3,7 @@ namespace ConquerOfDarkness;
 public sealed class OperatorStats
 {
     public float MaxHealth { get; set; } = 100.0f;
+    public float CurrentHealth { get; set; } = 100.0f;
     public float MovementSpeed { get; set; } = 5.0f;
     public float AdrenalineRechargeRate { get; set; } = 1.0f;
     public float MentalTraumaResistance { get; set; } = 1.0f;

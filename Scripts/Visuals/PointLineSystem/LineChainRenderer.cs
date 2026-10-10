@@ -13,6 +13,9 @@ public partial class LineChainRenderer : MultiMeshInstance3D
     private Vector3[] _points = Array.Empty<Vector3>();
     private LineInstanceData[] _lines = Array.Empty<LineInstanceData>();
     private int _styleMode;
+    private float _fluidDensity = 1.0f;
+    private int _minimumFluidInstances;
+    private int _maximumFluidInstances = int.MaxValue;
 
     [Export(PropertyHint.Range, "0.001,10.0,0.001")]
     public float DefaultLineThickness { get; set; } = 0.05f;
@@ -102,6 +105,24 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         _lineMaterial?.SetShaderParameter("breach_instability", factor);
     }
 
+    public void SetFluidSwarmState(float density, float jitterIntensity, int minimumInstances, int maximumInstances)
+    {
+        if (!float.IsFinite(density) || density is < 0.0f or > 1.0f ||
+            !float.IsFinite(jitterIntensity) || jitterIntensity is < 0.0f or > 1.0f ||
+            minimumInstances < 0 || maximumInstances < minimumInstances)
+        {
+            throw new ArgumentOutOfRangeException(nameof(density), "Fluid swarm renderer state is invalid.");
+        }
+
+        _fluidDensity = density;
+        _minimumFluidInstances = minimumInstances;
+        _maximumFluidInstances = maximumInstances;
+        if (_lineInstances is not null)
+            _lineInstances.VisibleInstanceCount = GetVisibleInstanceCount();
+        _lineMaterial?.SetShaderParameter("swarm_density", density);
+        _lineMaterial?.SetShaderParameter("wireframe_jitter_intensity", jitterIntensity);
+    }
+
     public void SetAberrationRendering(float instability, Color emissionColor)
         => SetVisualParameters(instability, emissionColor);
 
@@ -144,6 +165,7 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         material.SetShaderParameter("billboard_enabled", false);
         material.SetShaderParameter("line_mode", true);
         material.SetShaderParameter("style_mode", _styleMode);
+        material.SetShaderParameter("swarm_density", _fluidDensity);
         return material;
     }
 
@@ -153,7 +175,7 @@ public partial class LineChainRenderer : MultiMeshInstance3D
             return;
 
         _lineInstances.InstanceCount = _lines.Length;
-        _lineInstances.VisibleInstanceCount = _lines.Length;
+        _lineInstances.VisibleInstanceCount = GetVisibleInstanceCount();
         for (int index = 0; index < _lines.Length; index++)
         {
             LineInstanceData line = _lines[index];
@@ -193,4 +215,10 @@ public partial class LineChainRenderer : MultiMeshInstance3D
 
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private int GetVisibleInstanceCount() =>
+        Mathf.Clamp(
+            Mathf.RoundToInt(_lines.Length * _fluidDensity),
+            Mathf.Min(_minimumFluidInstances, _lines.Length),
+            Mathf.Min(_maximumFluidInstances, _lines.Length));
 }

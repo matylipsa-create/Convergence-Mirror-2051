@@ -1,0 +1,65 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/mitigation_items.schema.json",
+  "version": "1.0.0",
+  "consumables": [
+    {
+      "id": "item_dea_adrenaline",
+      "name": "Adrenalina DEA",
+      "category": "MEDICAL_INJECTOR",
+      "health_restore": 50.0,
+      "sanity_restore": 0.0,
+      "panic_resistance_boost": 0.2,
+      "boost_duration_seconds": 15.0
+    },
+    {
+      "id": "item_oblivion_antipsychotic",
+      "name": "Agente Antipsicótico Oblivion",
+      "category": "PSYCHO_STABILIZER",
+      "health_restore": 0.0,
+      "sanity_restore": 45.0,
+      "hud_jitter_reduction": 0.8,
+      "phantom_clear_chance": 1.0,
+      "boost_duration_seconds": 15.0
+    },
+    {
+      "id": "food_tortas_fritas",
+      "name": "Tortas Fritas en Grasa de Cerdo",
+      "category": "TRADITIONAL_SUSTENANCE",
+      "max_hp_buff_percentage": 0.25,
+      "hypothermia_resistance": 0.15,
+      "buff_duration_minutes": 30.0
+    },
+    {
+      "id": "food_salamin_tandilero",
+      "name": "Salamín Tandilero Ahumado y Queso",
+      "category": "TRADITIONAL_SUSTENANCE",
+      "passive_regen_rate_boost": 0.1,
+      "move_speed_boost": 0.15,
+      "buff_duration_minutes": 30.0
+    }
+  ],
+  "equipment": [
+    {
+      "id": "armor_ars_tactical_suit",
+      "name": "Traje Táctico ARS (Kevlar + STF + TPU)",
+      "ballistic_protection": 0.4,
+      "slash_protection": 0.4,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.3,
+      "stf_damage_mitigation": 0.5,
+      "stf_duration_seconds": 3.0,
+      "sonic_immunity": false
+    },
+    {
+      "id": "helmet_blackout_sensory",
+      "name": "Casco Aislante Sensorial Blackout",
+      "ballistic_protection": 0.0,
+      "slash_protection": 0.0,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": true
+    }
+  ]
+}

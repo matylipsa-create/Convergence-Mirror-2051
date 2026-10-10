@@ -60,6 +60,8 @@ public partial class ProjectileWeaponController : WeaponController
         {
             projectile.SetOwnerRid(excludedRids[0]);
         }
+        if (GetOperatorOwner() is { } owner)
+            projectile.SetOwnerNode(owner);
 
         projectile.Speed = ProjectileSpeed;
         projectile.Damage = Damage;
