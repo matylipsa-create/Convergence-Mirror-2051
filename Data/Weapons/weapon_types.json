@@ -99,6 +99,26 @@
                             "ammo":  "none",
                             "magazine":  0,
                             "range":  2
+                        },
+                        {
+                            "id":  "weapon_kinetic_pulse_rifle",
+                            "damage":  42,
+                            "category":  "kinetic",
+                            "name":  "Rifle de pulsos cinéticos",
+                            "fireRate":  5,
+                            "ammo":  "kinetic_cell",
+                            "magazine":  24,
+                            "range":  60
+                        },
+                        {
+                            "id":  "weapon_directional_field_emitter",
+                            "damage":  22,
+                            "category":  "energy",
+                            "name":  "Emisor de campo direccional",
+                            "fireRate":  2.5,
+                            "ammo":  "field_cell",
+                            "magazine":  12,
+                            "range":  40
                         }
                     ],
     "schemaVersion":  1

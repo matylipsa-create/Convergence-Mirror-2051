@@ -26,6 +26,21 @@
       "id": "gadget_emp_turret",
       "name": "EMP Turret",
       "deployment_id": "emp_turret"
+    },
+    {
+      "id": "gadget_distortion_beacon",
+      "name": "Distortion Beacon",
+      "deployment_id": "distortion_beacon"
+    },
+    {
+      "id": "gadget_spectral_telemetry_module",
+      "name": "Spectral Telemetry Module",
+      "deployment_id": "spectrum_telemetry"
+    },
+    {
+      "id": "gadget_directional_field_emitter",
+      "name": "Directional Field Emitter",
+      "deployment_id": "directional_field"
     }
   ]
 }

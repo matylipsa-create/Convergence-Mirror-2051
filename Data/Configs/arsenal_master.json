@@ -11,14 +11,19 @@
     { "id": "heavy_lmg", "name": "Ametralladora pesada" },
     { "id": "phase_cutter", "name": "Cortador de fase" },
     { "id": "vehicle_cannon", "name": "Cañón de vehículo" },
-    { "id": "combat_knife", "name": "Cuchillo de campaña" }
+    { "id": "combat_knife", "name": "Cuchillo de campaña" },
+    { "id": "weapon_kinetic_pulse_rifle", "name": "Rifle de pulsos cinéticos" },
+    { "id": "weapon_directional_field_emitter", "name": "Emisor de campo direccional" }
   ],
   "gadgets": [
     { "id": "gadget_barricade", "name": "Field Barricade" },
     { "id": "gadget_proximity_mine", "name": "Proximity Mine" },
     { "id": "gadget_auto_turret", "name": "Automated Turret" },
     { "id": "gadget_euclidean_anchor", "name": "Euclidean Anchor" },
-    { "id": "gadget_emp_turret", "name": "EMP Turret" }
+    { "id": "gadget_emp_turret", "name": "EMP Turret" },
+    { "id": "gadget_distortion_beacon", "name": "Distortion Beacon" },
+    { "id": "gadget_spectral_telemetry_module", "name": "Spectral Telemetry Module" },
+    { "id": "gadget_directional_field_emitter", "name": "Directional Field Emitter" }
   ],
   "consumables": [
     { "id": "item_dea_adrenaline", "name": "Adrenalina DEA" },
