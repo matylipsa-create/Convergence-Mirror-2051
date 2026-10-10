@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
+using ConquerOfDarkness;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Visuals.PointLineSystem;
@@ -29,6 +30,7 @@ public partial class CampaignGraphController : Node3D
     private Node3D? _nodesContainer;
     private Label? _statusLabel;
     private CampaignManager? _campaignManager;
+    private DataMasterLoader? _dataMaster;
 
     [Signal]
     public delegate void NodeSelectedEventHandler(int nodeId);
@@ -36,6 +38,7 @@ public partial class CampaignGraphController : Node3D
     public int RenderedNodeCount => _nodePositions.Count;
     public int RenderedConnectionCount => _lineRenderer?.LineCount ?? 0;
     public int CurrentSelectedNodeId => _campaignManager?.CurrentNodeId ?? 0;
+    public DataMasterLoader? MasterData => _dataMaster;
 
     public override void _Ready()
     {
@@ -43,6 +46,8 @@ public partial class CampaignGraphController : Node3D
         if (_campaignManager is null)
             throw new InvalidOperationException("Campaign graph requires the existing CampaignManager.");
 
+        _dataMaster = new DataMasterLoader();
+        _dataMaster.LoadAllGameSystems();
         _pointRenderer = GetNodeOrNull<PointCloudRenderer>(PointRendererPath);
         _lineRenderer = GetNodeOrNull<LineChainRenderer>(LineRendererPath);
         _nodesContainer = GetNodeOrNull<Node3D>("CampaignNodes");

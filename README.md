@@ -34,6 +34,7 @@ This approach prevents unnecessary scene and system loading from bloating memory
 - `CombatFeedbackController.cs`: visual impact, recoil, and hit-pulse feedback layer.
 - `RadioCodecManager.cs`: procedural radio and route updates.
 - `CampRecruitmentAndTrainingDirector.cs`: camp civilian recruitment and unit training logic.
+- `DnaBiasEvaluator.cs`: applies population DNA biases to operator combat, survival, and visual stats.
 - `RegionalMutatorRegistry.cs`: world-region real-world mapping with distortion and audio tags.
 - `FactionConsequencesResolver.cs`: local trust and geopolitical consequence resolution.
 - `AdaptiveGraphicsManager.cs`: adapter-class-based quality ceiling and runtime frame-time scaling.
@@ -47,8 +48,10 @@ CanYouSurvive/
 │   ├── Campaign/
 │   ├── Combat/
 │   ├── Core/
+│   ├── Data/
 │   ├── Enemies/
 │   ├── Entities/
+│   ├── Genetics/
 │   ├── Narrative/
 │   ├── Networking/
 │   ├── Player/
@@ -79,6 +82,24 @@ For step-by-step local setup, see [GETTING_STARTED.md](./GETTING_STARTED.md).
 2. Ensure the .NET 8 SDK is installed.
 3. Build the C# project before running or exporting.
 4. Use the project scene and runtime autoloads to initialize the main orchestration flow.
+
+## DNA biases
+
+`Data/NPCs/npc_population_database.json` stores operator and civilian records, snake-case DNA
+profiles, mental stability, and render parameters. `npc_types.json` remains supported as a legacy
+population source. The player uses the configurable `npc_opt_rattrap` profile by default.
+Mitochondrial Optimization enables passive healing at 1% of maximum health per second outside a
+breach. Spontaneous Cell Mutation reduces maximum health progressively below 30% mental stability,
+up to 15% at zero stability.
+
+## Master data catalogs
+
+Opening the campaign map loads the aberration catalog, the East Asia continent and timed sub-breach
+schedule, the population catalog, and the world-state ledger through `DataMasterLoader`. The
+continent loader validates elite spawn references against aberrations and filters expired or
+resolved sub-breaches using UTC timestamps. Shelter production purchases and sub-breach collapse
+outcomes are persisted atomically to `user://world_state_ledger.json`; the JSON under `Data/Save`
+is the initial state template.
 
 ## Player controls
 

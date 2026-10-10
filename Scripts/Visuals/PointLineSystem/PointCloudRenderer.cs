@@ -74,6 +74,24 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         _pointMaterial?.SetShaderParameter("style_mode", styleMode);
     }
 
+    public void SetVisualInstabilityFactor(float factor)
+    {
+        if (!float.IsFinite(factor) || factor is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(factor));
+
+        _pointMaterial?.SetShaderParameter("breach_instability", factor);
+    }
+
+    public void SetAberrationRendering(float instability, Color emissionColor)
+        => SetVisualParameters(instability, emissionColor);
+
+    public void SetVisualParameters(float instability, Color emissionColor)
+    {
+        SetVisualInstabilityFactor(instability);
+        _pointMaterial?.SetShaderParameter("base_color", emissionColor);
+        _pointMaterial?.SetShaderParameter("emission_strength", 1.0f);
+    }
+
     public long GetEstimatedInstanceBufferBytes() => (long)PointCount * 64;
 
     private void SetupMultiMesh()

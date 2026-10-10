@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Godot;
 using ConquerOfDarkness;
 using Sinerys.Visuals;
@@ -79,6 +80,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     [Export]
     public NodePath TacticalCameraPath { get; set; } = new("TacticalCamera3D");
 
+    [Export]
+    public StringName PopulationProfileId { get; set; } = "npc_opt_rattrap";
+
     private float _gravity;
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
@@ -98,7 +102,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _permanentDamageMultiplier = 1.0f;
     private float _permanentMoveSpeedMultiplier = 1.0f;
     private float _baseMaxHealth;
+    private float _dnaMaxHealthMultiplier = 1.0f;
+    private float _dnaMovementSpeedMultiplier = 1.0f;
     private int _appliedVitalityRank;
+    private DnaProfile? _dnaProfile;
+    private OperatorStats? _dnaStats;
+    private float _dnaVisualJitter;
+    private PopulationRenderingParams? _populationRendering;
+    private float _mentalStability = 1.0f;
+    private bool _isInsideBreach;
+    private bool _isFractured;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -117,8 +130,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public float Health => _health;
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
+    public OperatorStats? DnaStats => _dnaStats;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
+        _dnaMovementSpeedMultiplier *
         (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
@@ -167,6 +182,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
         RefreshPermanentHordeUpgrades();
+        if (_dnaProfile is null &&
+            NpcPopulationCatalog.LoadDefault().TryGetProfile(
+                PopulationProfileId.ToString(),
+                out NpcPopulationProfile? profile) &&
+            profile is not null)
+        {
+            ApplyPopulationProfile(profile);
+        }
+        RefreshDnaStats();
+        _health = MaxHealth;
         _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
@@ -197,12 +222,77 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _mutagenMoveSpeedMultiplier = multiplier;
     }
 
+    public void ApplyDnaProfile(DnaProfile dnaProfile)
+    {
+        ArgumentNullException.ThrowIfNull(dnaProfile);
+        dnaProfile.Validate();
+        _populationRendering = null;
+        _dnaVisualJitter = 0.0f;
+        _dnaProfile = dnaProfile;
+        RefreshDnaStats();
+    }
+
+    public void ApplyPopulationProfile(NpcPopulationProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.DnaProfile is not { } dnaProfile)
+            throw new InvalidDataException($"Population profile '{profile.Id}' has no DNA profile.");
+
+        _mentalStability = profile.MentalState?.NormalizedStability ?? _mentalStability;
+        _isFractured = profile.MentalState?.ThresholdMode == "IMAGINARY_NUMBER";
+        _populationRendering = profile.RenderingParams;
+        _dnaVisualJitter = _populationRendering?.WireframeJitterIntensity ?? 0.0f;
+        _dnaProfile = dnaProfile;
+        RefreshDnaStats();
+    }
+
+    public void SetMentalStability(float stability)
+    {
+        if (!float.IsFinite(stability) || stability is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(stability));
+        _mentalStability = stability;
+        RefreshDnaStats();
+    }
+
+    public void SetFractured(bool fractured)
+    {
+        _isFractured = fractured;
+        RefreshDnaStats();
+    }
+
+    public void SetInsideBreach(bool insideBreach) => _isInsideBreach = insideBreach;
+
+    public void ApplyQuantumDamage(float amount) =>
+        ApplyDnaMitigatedDamage(amount, _dnaStats?.QuantumDamageResistance ?? 0.0f);
+
+    public void ApplyBreachDamage(float amount) =>
+        ApplyDnaMitigatedDamage(amount, _dnaStats?.BreachDamageResistance ?? 0.0f);
+
+    public void ApplyBiologicalToxinDamage(float amount)
+    {
+        ValidateDnaDamageAmount(amount);
+        if (_dnaStats?.IsBiologicalToxinImmune != true)
+            ApplyDamage(amount);
+    }
+
+    public void ApplyRadiationPoisoningDamage(float amount, bool inTerrestrialRuins)
+    {
+        ValidateDnaDamageAmount(amount);
+        if (inTerrestrialRuins &&
+            _dnaStats?.IsRadiationPoisoningImmuneInTerrestrialRuins == true)
+        {
+            return;
+        }
+
+        ApplyDnaMitigatedDamage(amount, _dnaStats?.RadiationResistance ?? 0.0f);
+    }
+
     public void RefreshPermanentHordeUpgrades()
     {
         GlobalManager global = GlobalManager.Instance;
         int vitalityRank = global.GetPermanentUpgradeRank("vitality");
         float previousMaxHealth = MaxHealth;
-        MaxHealth = _baseMaxHealth + vitalityRank * 10.0f;
+        MaxHealth = (_baseMaxHealth + vitalityRank * 10.0f) * _dnaMaxHealthMultiplier;
         if (vitalityRank > _appliedVitalityRank)
             _health = Mathf.Min(MaxHealth, _health + MaxHealth - previousMaxHealth);
         else
@@ -227,6 +317,74 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     {
         if (_weapon is not null)
             _weapon.Damage = _baseWeaponDamage * _mutagenDamageMultiplier * _permanentDamageMultiplier;
+    }
+
+    private void ApplyDnaMitigatedDamage(float amount, float resistance)
+    {
+        ValidateDnaDamageAmount(amount);
+        ApplyDamage(amount * (1.0f - Mathf.Clamp(resistance, 0.0f, 1.0f)));
+    }
+
+    private static void ValidateDnaDamageAmount(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Damage must be finite and non-negative.");
+    }
+
+    private void RefreshDnaStats()
+    {
+        if (_dnaProfile is null || _baseMaxHealth <= 0.0f || MoveSpeed <= 0.0f)
+            return;
+
+        float previousMaximumHealth = MaxHealth;
+        var stats = new OperatorStats
+        {
+            MaxHealth = _baseMaxHealth,
+            MovementSpeed = MoveSpeed,
+            VisualJitterFactor = _dnaVisualJitter,
+            CurrentMentalStability = _mentalStability,
+            IsFractured = _isFractured
+        };
+        DnaBiasEvaluator.ApplyBiases(stats, _dnaProfile);
+        _dnaStats = stats;
+        _dnaMaxHealthMultiplier = stats.MaxHealth / _baseMaxHealth;
+        _dnaMovementSpeedMultiplier = stats.MovementSpeed / MoveSpeed;
+        RefreshPermanentHordeUpgrades();
+        if (previousMaximumHealth > 0.0f && _health > 0.0f)
+            _health = Mathf.Min(MaxHealth, _health);
+        UpdateDnaVisualInstability(stats.VisualInstabilityFactor);
+    }
+
+    private void UpdateDnaVisualInstability(float instability)
+    {
+        Color? emissionColor = _populationRendering?.GetEmissionColor();
+        for (int index = 0; index < GetChildCount(); index++)
+            UpdateDnaVisualInstabilityRecursive(GetChild(index), instability, emissionColor);
+    }
+
+    private static void UpdateDnaVisualInstabilityRecursive(
+        Node node,
+        float instability,
+        Color? emissionColor)
+    {
+        switch (node)
+        {
+            case Sinerys.Vision.Visuals.PointLineSystem.PointCloudRenderer pointRenderer:
+                if (emissionColor is { } pointColor)
+                    pointRenderer.SetVisualParameters(instability, pointColor);
+                else
+                    pointRenderer.SetVisualInstabilityFactor(instability);
+                break;
+            case Sinerys.Vision.Visuals.PointLineSystem.LineChainRenderer lineRenderer:
+                if (emissionColor is { } lineColor)
+                    lineRenderer.SetVisualParameters(instability, lineColor);
+                else
+                    lineRenderer.SetVisualInstabilityFactor(instability);
+                break;
+        }
+
+        for (int index = 0; index < node.GetChildCount(); index++)
+            UpdateDnaVisualInstabilityRecursive(node.GetChild(index), instability, emissionColor);
     }
 
     public void ApplyDamage(float amount)
@@ -409,6 +567,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         Velocity = velocity;
         MoveAndSlide();
+        if (!_isInsideBreach && _dnaStats is { PassiveRegenerationPerSecond: > 0.0f } dnaStats)
+            Heal(dnaStats.PassiveRegenerationPerSecond * (float)delta);
         if (IsOnFloor())
             _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
     }

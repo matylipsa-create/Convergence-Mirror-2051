@@ -12,6 +12,25 @@
                      },
                      {
                          "services":  [
+                                          "mission_deployment"
+                                      ],
+                         "faction":  "survivors",
+                         "name":  "Alex Sanderson",
+                         "callsign":  "Rattrap",
+                         "id":  "rattrap",
+                         "role":  "operator",
+                         "dnaProfile":  {
+                                            "radiation_resistance":  0.0,
+                                            "quantum_stability":  0.75,
+                                            "synaptic_degeneration_risk":  0.1,
+                                            "biases":  [
+                                                           "Hyper-Adrenocortical",
+                                                           "CERN Pulse Immunity"
+                                                       ]
+                                        }
+                     },
+                     {
+                         "services":  [
                                           "route_intel"
                                       ],
                          "faction":  "survivors",
@@ -76,7 +95,13 @@
                          "faction":  "survivors",
                          "name":  "Superviviente",
                          "id":  "settler",
-                         "role":  "civilian"
+                         "role":  "civilian",
+                         "dnaProfile":  {
+                                            "radiation_resistance":  0.0,
+                                            "quantum_stability":  1.0,
+                                            "synaptic_degeneration_risk":  0.0,
+                                            "biases":  []
+                                        }
                      }
                  ],
     "schemaVersion":  1

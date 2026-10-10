@@ -1,0 +1,64 @@
+{
+  "$schema": "https://sentrycore.e-volis.dev/schemas/continent_node.schema.json",
+  "continent_id": "asia_east",
+  "region_name": "Taipei Sector & East China Basin",
+  "geo_center": {
+    "latitude": 25.033,
+    "longitude": 121.5654
+  },
+  "campaign_nodes": [
+    {
+      "node_id": "taipei_node_01_mandatory",
+      "title": "Cripta de Silicio - Taipei 101",
+      "type": "MANDATORY_STORY",
+      "sequence_order": 1,
+      "environmental_parameters": {
+        "palette": "psychedelic_violet_acid",
+        "breach_instability": 0.75,
+        "non_euclidean_enabled": true,
+        "shader_override": "point_line_klein_projection"
+      },
+      "spawn_table": {
+        "standard_units": ["aberration_wave"],
+        "elites_or_bosses": ["enemy_piderjoke"]
+      },
+      "rewards": {
+        "completion_loot_points": 2500,
+        "refugees_rescued": 14
+      }
+    }
+  ],
+  "dynamic_sub_breaches": {
+    "clock_interval_hours": 48,
+    "nodes": [
+      {
+        "sub_breach_id": "sb_taipei_waterfront_02",
+        "title": "Brecha Portuaria de Taipei",
+        "expiration_timestamp_utc": "2026-10-12T04:23:16Z",
+        "environmental_parameters": {
+          "palette": "abyssal_green_cyan",
+          "breach_instability": 0.9,
+          "hydrodynamic_threat": true
+        },
+        "spawn_table": {
+          "standard_units": ["cephalopod_quantum"],
+          "elites_or_bosses": ["enemy_smile_vamp"]
+        },
+        "on_collapse_penalty": {
+          "hq_stability_loss": 5.0,
+          "permanently_locked": true
+        }
+      }
+    ]
+  },
+  "terrestrial_shelter": {
+    "shelter_id": "shelter_taipei_underground",
+    "civilian_population": 350,
+    "morale_index": 0.58,
+    "production_fees_loot_points": {
+      "foam_shield": 250,
+      "dea_adrenaline": 500,
+      "recon_drone": 800
+    }
+  }
+}
