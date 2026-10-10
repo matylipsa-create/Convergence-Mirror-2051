@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Sinerys.Vision.Modes.Horde;
 
 namespace ConquerOfDarkness;
 
@@ -249,13 +250,16 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(90.0f, target.Health, "Friendly-fire damage after the veto is lifted");
     }
 
-    private static void TestArsenalCatalog()
+    private void TestArsenalCatalog()
     {
         ArsenalCatalog catalog = ArsenalCatalog.Load();
-        AssertEqual(10, catalog.WeaponCount, "Weapon count from source catalog");
-        AssertEqual(5, catalog.GadgetCount, "Deployable gadget count");
+        AssertEqual(12, catalog.WeaponCount, "Weapon count from source catalog");
+        AssertEqual(8, catalog.GadgetCount, "Deployable gadget count");
         AssertEqual(4, catalog.ConsumableCount, "Consumable count from mitigation catalog");
         AssertEqual(3, catalog.ArsArmorCount, "ARS equipment count");
+        AssertEqual(13, catalog.MissingItemCount, "Unimplemented catalog entries remaining after this batch");
+        if (catalog.IsComplete)
+            throw new InvalidOperationException("The phased catalog was marked complete before reaching all targets.");
 
         string[] operators = { "eco1-1", "eco1-2", "eco1-3", "eco1-4" };
         var assignments = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
@@ -269,6 +273,22 @@ public partial class CombatDamageTestRunner : Node
             catalog.BuildEcoOneLoadout(operators, assignments);
         AssertEqual(4, loadout.Count, "Eco 1 loadout operator count");
         AssertEqual("gadget_emp_turret", loadout[0].Gadgets[0], "Assigned gadget id");
+
+        HordeModeController horde = new();
+        string[] newGadgets =
+        {
+            "gadget_distortion_beacon",
+            "gadget_spectral_telemetry_module",
+            "gadget_directional_field_emitter"
+        };
+        foreach (string gadgetId in newGadgets)
+        {
+            if (!catalog.TryDeployGadget(gadgetId, horde, Vector3.Zero))
+                throw new InvalidOperationException($"Gadget '{gadgetId}' did not deploy.");
+        }
+
+        AssertEqual(newGadgets.Length, horde.DeployedDefenseCount, "Expanded gadget deployment count");
+        horde.Free();
     }
 
     private static void TestSwarmDensityLimits()
@@ -302,10 +322,16 @@ public partial class CombatDamageTestRunner : Node
         campaignData.LoadAllGameSystems();
         SpecializedGameData data =
             new SpecializedDataMasterLoader().LoadAll(campaignData.Continent);
-        AssertEqual(10, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
-        AssertEqual(5, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
+        AssertEqual(12, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
+        AssertEqual(8, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
         AssertEqual(4, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
         AssertEqual(3, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
+        if (!data.ArsenalCatalog.TryGet("weapon_kinetic_pulse_rifle", out _) ||
+            !data.ArsenalCatalog.TryGet("weapon_directional_field_emitter", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_distortion_beacon", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_spectral_telemetry_module", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_directional_field_emitter", out _))
+            throw new InvalidOperationException("The expanded arsenal entries did not resolve in their source catalogs.");
         AssertEqual(2, data.TacticalRadar.Routes.Count, "Tactical radar route count");
         AssertEqual(300, data.BreachDirectorRules.MaximumScreenUnits, "Configured swarm screen cap");
         AssertEqual(3.0f, data.FluidSwarm.CohesionSpeed, "Configured swarm cohesion speed");

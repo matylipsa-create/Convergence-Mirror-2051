@@ -326,11 +326,20 @@ public partial class HordeModeController : Node3D
             case "emp_turret":
                 AddEmpTurret(position);
                 break;
+            case "distortion_beacon":
+                AddSignalBeacon("DistortionBeacon", position, new Color(0.67f, 0.22f, 0.88f), "DistortionBeacons");
+                break;
+            case "spectrum_telemetry":
+                AddSignalBeacon("SpectrumTelemetry", position, new Color(0.15f, 0.82f, 0.9f), "SpectrumTelemetryModules");
+                break;
+            case "directional_field":
+                AddSignalBeacon("DirectionalFieldEmitter", position, new Color(0.38f, 0.9f, 0.43f), "DirectionalFieldEmitters");
+                break;
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(defenseType),
                     defenseType,
-                    "Supported defenses are barricade, mine, turret, euclidean_anchor, and emp_turret.");
+                    "Unsupported defense deployment type.");
         }
 
         EmitSignal(SignalName.DefenseDeployed, defenseType, position);
@@ -491,6 +500,24 @@ public partial class HordeModeController : Node3D
             material.EmissionEnabled = true;
             material.Emission = new Color(0.04f, 0.35f, 0.65f);
         }
+    }
+
+    private void AddSignalBeacon(string name, Vector3 position, Color color, string group)
+    {
+        var beacon = new Node3D { Name = $"{name}{_defenses.Count}", Position = position };
+        beacon.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.5f, Height = 1.6f },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = color,
+                EmissionEnabled = true,
+                Emission = color * 0.45f
+            }
+        });
+        beacon.AddToGroup(group);
+        AddChild(beacon);
+        _defenses.Add(beacon);
     }
 
     private void AddDefenseMesh(string name, Vector3 position, Vector3 size, Color color)

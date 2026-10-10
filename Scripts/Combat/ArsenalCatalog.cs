@@ -101,7 +101,8 @@ public sealed class ArsenalCatalog
             if (gadget is null || string.IsNullOrWhiteSpace(gadget.Id) ||
                 string.IsNullOrWhiteSpace(gadget.Name) ||
                 gadget.DeploymentId is not (
-                    "barricade" or "mine" or "turret" or "euclidean_anchor" or "emp_turret"))
+                    "barricade" or "mine" or "turret" or "euclidean_anchor" or "emp_turret" or
+                    "distortion_beacon" or "spectrum_telemetry" or "directional_field"))
             {
                 throw new InvalidDataException("Arsenal gadget entry has an unsupported deployment.");
             }
