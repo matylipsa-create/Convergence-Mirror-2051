@@ -9,6 +9,7 @@ using Sinerys.Vision.Systems;
 using Sinerys.Vision.Combat;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Progression;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace ConquerOfDarkness;
 
@@ -131,6 +132,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private CameraMode _cameraMode = CameraMode.FirstPerson;
     private string _jumpActionName = string.Empty;
     private bool _spectrumVisorActive;
+    private TacticalLidarScanner? _tacticalLidar;
+    private bool _tacticalLidarActive;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -147,6 +150,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public bool IsCrouching => _isCrouching;
     public float MentalStability => _mentalStability;
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
+    public bool TacticalLidarActive => _tacticalLidarActive;
     public int AvailableAdrenalineDoses => _moralNode?.AvailableAdrenalineDoses ?? 0;
     public ConsumableBuffs ActiveBuffs => _activeBuffs;
     public OperatorStats? DnaStats => _dnaStats;
@@ -203,6 +207,14 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _collisionShape.Position.X,
             StandHeight * 0.5f,
             _collisionShape.Position.Z);
+        _tacticalLidar = new TacticalLidarScanner
+        {
+            Name = "TacticalLidarScanner",
+            Position = new Vector3(0.0f, StandHeight * 0.5f, 0.0f),
+            ScanningEnabled = false
+        };
+        _tacticalLidar.SetExcludedCollisionObject(this);
+        AddChild(_tacticalLidar);
         _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
         _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
@@ -311,6 +323,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public void SetFriendlyFireVeto(bool active) => _friendlyFireVetoActive = active;
 
+    public void SetTacticalLidarActive(bool active)
+    {
+        _tacticalLidar ??= GetNodeOrNull<TacticalLidarScanner>("TacticalLidarScanner")
+            ?? throw new InvalidOperationException("Player tactical LIDAR is not initialized.");
+        _tacticalLidarActive = active;
+        _tacticalLidar.ScanningEnabled = active;
+        if (active)
+            _tacticalLidar.Scan();
+    }
+
     public void ApplyHordeKnockback(Vector3 impulse)
     {
         if (!float.IsFinite(impulse.X) || !float.IsFinite(impulse.Y) ||
@@ -347,6 +369,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public void ApplySonicSanityDrain(float amount) =>
         ApplyDamageOfType(amount, CombatDamageTypes.SonicSanityDrain);
+
+    public void DrainMentalStability(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        SetMentalStability(Mathf.Max(0.0f, _mentalStability - amount / 100.0f));
+    }
 
     public void ApplyDamageFrom(float amount, Node3D? source, string damageType = CombatDamageTypes.Physical)
     {
@@ -677,6 +706,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.L })
+        {
+            SetTacticalLidarActive(!_tacticalLidarActive);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event.IsActionPressed("spectrum_visor") &&
             @event is not InputEventKey { Echo: true })
         {

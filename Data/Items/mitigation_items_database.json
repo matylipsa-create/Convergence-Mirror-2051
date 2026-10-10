@@ -36,6 +36,53 @@
       "passive_regen_rate_boost": 0.1,
       "move_speed_boost": 0.15,
       "buff_duration_minutes": 30.0
+    },
+    {
+      "id": "item_stf_cell_stimulant",
+      "name": "Estimulante de Célula STF",
+      "category": "MEDICAL_INJECTOR",
+      "health_restore": 10.0,
+      "panic_resistance_boost": 0.15,
+      "boost_duration_seconds": 30.0
+    },
+    {
+      "id": "item_cognitive_sanity_patch",
+      "name": "Parche de Cordura Cognitiva",
+      "category": "PSYCHO_STABILIZER",
+      "sanity_restore": 30.0,
+      "hud_jitter_reduction": 0.35,
+      "phantom_clear_chance": 0.25,
+      "boost_duration_seconds": 15.0
+    },
+    {
+      "id": "item_field_medgel",
+      "name": "Gel Médico de Campo",
+      "category": "MEDICAL_INJECTOR",
+      "health_restore": 35.0
+    },
+    {
+      "id": "food_thermal_ration",
+      "name": "Ración Térmica",
+      "category": "FIELD_RATION",
+      "max_hp_buff_percentage": 0.15,
+      "hypothermia_resistance": 0.3,
+      "buff_duration_minutes": 45.0
+    },
+    {
+      "id": "item_adrenal_overdrive",
+      "name": "Sobrecarga Adrenérgica",
+      "category": "MEDICAL_INJECTOR",
+      "panic_resistance_boost": 0.35,
+      "move_speed_boost": 0.1,
+      "boost_duration_seconds": 20.0
+    },
+    {
+      "id": "item_quantum_stabilizer",
+      "name": "Estabilizador Cuántico",
+      "category": "PSYCHO_STABILIZER",
+      "sanity_restore": 20.0,
+      "hud_jitter_reduction": 0.25,
+      "boost_duration_seconds": 30.0
     }
   ],
   "equipment": [
@@ -80,6 +127,76 @@
       "impact_protection": 0.8,
       "movement_speed_multiplier": 0.8,
       "horde_knockback_immunity": true
+    },
+    {
+      "id": "armor_rmm_scout_flex",
+      "name": "RMM Scout Flex",
+      "ballistic_protection": 0.25,
+      "slash_protection": 0.2,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.0,
+      "movement_speed_multiplier": 1.0,
+      "horde_knockback_immunity": false
+    },
+    {
+      "id": "armor_rmm_breach_plate",
+      "name": "RMM Breach Plate",
+      "ballistic_protection": 0.5,
+      "slash_protection": 0.45,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.25,
+      "movement_speed_multiplier": 0.9,
+      "horde_knockback_immunity": false
+    },
+    {
+      "id": "armor_rmm_spectral_weave",
+      "name": "RMM Spectral Weave",
+      "ballistic_protection": 0.15,
+      "slash_protection": 0.15,
+      "quantum_resistance": 0.35,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.0,
+      "movement_speed_multiplier": 0.95,
+      "horde_knockback_immunity": false
+    },
+    {
+      "id": "armor_rmm_stf_heavy",
+      "name": "RMM STF Heavy",
+      "ballistic_protection": 0.55,
+      "slash_protection": 0.5,
+      "quantum_resistance": 0.0,
+      "stf_solidification_threshold": 0.4,
+      "stf_damage_mitigation": 0.35,
+      "stf_duration_seconds": 3.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.15,
+      "movement_speed_multiplier": 0.9,
+      "horde_knockback_immunity": false
+    },
+    {
+      "id": "armor_rmm_swarm_dissipator",
+      "name": "RMM Swarm Dissipator",
+      "ballistic_protection": 0.2,
+      "slash_protection": 0.2,
+      "quantum_resistance": 0.1,
+      "stf_solidification_threshold": 0.0,
+      "stf_damage_mitigation": 0.0,
+      "stf_duration_seconds": 0.0,
+      "sonic_immunity": false,
+      "impact_protection": 0.35,
+      "movement_speed_multiplier": 0.95,
+      "horde_knockback_immunity": false
     }
   ]
 }

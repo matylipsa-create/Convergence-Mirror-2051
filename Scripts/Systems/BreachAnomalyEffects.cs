@@ -68,7 +68,7 @@ public partial class BreachAnomalyEffects : Node
                 GodotObject.IsInstanceValid(player) &&
                 player.IsInsideTree())
             {
-                player.ApplySonicSanityDrain(
+                player.DrainMentalStability(
                     _config.SpectrumStabilityDrainPerSecond * _spectrumDrainElapsed);
                 _spectrumDrainElapsed = 0.0f;
             }
