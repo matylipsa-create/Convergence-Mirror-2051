@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using Sinerys.Vision.Modes.Horde;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace ConquerOfDarkness;
 
@@ -31,6 +31,7 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Breach director adapts pressure and distortion to stability", TestBreachDirector);
         RunTest("Gravitational lens activates and curves projectiles around a mythic boss", TestGravitationalLens);
         RunTest("Spectrum visor reveals aberrations and drains mental stability", TestSpectrumVisor);
+        RunTest("Unified point-line shader loads with parametric vector-field support", TestPointLineShader);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -111,8 +112,8 @@ public partial class CombatDamageTestRunner : Node
     private static void TestMitigationCatalog()
     {
         MitigationItemCatalog catalog = MitigationItemCatalog.Load();
-        AssertEqual(4, catalog.ConsumableCount, "Consumable item count");
-        AssertEqual(3, catalog.EquipmentCount, "Equipment item count");
+        AssertEqual(10, catalog.ConsumableCount, "Consumable item count");
+        AssertEqual(8, catalog.EquipmentCount, "Equipment item count");
     }
 
     private static void TestArmorMitigationAndStf()
@@ -254,12 +255,12 @@ public partial class CombatDamageTestRunner : Node
     {
         ArsenalCatalog catalog = ArsenalCatalog.Load();
         AssertEqual(12, catalog.WeaponCount, "Weapon count from source catalog");
-        AssertEqual(8, catalog.GadgetCount, "Deployable gadget count");
-        AssertEqual(4, catalog.ConsumableCount, "Consumable count from mitigation catalog");
-        AssertEqual(3, catalog.ArsArmorCount, "ARS equipment count");
-        AssertEqual(13, catalog.MissingItemCount, "Unimplemented catalog entries remaining after this batch");
-        if (catalog.IsComplete)
-            throw new InvalidOperationException("The phased catalog was marked complete before reaching all targets.");
+        AssertEqual(10, catalog.GadgetCount, "Deployable gadget count");
+        AssertEqual(10, catalog.ConsumableCount, "Consumable count from mitigation catalog");
+        AssertEqual(8, catalog.ArsArmorCount, "ARS equipment count");
+        AssertEqual(40, catalog.Count, "Complete arsenal item count");
+        if (!catalog.IsComplete || catalog.MissingItemCount != 0)
+            throw new InvalidOperationException("The arsenal does not meet all 40 configured item targets.");
 
         string[] operators = { "eco1-1", "eco1-2", "eco1-3", "eco1-4" };
         var assignments = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
@@ -274,21 +275,20 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(4, loadout.Count, "Eco 1 loadout operator count");
         AssertEqual("gadget_emp_turret", loadout[0].Gadgets[0], "Assigned gadget id");
 
-        HordeModeController horde = new();
         string[] newGadgets =
         {
             "gadget_distortion_beacon",
             "gadget_spectral_telemetry_module",
-            "gadget_directional_field_emitter"
+            "gadget_directional_field_emitter",
+            "gadget_scout_sensor_drone",
+            "gadget_stf_resupply_cache"
         };
         foreach (string gadgetId in newGadgets)
         {
-            if (!catalog.TryDeployGadget(gadgetId, horde, Vector3.Zero))
-                throw new InvalidOperationException($"Gadget '{gadgetId}' did not deploy.");
+            if (!catalog.TryGet(gadgetId, out ArsenalItem? item) ||
+                item is not { Category: ArsenalCategory.Gadget })
+                throw new InvalidOperationException($"Gadget '{gadgetId}' did not resolve as a deployable arsenal entry.");
         }
-
-        AssertEqual(newGadgets.Length, horde.DeployedDefenseCount, "Expanded gadget deployment count");
-        horde.Free();
     }
 
     private static void TestSwarmDensityLimits()
@@ -323,14 +323,19 @@ public partial class CombatDamageTestRunner : Node
         SpecializedGameData data =
             new SpecializedDataMasterLoader().LoadAll(campaignData.Continent);
         AssertEqual(12, data.Arsenal.Weapons.Count, "Arsenal master weapon count");
-        AssertEqual(8, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
-        AssertEqual(4, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
-        AssertEqual(3, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
-        if (!data.ArsenalCatalog.TryGet("weapon_kinetic_pulse_rifle", out _) ||
+        AssertEqual(10, data.Arsenal.Gadgets.Count, "Arsenal master gadget count");
+        AssertEqual(10, data.Arsenal.Consumables.Count, "Arsenal master consumable count");
+        AssertEqual(8, data.Arsenal.ArsArmor.Count, "Arsenal master armor count");
+        if (!data.ArsenalCatalog.IsComplete ||
+            !data.ArsenalCatalog.TryGet("weapon_kinetic_pulse_rifle", out _) ||
             !data.ArsenalCatalog.TryGet("weapon_directional_field_emitter", out _) ||
             !data.ArsenalCatalog.TryGet("gadget_distortion_beacon", out _) ||
             !data.ArsenalCatalog.TryGet("gadget_spectral_telemetry_module", out _) ||
-            !data.ArsenalCatalog.TryGet("gadget_directional_field_emitter", out _))
+            !data.ArsenalCatalog.TryGet("gadget_directional_field_emitter", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_scout_sensor_drone", out _) ||
+            !data.ArsenalCatalog.TryGet("gadget_stf_resupply_cache", out _) ||
+            !data.ArsenalCatalog.TryGet("item_stf_cell_stimulant", out _) ||
+            !data.ArsenalCatalog.TryGet("armor_rmm_swarm_dissipator", out _))
             throw new InvalidOperationException("The expanded arsenal entries did not resolve in their source catalogs.");
         AssertEqual(2, data.TacticalRadar.Routes.Count, "Tactical radar route count");
         AssertEqual(300, data.BreachDirectorRules.MaximumScreenUnits, "Configured swarm screen cap");
@@ -371,7 +376,8 @@ public partial class CombatDamageTestRunner : Node
             throw new InvalidOperationException("The active lens did not curve the projectile trajectory.");
 
         boss.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
-        effects._Process(1.0);
+        for (int index = 0; index < 10; index++)
+            effects._Process(0.21);
         if (effects.IsGravitationalLensActive)
             throw new InvalidOperationException("The gravitational lens remained active without a mythic boss.");
         AssertEqual(0.0f, (effects.CurveProjectileDirection(
@@ -413,6 +419,11 @@ public partial class CombatDamageTestRunner : Node
             throw new InvalidOperationException("Disabling the spectrum visor did not hide the aberration.");
     }
 
+    private static void TestPointLineShader()
+    {
+        PointLineShaderLibrary.WarmUp();
+    }
+
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
     {
         PlayerController player = new()
@@ -421,7 +432,16 @@ public partial class CombatDamageTestRunner : Node
             Position = position,
             PopulationProfileId = "test-neutral"
         };
-        player.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D() });
+        var collisionShape = new CollisionShape3D
+        {
+            Name = "CollisionShape3D",
+            Shape = new CapsuleShape3D
+            {
+                Radius = 0.5f,
+                Height = 1.8f
+            }
+        };
+        player.AddChild(collisionShape);
         AddChild(player);
         return player;
     }

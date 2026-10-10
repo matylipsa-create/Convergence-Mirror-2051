@@ -335,6 +335,12 @@ public partial class HordeModeController : Node3D
             case "directional_field":
                 AddSignalBeacon("DirectionalFieldEmitter", position, new Color(0.38f, 0.9f, 0.43f), "DirectionalFieldEmitters");
                 break;
+            case "sensor_drone":
+                AddSignalBeacon("ScoutSensorDrone", position, new Color(0.24f, 0.88f, 0.92f), "ScoutSensorDrones");
+                break;
+            case "stf_resupply_cache":
+                AddSignalBeacon("StfResupplyCache", position, new Color(0.92f, 0.72f, 0.22f), "StfResupplyCaches");
+                break;
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(defenseType),
