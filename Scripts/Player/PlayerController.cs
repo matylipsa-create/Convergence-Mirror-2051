@@ -348,6 +348,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public void ApplySonicSanityDrain(float amount) =>
         ApplyDamageOfType(amount, CombatDamageTypes.SonicSanityDrain);
 
+    public void DrainMentalStability(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        SetMentalStability(Mathf.Max(0.0f, _mentalStability - amount / 100.0f));
+    }
+
     public void ApplyDamageFrom(float amount, Node3D? source, string damageType = CombatDamageTypes.Physical)
     {
         ValidateDnaDamageAmount(amount);
