@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Godot;
 using ConquerOfDarkness;
@@ -112,6 +113,14 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _mentalStability = 1.0f;
     private bool _isInsideBreach;
     private bool _isFractured;
+    private readonly ConsumableBuffs _activeBuffs = new();
+    private readonly Dictionary<string, int> _consumableInventory = new(StringComparer.OrdinalIgnoreCase);
+    private readonly OperatorStats _combatStats = new();
+    private MitigationItemCatalog? _mitigationCatalog;
+    private EquipmentItem? _equippedArmor;
+    private EquipmentItem? _equippedHelmet;
+    private MoralNodeSystem? _moralNode;
+    private bool _friendlyFireVetoActive;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -130,10 +139,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public float Health => _health;
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
+    public float MentalStability => _mentalStability;
+    public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
+    public int AvailableAdrenalineDoses => _moralNode?.AvailableAdrenalineDoses ?? 0;
+    public ConsumableBuffs ActiveBuffs => _activeBuffs;
     public OperatorStats? DnaStats => _dnaStats;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
         _dnaMovementSpeedMultiplier *
+        (1.0f + _activeBuffs.MoveSpeedBoost) *
         (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
@@ -156,6 +170,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _baseMaxHealth = MaxHealth;
         _health = Mathf.Max(1.0f, MaxHealth);
         AddToGroup("Player");
+        AddToGroup("Operators");
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
@@ -195,6 +210,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
+        _mitigationCatalog = MitigationItemCatalog.Load();
+        if (!_mitigationCatalog.TryGetConsumable("item_dea_adrenaline", out ConsumableItem? adrenaline) ||
+            adrenaline is null)
+        {
+            throw new InvalidDataException("Mitigation catalog is missing item_dea_adrenaline.");
+        }
+        _moralNode = new MoralNodeSystem();
+        _moralNode.Configure(adrenaline);
+        AddChild(_moralNode);
+        _moralNode.EvaluateStability(_mentalStability);
         Orchestrator eventBus = Orchestrator.Instance
             ?? throw new InvalidOperationException("Player requires the Orchestrator event bus.");
         eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
@@ -251,7 +276,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (!float.IsFinite(stability) || stability is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(stability));
         _mentalStability = stability;
+        _isFractured = stability < 0.40f;
         RefreshDnaStats();
+        _moralNode?.EvaluateStability(stability);
     }
 
     public void SetFractured(bool fractured)
@@ -260,19 +287,122 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         RefreshDnaStats();
     }
 
+    public float CalculateCriticalChance(float baseCriticalChance, bool paranoiaGambitActive) =>
+        CombatMitigationEngine.CalculateParanoiaCriticalChance(
+            baseCriticalChance,
+            GetCombatStats(),
+            _mentalStability,
+            paranoiaGambitActive);
+
     public void SetInsideBreach(bool insideBreach) => _isInsideBreach = insideBreach;
 
+    public void SetFriendlyFireVeto(bool active) => _friendlyFireVetoActive = active;
+
     public void ApplyQuantumDamage(float amount) =>
-        ApplyDnaMitigatedDamage(amount, _dnaStats?.QuantumDamageResistance ?? 0.0f);
+        ApplyDamageOfType(amount, CombatDamageTypes.Quantum);
 
     public void ApplyBreachDamage(float amount) =>
-        ApplyDnaMitigatedDamage(amount, _dnaStats?.BreachDamageResistance ?? 0.0f);
+        ApplyDamageOfType(amount, CombatDamageTypes.Breach);
+
+    public void ApplySonicSanityDrain(float amount) =>
+        ApplyDamageOfType(amount, CombatDamageTypes.SonicSanityDrain);
+
+    public void ApplyDamageFrom(float amount, Node3D? source, string damageType = CombatDamageTypes.Physical)
+    {
+        ValidateDnaDamageAmount(amount);
+        if (!MoralNodeSystem.IsFriendlyFireBlocked(source, this))
+            ApplyDamageOfType(amount, damageType);
+    }
+
+    public void GrantConsumable(string itemId, int quantity = 1)
+    {
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity));
+        ConsumableItem item = GetConsumable(itemId);
+        _consumableInventory.TryGetValue(item.ItemId, out int currentQuantity);
+        _consumableInventory[item.ItemId] = checked(currentQuantity + quantity);
+        if (string.Equals(item.ItemId, "item_dea_adrenaline", StringComparison.OrdinalIgnoreCase))
+            _moralNode?.GrantAdrenalineDoses(quantity);
+    }
+
+    public bool TryUseConsumable(string itemId)
+    {
+        ConsumableItem item = GetConsumable(itemId);
+        if (!_consumableInventory.TryGetValue(item.ItemId, out int quantity) || quantity <= 0)
+            return false;
+
+        if (quantity == 1)
+            _consumableInventory.Remove(item.ItemId);
+        else
+            _consumableInventory[item.ItemId] = quantity - 1;
+        if (string.Equals(item.ItemId, "item_dea_adrenaline", StringComparison.OrdinalIgnoreCase))
+            _moralNode?.RecordAdrenalineDoseUsed();
+        ApplyConsumable(item);
+        return true;
+    }
+
+    public void EquipEquipment(string itemId)
+    {
+        MitigationItemCatalog catalog = _mitigationCatalog
+            ?? throw new InvalidOperationException("Player mitigation catalog is not initialized.");
+        if (!catalog.TryGetEquipment(itemId, out EquipmentItem? item) || item is null)
+            throw new KeyNotFoundException($"Equipment '{itemId}' is not present in the mitigation catalog.");
+
+        bool canEquipAsArmor = item.BallisticProtection > 0.0f ||
+                               item.SlashProtection > 0.0f ||
+                               item.QuantumResistance > 0.0f ||
+                               item.StfSolidificationThreshold > 0.0f ||
+                               item.StfDamageMitigation > 0.0f;
+        if (!canEquipAsArmor && !item.SonicImmunity)
+            throw new InvalidDataException($"Equipment '{itemId}' does not provide a supported combat effect.");
+        if (canEquipAsArmor)
+            _equippedArmor = item;
+        if (item.SonicImmunity)
+            _equippedHelmet = item;
+    }
+
+    internal void ConsumeConsumable(ConsumableItem item) => ApplyConsumable(item);
+
+    internal bool TryConsumeGrantedConsumable(ConsumableItem item)
+    {
+        if (!_consumableInventory.TryGetValue(item.ItemId, out int quantity) || quantity <= 0)
+            return false;
+
+        if (quantity == 1)
+            _consumableInventory.Remove(item.ItemId);
+        else
+            _consumableInventory[item.ItemId] = quantity - 1;
+        ApplyConsumable(item);
+        return true;
+    }
+
+    private void ApplyConsumable(ConsumableItem item)
+    {
+        Heal(item.HealthRestore);
+        if (item.SanityRestore > 0.0f)
+            SetMentalStability(Mathf.Clamp(_mentalStability + item.SanityRestore / 100.0f, 0.0f, 1.0f));
+        if (_activeBuffs.Apply(item))
+        {
+            RefreshPermanentHordeUpgrades();
+            UpdateDnaVisualInstability(_dnaStats?.VisualInstabilityFactor ?? 0.0f);
+            GD.Print($"[PlayerController] Applied consumable buff: {item.Name}.");
+        }
+    }
+
+    private ConsumableItem GetConsumable(string itemId)
+    {
+        MitigationItemCatalog catalog = _mitigationCatalog
+            ?? throw new InvalidOperationException("Player mitigation catalog is not initialized.");
+        if (!catalog.TryGetConsumable(itemId, out ConsumableItem? item) || item is null)
+            throw new KeyNotFoundException($"Consumable '{itemId}' is not present in the mitigation catalog.");
+        return item;
+    }
 
     public void ApplyBiologicalToxinDamage(float amount)
     {
         ValidateDnaDamageAmount(amount);
         if (_dnaStats?.IsBiologicalToxinImmune != true)
-            ApplyDamage(amount);
+            ApplyUnmitigatedHealthDamage(amount);
     }
 
     public void ApplyRadiationPoisoningDamage(float amount, bool inTerrestrialRuins)
@@ -292,7 +422,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         GlobalManager global = GlobalManager.Instance;
         int vitalityRank = global.GetPermanentUpgradeRank("vitality");
         float previousMaxHealth = MaxHealth;
-        MaxHealth = (_baseMaxHealth + vitalityRank * 10.0f) * _dnaMaxHealthMultiplier;
+        MaxHealth = (_baseMaxHealth + vitalityRank * 10.0f) *
+                    _dnaMaxHealthMultiplier *
+                    (1.0f + _activeBuffs.MaxHpBuffPercentage);
         if (vitalityRank > _appliedVitalityRank)
             _health = Mathf.Min(MaxHealth, _health + MaxHealth - previousMaxHealth);
         else
@@ -322,7 +454,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private void ApplyDnaMitigatedDamage(float amount, float resistance)
     {
         ValidateDnaDamageAmount(amount);
-        ApplyDamage(amount * (1.0f - Mathf.Clamp(resistance, 0.0f, 1.0f)));
+        ApplyUnmitigatedHealthDamage(amount * (1.0f - Mathf.Clamp(resistance, 0.0f, 1.0f)));
     }
 
     private static void ValidateDnaDamageAmount(float amount)
@@ -357,6 +489,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     private void UpdateDnaVisualInstability(float instability)
     {
+        instability *= 1.0f - _activeBuffs.HudJitterReduction;
         Color? emissionColor = _populationRendering?.GetEmissionColor();
         for (int index = 0; index < GetChildCount(); index++)
             UpdateDnaVisualInstabilityRecursive(GetChild(index), instability, emissionColor);
@@ -389,10 +522,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public void ApplyDamage(float amount)
     {
+        ApplyDamageOfType(amount, CombatDamageTypes.Physical);
+    }
+
+    private void ApplyUnmitigatedHealthDamage(float amount)
+    {
         if (amount <= 0.0f || _isDead)
-        {
             return;
-        }
 
         _health = Mathf.Max(0.0f, _health - amount);
         EmitSignal(SignalName.DamageTaken, amount, _health);
@@ -401,6 +537,53 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _isDead = true;
             EmitSignal(SignalName.Died);
         }
+    }
+
+    public void ApplyDamageOfType(float amount, string damageType)
+    {
+        ValidateDnaDamageAmount(amount);
+        if (amount == 0.0f || _isDead)
+            return;
+
+        float finalDamage = CombatMitigationEngine.CalculateFinalDamage(
+            amount,
+            damageType,
+            GetCombatStats(),
+            _equippedArmor,
+            _equippedHelmet,
+            _activeBuffs,
+            _mentalStability);
+        if (string.Equals(damageType, CombatDamageTypes.Mental, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(damageType, CombatDamageTypes.Panic, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(
+                damageType,
+                CombatDamageTypes.SonicSanityDrain,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            SetMentalStability(Mathf.Max(0.0f, _mentalStability - finalDamage / 100.0f));
+            return;
+        }
+
+        _health = Mathf.Max(0.0f, _health - finalDamage);
+        EmitSignal(SignalName.DamageTaken, finalDamage, _health);
+        if (_health <= 0.0f)
+        {
+            _isDead = true;
+            EmitSignal(SignalName.Died);
+        }
+    }
+
+    private OperatorStats GetCombatStats()
+    {
+        _combatStats.MaxHealth = MaxHealth;
+        _combatStats.CurrentHealth = _health;
+        _combatStats.MentalTraumaResistance = _dnaStats?.MentalTraumaResistance ?? 1.0f;
+        _combatStats.QuantumDamageResistance = _dnaStats?.QuantumDamageResistance ?? 0.0f;
+        _combatStats.BreachDamageResistance = _dnaStats?.BreachDamageResistance ?? 0.0f;
+        _combatStats.IsFractured = _isFractured;
+        _combatStats.CriticalChanceWhenFractured =
+            _dnaStats?.CriticalChanceWhenFractured ?? 0.0f;
+        return _combatStats;
     }
 
     public bool TryExecuteGambitAction(GambitAction action)
@@ -511,6 +694,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
+        bool buffsExpired = _activeBuffs.AdvanceTime(deltaSeconds);
+        _equippedArmor?.AdvanceTime(deltaSeconds);
+        if (!ReferenceEquals(_equippedArmor, _equippedHelmet))
+            _equippedHelmet?.AdvanceTime(deltaSeconds);
+        if (buffsExpired)
+        {
+            RefreshPermanentHordeUpgrades();
+            UpdateDnaVisualInstability(_dnaStats?.VisualInstabilityFactor ?? 0.0f);
+        }
         SetCrouching(Input.IsActionPressed(CrouchAction));
         UpdateCrouchCamera(deltaSeconds);
         Vector3 velocity = Velocity;
@@ -567,8 +759,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         Velocity = velocity;
         MoveAndSlide();
-        if (!_isInsideBreach && _dnaStats is { PassiveRegenerationPerSecond: > 0.0f } dnaStats)
-            Heal(dnaStats.PassiveRegenerationPerSecond * (float)delta);
+        if (!_isInsideBreach &&
+            _dnaStats is { PassiveRegenerationPerSecond: > 0.0f } dnaStats)
+        {
+            Heal(dnaStats.PassiveRegenerationPerSecond *
+                 (1.0f + _activeBuffs.PassiveRegenRateBoost) *
+                 deltaSeconds);
+        }
         if (IsOnFloor())
             _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
     }

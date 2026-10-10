@@ -64,7 +64,10 @@ public abstract partial class WeaponController : Node3D
         {
             if (current is IDamageReceiver receiver)
             {
-                receiver.ApplyDamage(amount);
+                if (receiver is PlayerController player)
+                    player.ApplyDamageFrom(amount, GetOperatorOwner());
+                else
+                    receiver.ApplyDamage(amount);
                 return;
             }
 
@@ -75,6 +78,19 @@ public abstract partial class WeaponController : Node3D
     protected Vector3 GetMuzzlePosition()
     {
         return Muzzle?.GlobalPosition ?? GlobalPosition;
+    }
+
+    protected Node3D? GetOperatorOwner()
+    {
+        Node? current = this;
+        while (current is not null)
+        {
+            if (current is Node3D node3D && node3D.IsInGroup("Operators"))
+                return node3D;
+            current = current.GetParent();
+        }
+
+        return null;
     }
 
     protected void NotifyFired(Vector3 origin, Vector3 direction)

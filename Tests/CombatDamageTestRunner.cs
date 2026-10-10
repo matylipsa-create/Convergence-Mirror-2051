@@ -6,6 +6,7 @@ namespace ConquerOfDarkness;
 public partial class CombatDamageTestRunner : Node
 {
     private int _failures;
+    private int _testsRun;
 
     public override void _Ready()
     {
@@ -14,8 +15,15 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Colossal sphere damages all three players in range", TestColossalAreaAttack);
         RunTest("Weak-point damage uses the highest multiplier", TestWeakPointMultipliers);
         RunTest("Player death signal is emitted only once", TestPlayerDiesOnce);
+        RunTest("Mitigation item catalog loads all equipment and consumables", TestMitigationCatalog);
+        RunTest("ARS armor mitigates physical damage and activates STF at low health", TestArmorMitigationAndStf);
+        RunTest("Blackout helmet prevents sonic sanity drain", TestSonicImmunity);
+        RunTest("Food buffs expire and affect player stats", TestFoodBuffDuration);
+        RunTest("Paranoia gambit raises critical chance while fractured", TestParanoiaCriticalChance);
+        RunTest("Imaginary stability increases incoming damage by 25 percent", TestImaginaryDamagePenalty);
+        RunTest("Moral veto blocks friendly fire and consumes granted adrenaline", TestMoralVeto);
 
-        GD.Print($"Combat damage tests: {5 - _failures}/5 passed.");
+        GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
@@ -91,15 +99,139 @@ public partial class CombatDamageTestRunner : Node
         }
     }
 
+    private static void TestMitigationCatalog()
+    {
+        MitigationItemCatalog catalog = MitigationItemCatalog.Load();
+        AssertEqual(4, catalog.ConsumableCount, "Consumable item count");
+        AssertEqual(2, catalog.EquipmentCount, "Equipment item count");
+    }
+
+    private static void TestArmorMitigationAndStf()
+    {
+        MitigationItemCatalog catalog = MitigationItemCatalog.Load();
+        if (!catalog.TryGetEquipment("armor_ars_tactical_suit", out EquipmentItem? armor) ||
+            armor is null)
+        {
+            throw new InvalidOperationException("ARS armor is missing from the mitigation catalog.");
+        }
+
+        var stats = new OperatorStats { MaxHealth = 100.0f, CurrentHealth = 100.0f };
+        float normalHit = CombatMitigationEngine.CalculateFinalDamage(
+            10.0f, CombatDamageTypes.Physical, stats, armor, new ConsumableBuffs(), 1.0f);
+        AssertEqual(6.0f, normalHit, "Physical damage after ballistic protection");
+
+        stats.CurrentHealth = 100.0f;
+        float stfHit = CombatMitigationEngine.CalculateFinalDamage(
+            120.0f, CombatDamageTypes.Physical, stats, armor, new ConsumableBuffs(), 1.0f);
+        AssertEqual(36.0f, stfHit, "Physical damage after ballistic and STF mitigation");
+        if (!armor.IsStfSolidified)
+            throw new InvalidOperationException("STF did not activate when health crossed its threshold.");
+        armor.AdvanceTime(3.1f);
+        if (armor.IsStfSolidified)
+            throw new InvalidOperationException("STF did not expire after its configured duration.");
+    }
+
+    private static void TestSonicImmunity()
+    {
+        MitigationItemCatalog catalog = MitigationItemCatalog.Load();
+        if (!catalog.TryGetEquipment("helmet_blackout_sensory", out EquipmentItem? helmet) ||
+            helmet is null)
+        {
+            throw new InvalidOperationException("Blackout helmet is missing from the mitigation catalog.");
+        }
+
+        var stats = new OperatorStats
+        {
+            MaxHealth = 100.0f,
+            CurrentHealth = 100.0f,
+            MentalTraumaResistance = 0.0f
+        };
+        float damage = CombatMitigationEngine.CalculateFinalDamage(
+            100.0f,
+            CombatDamageTypes.SonicSanityDrain,
+            stats,
+            null,
+            helmet,
+            new ConsumableBuffs(),
+            1.0f);
+        AssertEqual(0.0f, damage, "Sonic sanity damage with Blackout helmet");
+    }
+
+    private static void TestFoodBuffDuration()
+    {
+        MitigationItemCatalog catalog = MitigationItemCatalog.Load();
+        if (!catalog.TryGetConsumable("food_tortas_fritas", out ConsumableItem? food) ||
+            food is null)
+        {
+            throw new InvalidOperationException("Tortas fritas are missing from the mitigation catalog.");
+        }
+
+        var buffs = new ConsumableBuffs();
+        if (!buffs.Apply(food))
+            throw new InvalidOperationException("Food buff was not applied.");
+        AssertEqual(0.25f, buffs.MaxHpBuffPercentage, "Food maximum-health buff");
+        buffs.AdvanceTime(1800.0f);
+        AssertEqual(0.0f, buffs.MaxHpBuffPercentage, "Food maximum-health buff after expiry");
+    }
+
+    private static void TestParanoiaCriticalChance()
+    {
+        var stats = new OperatorStats
+        {
+            IsFractured = true,
+            CriticalChanceWhenFractured = 0.25f
+        };
+        float criticalChance = CombatMitigationEngine.CalculateParanoiaCriticalChance(
+            0.10f, stats, 0.38f, paranoiaGambitActive: true);
+        AssertEqual(0.60f, criticalChance, "Critical chance with fractured gambit");
+    }
+
+    private static void TestImaginaryDamagePenalty()
+    {
+        var stats = new OperatorStats { MaxHealth = 200.0f, CurrentHealth = 200.0f };
+        float damage = CombatMitigationEngine.CalculateFinalDamage(
+            100.0f,
+            CombatDamageTypes.Physical,
+            stats,
+            null,
+            new ConsumableBuffs(),
+            0.39f);
+        AssertEqual(125.0f, damage, "Incoming damage below the imaginary threshold");
+    }
+
+    private void TestMoralVeto()
+    {
+        PlayerController attacker = CreatePlayer(Vector3.Zero);
+        PlayerController target = CreatePlayer(Vector3.Right);
+        attacker.SetMentalStability(0.0f);
+        target.ApplyDamageFrom(10.0f, attacker);
+        AssertEqual(100.0f, target.Health, "Friendly-fire damage while human veto is active");
+
+        attacker.GrantConsumable("item_dea_adrenaline");
+        if (attacker.AvailableAdrenalineDoses != 0)
+            throw new InvalidOperationException("Human veto did not consume the granted emergency dose.");
+
+        attacker.SetMentalStability(1.0f);
+        target.ApplyDamageFrom(10.0f, attacker);
+        AssertEqual(90.0f, target.Health, "Friendly-fire damage after the veto is lifted");
+    }
+
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
     {
-        PlayerController player = new() { MaxHealth = maxHealth, Position = position };
+        PlayerController player = new()
+        {
+            MaxHealth = maxHealth,
+            Position = position,
+            PopulationProfileId = "test-neutral"
+        };
+        player.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D() });
         AddChild(player);
         return player;
     }
 
     private void RunTest(string name, Action test)
     {
+        _testsRun++;
         try
         {
             test();

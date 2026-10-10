@@ -40,6 +40,17 @@ public partial class GrenadeSystem : GambitExecutor
                 receiver.ApplyDamage(context.GrenadeDamage);
         }
 
+        foreach (Node node in GetTree().GetNodesInGroup("FluidSwarms"))
+        {
+            if (node is ConquerOfDarkness.FluidSwarmController swarm)
+            {
+                swarm.OnExplosionImpact(
+                    context.Npc.GlobalPosition,
+                    context.GrenadeRadius,
+                    context.GrenadeDamage);
+            }
+        }
+
         context.Npc.SetMeta("GambitLastGrenadePosition", context.Npc.GlobalPosition);
         return true;
     }
