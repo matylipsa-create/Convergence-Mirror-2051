@@ -142,6 +142,12 @@ Run the vehicle data and scoring checks in Godot with:
 godot --headless --path . res://Tests/VehicleSystemTestRunner.tscn
 ```
 
+Run the foundation event bus, progress serialization, and lore checks with:
+
+```bash
+godot --headless --path . res://Tests/FoundationTestRunner.tscn
+```
+
 ## Build commands
 
 From the project root:
