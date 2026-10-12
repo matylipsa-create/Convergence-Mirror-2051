@@ -33,17 +33,45 @@ public sealed class PlayerProgressData
         return JsonSerializer.Serialize(this, JsonOptions);
     }
 
-    public static PlayerProgressData Deserialize(string json)
+    public static DeserializationResult<PlayerProgressData> TryDeserialize(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            throw new ArgumentException("Progress JSON cannot be empty.", nameof(json));
+            return DeserializationResult<PlayerProgressData>.Fail("Progress JSON cannot be empty.");
         }
 
-        PlayerProgressData progress = JsonSerializer.Deserialize<PlayerProgressData>(json, JsonOptions)
-            ?? throw new JsonException("Progress JSON did not contain a player progress object.");
-        progress.Validate();
-        return progress;
+        try
+        {
+            PlayerProgressData? progress = JsonSerializer.Deserialize<PlayerProgressData>(json, JsonOptions);
+            if (progress is null)
+            {
+                return DeserializationResult<PlayerProgressData>.Fail(
+                    "Progress JSON did not contain a player progress object.");
+            }
+
+            progress.Validate();
+            return DeserializationResult<PlayerProgressData>.Ok(progress);
+        }
+        catch (JsonException exception)
+        {
+            return DeserializationResult<PlayerProgressData>.Fail($"Malformed progress JSON: {exception.Message}");
+        }
+        catch (ArgumentException exception)
+        {
+            return DeserializationResult<PlayerProgressData>.Fail($"Invalid progress data: {exception.Message}");
+        }
+        catch (NotSupportedException exception)
+        {
+            return DeserializationResult<PlayerProgressData>.Fail(
+                $"Unsupported progress JSON: {exception.Message}");
+        }
+    }
+
+    [Obsolete("Use TryDeserialize for explicit error handling.")]
+    public static PlayerProgressData Deserialize(string json)
+    {
+        DeserializationResult<PlayerProgressData> result = TryDeserialize(json);
+        return result.Success && result.Data is not null ? result.Data : new PlayerProgressData();
     }
 
     public void Validate()
@@ -96,4 +124,22 @@ public sealed class PlayerProgressData
             }
         }
     }
+
+}
+
+public readonly struct DeserializationResult<T>
+{
+    private DeserializationResult(bool success, T? data, string? errorMessage)
+    {
+        Success = success;
+        Data = data;
+        ErrorMessage = errorMessage;
+    }
+
+    public bool Success { get; }
+    public T? Data { get; }
+    public string? ErrorMessage { get; }
+
+    public static DeserializationResult<T> Ok(T data) => new(true, data, null);
+    public static DeserializationResult<T> Fail(string error) => new(false, default, error);
 }

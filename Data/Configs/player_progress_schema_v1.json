@@ -1,0 +1,41 @@
+{
+  "$schema": "ConquerOfDarkness.PlayerProgress.v1",
+  "version": 1,
+  "description": "Reference schema for PlayerProgressData persistence.",
+  "path": "user://player_progress.json",
+  "fields": {
+    "runCount": {
+      "type": "integer",
+      "minimum": 0,
+      "required": true
+    },
+    "systemGlitchLevel": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "required": true
+    },
+    "mutagenType": {
+      "type": "enum",
+      "values": [
+        "BiologicalPilotMirror",
+        "AegisAiOverclock"
+      ],
+      "required": true
+    },
+    "unlockedAegisModules": {
+      "type": "array<string>",
+      "required": false
+    },
+    "paradoxEchoes": {
+      "type": "object<integer>",
+      "required": false
+    }
+  },
+  "migration": {
+    "fromVersion": 1,
+    "toVersion": 1,
+    "behavior": "Version 1 is the initial format; no data migration is required."
+  },
+  "notes": "Documentation only. PlayerProgressData.TryDeserialize performs runtime validation."
+}

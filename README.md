@@ -39,6 +39,29 @@ This approach prevents unnecessary scene and system loading from bloating memory
 - `FactionConsequencesResolver.cs`: local trust and geopolitical consequence resolution.
 - `AdaptiveGraphicsManager.cs`: adapter-class-based quality ceiling and runtime frame-time scaling.
 
+## Persistence
+
+### SaveManager (slots)
+
+- Autoload storing slot saves at `user://savegame_slot_N.json`.
+- Uses `GameSaveData`, `SaveSchema`, and `SaveChecksum`.
+- API: `SaveGameAsync(slot)` and `LoadGameAsync(slot)`.
+
+### Separate persistence stores
+
+| System | Path | Data |
+| --- | --- | --- |
+| `GlobalManager` | `user://horde_progress.json` | Horde progress |
+| `GlobalManager` | `user://permanent_boss_rewards.json` | Permanent boss rewards |
+| `CampaignDirector` | `user://campaign_state.json` | Campaign state |
+| `PlayerProgressStore` | `user://player_progress.json` | `PlayerProgressData` |
+
+`PlayerProgressStore` is separate from the slot-based `SaveManager`. It validates
+JSON through `PlayerProgressData.TryDeserialize()` and reports invalid data to
+Godot's error log and the EventBus when available. The reference schema is
+`Data/Configs/player_progress_schema_v1.json`; run its checks with
+`Tests/PlayerProgressStoreTestRunner.tscn`.
+
 ## Project structure
 
 ```text
