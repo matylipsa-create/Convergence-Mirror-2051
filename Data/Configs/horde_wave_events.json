@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "horde",
+  "maximumWave": 1000,
+  "events": [
+    {
+      "id": "JineteSpawn",
+      "wave": 250,
+      "priority": 100
+    },
+    {
+      "id": "OmmniosSpawn",
+      "wave": 1000,
+      "priority": 100
+    },
+    {
+      "id": "MiniBossSpawn",
+      "waveInterval": 10,
+      "excludedWaves": [
+        250,
+        1000
+      ],
+      "priority": 10
+    }
+  ]
+}
