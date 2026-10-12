@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+EventBus="*res://Scripts/Core/EventBus.cs"
 TimeManager="*res://Scripts/Systems/TimeManager.cs"
 SaveManager="*res://Scripts/Core/Persistence/SaveManager.cs"
 GlobalManager="*res://Scripts/Core/GlobalManager.cs"
