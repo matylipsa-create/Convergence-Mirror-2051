@@ -53,7 +53,15 @@ public partial class FoundationTestRunner : Node
         };
 
         string json = source.Serialize();
-        PlayerProgressData restored = PlayerProgressData.Deserialize(json);
+        DeserializationResult<PlayerProgressData> deserializeResult = PlayerProgressData.TryDeserialize(json);
+        if (!deserializeResult.Success)
+        {
+            throw new InvalidOperationException(
+                $"Player progress JSON did not deserialize: {deserializeResult.ErrorMessage}");
+        }
+
+        PlayerProgressData restored = deserializeResult.Data
+            ?? throw new InvalidOperationException("Player progress deserialization returned no data.");
 
         Assert(json.Contains("\"mutagenType\": \"aegisAiOverclock\"", StringComparison.Ordinal),
             "Mutagen type was not written as a stable JSON string.");
@@ -69,9 +77,8 @@ public partial class FoundationTestRunner : Node
         AssertThrows<ArgumentOutOfRangeException>(
             () => new PlayerProgressData { SystemGlitchLevel = 101 }.Serialize(),
             "Out-of-range system glitch level was accepted.");
-        AssertThrows<JsonException>(
-            () => PlayerProgressData.Deserialize("{"),
-            "Malformed player progress JSON was accepted.");
+        DeserializationResult<PlayerProgressData> result = PlayerProgressData.TryDeserialize("{");
+        Assert(!result.Success, "Malformed player progress JSON was accepted.");
     }
 
     private static void TestLoreDatabase()
