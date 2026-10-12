@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "mode": "pvpve",
+  "maxPlayers": 16,
+  "squadCount": 4,
+  "playersPerSquad": 4,
+  "maxDeaths": 100,
+  "rageQuitPenaltyDeaths": 25,
+  "finalPhase": {
+    "alivePlayerThreshold": 4,
+    "triggersAtDeathLimit": true,
+    "events": [
+      "OmmniosInvocation",
+      "BattlefieldShrink"
+    ]
+  },
+  "battlefieldShrink": {
+    "enabled": true,
+    "initialRadius": 100.0,
+    "minimumRadius": 20.0,
+    "durationSeconds": 60.0
+  },
+  "biomes": [
+    "GenevaRuins",
+    "Tunnels",
+    "BioluminescentJungle",
+    "CryogenicSnow",
+    "RadioactiveDesert"
+  ]
+}
