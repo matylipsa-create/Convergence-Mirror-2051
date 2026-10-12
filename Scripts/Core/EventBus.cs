@@ -25,6 +25,18 @@ public partial class EventBus : Node
     public event Action<string, float>? OnStatChanged;
     public event Action<string>? OnGambitExecuted;
     public event Action<string>? OnErrorLogged;
+    public event Action<int, int, int>? OnHordeWaveStarted;
+    public event Action<int, int, int, int>? OnHordeWaveProgress;
+    public event Action<int>? OnHordeWaveCompleted;
+    public event Action<int, string>? OnHordeBossSpawned;
+    public event Action<string>? OnHordePermanentBossRewardGranted;
+    public event Action<long, int, int>? OnPvPvETeamAssigned;
+    public event Action<int>? OnPvPvETeamEliminated;
+    public event Action<int>? OnPvPvEMatchWon;
+    public event Action<float, float>? OnPvPvEBossHealthChanged;
+    public event Action<int>? OnPvPvEBossDefeated;
+    public event Action<string>? OnPvPvEMinibossEventReceived;
+    public event Action<int>? OnPvPvECoverDestroyed;
 
     public override void _EnterTree()
     {
@@ -75,4 +87,49 @@ public partial class EventBus : Node
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         OnErrorLogged?.Invoke(message);
     }
+
+    public void EmitHordeWaveStarted(int wave, int enemyCount, int difficulty) =>
+        OnHordeWaveStarted?.Invoke(wave, enemyCount, difficulty);
+
+    public void EmitHordeWaveProgress(int wave, int spawned, int total, int active) =>
+        OnHordeWaveProgress?.Invoke(wave, spawned, total, active);
+
+    public void EmitHordeWaveCompleted(int wave) =>
+        OnHordeWaveCompleted?.Invoke(wave);
+
+    public void EmitHordeBossSpawned(int wave, string enemyId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(enemyId);
+        OnHordeBossSpawned?.Invoke(wave, enemyId);
+    }
+
+    public void EmitHordePermanentBossRewardGranted(string payloadJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
+        OnHordePermanentBossRewardGranted?.Invoke(payloadJson);
+    }
+
+    public void EmitPvPvETeamAssigned(long peerId, int teamIndex, int slotIndex) =>
+        OnPvPvETeamAssigned?.Invoke(peerId, teamIndex, slotIndex);
+
+    public void EmitPvPvETeamEliminated(int teamIndex) =>
+        OnPvPvETeamEliminated?.Invoke(teamIndex);
+
+    public void EmitPvPvEMatchWon(int teamIndex) =>
+        OnPvPvEMatchWon?.Invoke(teamIndex);
+
+    public void EmitPvPvEBossHealthChanged(float current, float maximum) =>
+        OnPvPvEBossHealthChanged?.Invoke(current, maximum);
+
+    public void EmitPvPvEBossDefeated(int winningTeamIndex) =>
+        OnPvPvEBossDefeated?.Invoke(winningTeamIndex);
+
+    public void EmitPvPvEMinibossEventReceived(string payloadJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
+        OnPvPvEMinibossEventReceived?.Invoke(payloadJson);
+    }
+
+    public void EmitPvPvECoverDestroyed(int coverIndex) =>
+        OnPvPvECoverDestroyed?.Invoke(coverIndex);
 }

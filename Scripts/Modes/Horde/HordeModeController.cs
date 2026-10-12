@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
@@ -294,9 +295,13 @@ public partial class HordeModeController : Node3D
         _progress.HighestWave = Math.Max(_progress.HighestWave, CurrentWave);
         PersistProgress();
         EmitSignal(SignalName.WaveStarted, CurrentWave, _waveEnemyCount, Difficulty);
+        EventBus.Instance.EmitHordeWaveStarted(CurrentWave, _waveEnemyCount, Difficulty);
 
         if (IsLeaderWave(CurrentWave))
+        {
             EmitSignal(SignalName.BossSpawned, CurrentWave, BossEnemyId);
+            EventBus.Instance.EmitHordeBossSpawned(CurrentWave, BossEnemyId);
+        }
         UnlockMutagensForWave(CurrentWave);
         SpawnWithinBudget();
         return true;
@@ -633,6 +638,11 @@ public partial class HordeModeController : Node3D
             return;
 
         EmitSignal(SignalName.WaveProgress, CurrentWave, _spawnedInWave, _waveEnemyCount, _activeEnemies.Count);
+        EventBus.Instance.EmitHordeWaveProgress(
+            CurrentWave,
+            _spawnedInWave,
+            _waveEnemyCount,
+            _activeEnemies.Count);
         if (_pendingEnemies == 0 && _activeEnemies.Count == 0)
             CompleteCurrentWave();
     }
@@ -668,6 +678,7 @@ public partial class HordeModeController : Node3D
             return;
         _spawningEnabled = false;
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
+        EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == MaximumWave)
             EmitSignal(SignalName.ExtractionOpened);
         UpdateHordeHud();
@@ -783,6 +794,7 @@ public partial class HordeModeController : Node3D
             PersistProgress();
             string rewardJson = GamePayloadJson.Serialize(reward);
             EmitSignal(SignalName.PermanentBossRewardGranted, rewardJson);
+            EventBus.Instance.EmitHordePermanentBossRewardGranted(rewardJson);
             return;
         }
 

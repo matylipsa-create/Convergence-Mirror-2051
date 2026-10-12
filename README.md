@@ -148,6 +148,12 @@ Run the foundation event bus, progress serialization, and lore checks with:
 godot --headless --path . res://Tests/FoundationTestRunner.tscn
 ```
 
+Run the Horde and PvPvE EventBus integration checks with:
+
+```bash
+godot --headless --path . res://Tests/GameModesIntegrationTestRunner.tscn
+```
+
 ## Build commands
 
 From the project root:

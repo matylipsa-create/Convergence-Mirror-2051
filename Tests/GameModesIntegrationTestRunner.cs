@@ -1,0 +1,168 @@
+using System;
+using ConquerOfDarkness.Core;
+using Godot;
+using Sinerys.Vision.Modes.Horde;
+using Sinerys.Vision.Modes.PvPvE;
+
+namespace ConquerOfDarkness.Tests;
+
+public partial class GameModesIntegrationTestRunner : Node
+{
+    private int _failures;
+    private int _tests;
+
+    public override void _Ready()
+    {
+        Callable.From(RunTests).CallDeferred();
+    }
+
+    private void RunTests()
+    {
+        RunTest("Horde manager forwards wave events", TestHordeEvents);
+        RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
+
+        GD.Print($"Game mode integration tests: {_tests - _failures}/{_tests} passed.");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void TestHordeEvents()
+    {
+        bool hadSavedProgress = Godot.FileAccess.FileExists("user://horde_progress.json");
+        string savedProgress = ReadUserFile("user://horde_progress.json", hadSavedProgress);
+        EventBus eventBus = EventBus.Instance;
+        int startedWave = 0;
+        int progressWave = 0;
+        int bossWave = 0;
+        void OnWaveStarted(int wave, int _, int __) => startedWave = wave;
+        void OnWaveProgress(int wave, int _, int __, int ___) => progressWave = wave;
+        void OnBossSpawned(int wave, string _) => bossWave = wave;
+
+        eventBus.OnHordeWaveStarted += OnWaveStarted;
+        eventBus.OnHordeWaveProgress += OnWaveProgress;
+        eventBus.OnHordeBossSpawned += OnBossSpawned;
+
+        HordeModeController? horde = null;
+        try
+        {
+            PackedScene scene = ResourceLoader.Load<PackedScene>(
+                "res://Scenes/Modes/Horde/HordeCamp.tscn")
+                ?? throw new InvalidOperationException("HordeCamp scene could not be loaded.");
+            horde = scene.Instantiate<HordeModeController>();
+            AddChild(horde);
+
+            Assert(horde.StartNextWave(), "Horde manager did not start a wave.");
+            Assert(startedWave == 1, "Horde wave-start event was not forwarded.");
+            Assert(progressWave == 1, "Horde wave-progress event was not forwarded.");
+            Assert(bossWave == 0, "A non-leader wave emitted a boss event.");
+        }
+        finally
+        {
+            horde?.Free();
+            RestoreUserFile("user://horde_progress.json", hadSavedProgress, savedProgress);
+            eventBus.OnHordeWaveStarted -= OnWaveStarted;
+            eventBus.OnHordeWaveProgress -= OnWaveProgress;
+            eventBus.OnHordeBossSpawned -= OnBossSpawned;
+        }
+    }
+
+    private void TestPvPvEEvents()
+    {
+        EventBus eventBus = EventBus.Instance;
+        int assignedTeam = -1;
+        int assignedSlot = -1;
+        int eliminatedTeams = 0;
+        int winningTeam = -1;
+        void OnTeamAssigned(long _, int teamIndex, int slotIndex)
+        {
+            assignedTeam = teamIndex;
+            assignedSlot = slotIndex;
+        }
+        void OnTeamEliminated(int _) => eliminatedTeams++;
+        void OnMatchWon(int teamIndex) => winningTeam = teamIndex;
+
+        eventBus.OnPvPvETeamAssigned += OnTeamAssigned;
+        eventBus.OnPvPvETeamEliminated += OnTeamEliminated;
+        eventBus.OnPvPvEMatchWon += OnMatchWon;
+
+        PvPvEArenaController? arena = null;
+        try
+        {
+            PackedScene scene = ResourceLoader.Load<PackedScene>(
+                "res://Scenes/Modes/PvPvE/PvPvEArena.tscn")
+                ?? throw new InvalidOperationException("PvPvE arena scene could not be loaded.");
+            arena = scene.Instantiate<PvPvEArenaController>();
+            AddChild(arena);
+
+            Assert(assignedTeam == 0 && assignedSlot == 0,
+                "PvPvE host assignment was not forwarded with the expected team and slot.");
+            arena.EliminateTeam(0);
+            arena.EliminateTeam(1);
+            arena.EliminateTeam(2);
+            Assert(eliminatedTeams == 3, "PvPvE team-elimination events were not forwarded.");
+            Assert(winningTeam == 3, "PvPvE match-winner event was not forwarded.");
+        }
+        finally
+        {
+            arena?.Free();
+            eventBus.OnPvPvETeamAssigned -= OnTeamAssigned;
+            eventBus.OnPvPvETeamEliminated -= OnTeamEliminated;
+            eventBus.OnPvPvEMatchWon -= OnMatchWon;
+        }
+    }
+
+    private void RunTest(string name, Action test)
+    {
+        _tests++;
+        try
+        {
+            test();
+            GD.Print($"[PASS] {name}");
+        }
+        catch (Exception exception)
+        {
+            _failures++;
+            GD.PushError($"[FAIL] {name}: {exception}");
+        }
+    }
+
+    private static string ReadUserFile(string path, bool exists)
+    {
+        if (!exists)
+        {
+            return string.Empty;
+        }
+
+        using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read)
+            ?? throw new InvalidOperationException($"Could not read {path}: {Godot.FileAccess.GetOpenError()}.");
+        return file.GetAsText();
+    }
+
+    private static void RestoreUserFile(string path, bool existed, string originalContents)
+    {
+        if (existed)
+        {
+            using Godot.FileAccess file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write)
+                ?? throw new InvalidOperationException(
+                    $"Could not restore {path}: {Godot.FileAccess.GetOpenError()}.");
+            file.StoreString(originalContents);
+            return;
+        }
+
+        if (Godot.FileAccess.FileExists(path))
+        {
+            Error error = DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+            if (error != Error.Ok)
+            {
+                throw new InvalidOperationException($"Could not remove test-created {path}: {error}.");
+            }
+        }
+    }
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+}
