@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Core;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Visuals.PointLineSystem;
@@ -158,6 +159,7 @@ public partial class PvPvEArenaController : Node3D
         _teamAlive[teamIndex] = false;
         _aliveTeams--;
         EmitSignal(SignalName.TeamEliminated, teamIndex);
+        EventBus.Instance.EmitPvPvETeamEliminated(teamIndex);
         if (_aliveTeams == 1)
         {
             for (int candidate = 0; candidate < TeamCount; candidate++)
@@ -165,6 +167,7 @@ public partial class PvPvEArenaController : Node3D
                 if (_teamAlive[candidate])
                 {
                     EmitSignal(SignalName.MatchWon, candidate);
+                    EventBus.Instance.EmitPvPvEMatchWon(candidate);
                     break;
                 }
             }
@@ -187,13 +190,18 @@ public partial class PvPvEArenaController : Node3D
         if (_bossMaterial is not null)
             _bossMaterial.AlbedoColor = new Color(1.0f, 0.16f, 0.08f).Lerp(Colors.White, _bossHealth / MaximumBossHealth);
         EmitSignal(SignalName.BossHealthChanged, _bossHealth, MaximumBossHealth);
+        EventBus.Instance.EmitPvPvEBossHealthChanged(_bossHealth, MaximumBossHealth);
 
         if (_bossHealth <= 0.0f)
         {
             int winner = GetBossDamageWinner();
             EmitSignal(SignalName.BossDefeated, winner);
+            EventBus.Instance.EmitPvPvEBossDefeated(winner);
             if (winner >= 0 && _teamAlive[winner])
+            {
                 EmitSignal(SignalName.MatchWon, winner);
+                EventBus.Instance.EmitPvPvEMatchWon(winner);
+            }
         }
     }
 
@@ -238,6 +246,7 @@ public partial class PvPvEArenaController : Node3D
         };
         string bossEventJson = GamePayloadJson.Serialize(bossEvent);
         EmitSignal(SignalName.MinibossEventReceived, bossEventJson);
+        EventBus.Instance.EmitPvPvEMinibossEventReceived(bossEventJson);
         BroadcastMinibossEvent("pvpve_boss_defeated", bossEventJson);
         _minibossVisual?.QueueFree();
         _minibossVisual = null;
@@ -252,6 +261,7 @@ public partial class PvPvEArenaController : Node3D
 
         _coverIntact[coverIndex] = false;
         EmitSignal(SignalName.CoverDestroyed, coverIndex);
+        EventBus.Instance.EmitPvPvECoverDestroyed(coverIndex);
         return true;
     }
 
@@ -435,6 +445,7 @@ public partial class PvPvEArenaController : Node3D
         };
         string payloadJson = GamePayloadJson.Serialize(bossEvent);
         EmitSignal(SignalName.MinibossEventReceived, payloadJson);
+        EventBus.Instance.EmitPvPvEMinibossEventReceived(payloadJson);
         BroadcastMinibossEvent("pvpve_boss_spawned", payloadJson);
     }
 
@@ -488,7 +499,9 @@ public partial class PvPvEArenaController : Node3D
             });
             AddChild(_minibossVisual);
         }
-        EmitSignal(SignalName.MinibossEventReceived, GamePayloadJson.Serialize(bossEvent));
+        string bossEventJson = GamePayloadJson.Serialize(bossEvent);
+        EmitSignal(SignalName.MinibossEventReceived, bossEventJson);
+        EventBus.Instance.EmitPvPvEMinibossEventReceived(bossEventJson);
     }
 
     private void BroadcastMinibossEvent(string eventType, string payloadJson)
@@ -551,6 +564,7 @@ public partial class PvPvEArenaController : Node3D
         int slot = teamLoads[selectedTeam];
         _peerTeams.Add(peerId, selectedTeam);
         EmitSignal(SignalName.TeamAssigned, peerId, selectedTeam, slot);
+        EventBus.Instance.EmitPvPvETeamAssigned(peerId, selectedTeam, slot);
     }
 
     private int GetBossDamageWinner()
