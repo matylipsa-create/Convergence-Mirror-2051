@@ -18,6 +18,7 @@ public partial class AIBossesTestRunner : Node
         GD.Print("=== AI & BOSSES TESTS ===");
         RunTest("Jinete detects camper after threshold", TestJineteAntiCamper);
         RunTest("True Reversor enters phase at threshold", TestReversorEnraged);
+        RunTest("True Reversor grab cadence is configurable", TestReversorGrabCadence);
         RunTest("Ommnios advances through four acts", TestOmniosActs);
         RunTest("Evoked Mirror consumes Hatred", TestEvokedMirror);
         RunTest("Character morph clones corrupted Reverso", TestMorphCloning);
@@ -62,6 +63,32 @@ public partial class AIBossesTestRunner : Node
             boss.TakeDamage(boss.MaxHealth * 0.80f);
             Assert(boss.IsEnraged, "Reversor did not enter the phase at 25% health.");
             Assert(Mathf.IsEqualApprox(boss.HealthPercentage, 0.20f), "Unexpected Reversor health.");
+        }
+        finally
+        {
+            boss.Free();
+        }
+    }
+
+    private void TestReversorGrabCadence()
+    {
+        TrueReversorMirrorController boss = new() { AttacksBetweenGrabs = 2 };
+        AddChild(boss);
+        try
+        {
+            int grabCount = 0;
+            boss.AttackRequested += (kind, _) =>
+            {
+                if (kind == ReversorAttackKind.DestructiveGrab)
+                {
+                    grabCount++;
+                }
+            };
+
+            boss.TakeDamage(boss.MaxHealth * 0.80f);
+            boss._PhysicsProcess(0.8);
+            boss._PhysicsProcess(0.8);
+            Assert(grabCount == 1, "Configured grab cadence did not trigger on the second attack.");
         }
         finally
         {
