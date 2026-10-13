@@ -22,6 +22,9 @@ public partial class TrueReversorMirrorController : CharacterBody3D
     [Export]
     public float CqcAttackIntervalEnraged { get; private set; } = 0.8f;
 
+    [Export(PropertyHint.Range, "1,20,1")]
+    public int AttacksBetweenGrabs { get; set; } = 4;
+
     [Export]
     public float CqcAttackDamage { get; private set; } = 120.0f;
 
@@ -59,7 +62,7 @@ public partial class TrueReversorMirrorController : CharacterBody3D
         }
 
         _attackTimer = 0.0f;
-        bool destructiveGrab = ++_attacksSinceGrab >= 4;
+        bool destructiveGrab = ++_attacksSinceGrab >= AttacksBetweenGrabs;
         if (destructiveGrab)
         {
             _attacksSinceGrab = 0;
@@ -106,6 +109,7 @@ public partial class TrueReversorMirrorController : CharacterBody3D
             !float.IsFinite(PhaseTransitionThreshold) ||
             PhaseTransitionThreshold <= 0.0f || PhaseTransitionThreshold >= 1.0f ||
             !float.IsFinite(CqcAttackIntervalEnraged) || CqcAttackIntervalEnraged <= 0.0f ||
+            AttacksBetweenGrabs <= 0 ||
             !float.IsFinite(CqcAttackDamage) || CqcAttackDamage < 0.0f ||
             !float.IsFinite(DestructiveGrabDamage) || DestructiveGrabDamage < 0.0f)
         {
