@@ -12,9 +12,10 @@ public enum ReversoAttack
 }
 
 [GlobalClass]
-public partial class ReversoAI : CharacterBody3D
+public partial class ReversoAI : CharacterBody3D, ConquerOfDarkness.IDamageReceiver
 {
     public const string DisplayName = "EL REVERSO // LA AGUJA ROTA";
+    private const float DefaultMaxHealth = 1200.0f;
     public const string CrimsonNeedleName = "Aguja Carmesí";
     public const string EchoBiteName = "Mordida del Eco";
     public const string PointZeroCollapseName = "Colapso de Punto Cero";
@@ -43,6 +44,18 @@ public partial class ReversoAI : CharacterBody3D
 
     [Signal]
     public delegate void AttackResolvedEventHandler(string attackName, bool hit);
+
+    [Signal]
+    public delegate void HealthChangedEventHandler(float currentHealth, float maximumHealth);
+
+    [Signal]
+    public delegate void DefeatedEventHandler();
+
+    [Export(PropertyHint.Range, "1,5000,1")]
+    public float MaxHealth { get; private set; } = DefaultMaxHealth;
+
+    public float CurrentHealth { get; private set; } = DefaultMaxHealth;
+    public bool IsDefeated { get; private set; }
 
     [Export(PropertyHint.Range, "0,100,1")]
     public float PointZeroCharge { get; private set; }
@@ -102,6 +115,9 @@ public partial class ReversoAI : CharacterBody3D
     {
         ValidateConfiguration();
         PointZeroCharge = Mathf.Clamp(PointZeroCharge, 0.0f, 100.0f);
+        if (!float.IsFinite(MaxHealth) || MaxHealth <= 0.0f)
+            throw new InvalidOperationException($"{nameof(MaxHealth)} must be finite and positive.");
+        CurrentHealth = MaxHealth;
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _telegraphLight = GetNodeOrNull<OmniLight3D>(TelegraphLightPath);
         if (_telegraphLight is null && TelegraphLightPath != new NodePath(""))
@@ -116,9 +132,28 @@ public partial class ReversoAI : CharacterBody3D
         _target = FindTarget();
     }
 
+    public void ApplyDamage(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Damage must be finite and non-negative.");
+        if (IsDefeated || amount == 0.0f)
+            return;
+
+        CurrentHealth = Mathf.Max(0.0f, CurrentHealth - amount);
+        EmitSignal(SignalName.HealthChanged, CurrentHealth, MaxHealth);
+        if (CurrentHealth <= 0.0f)
+        {
+            IsDefeated = true;
+            EmitSignal(SignalName.Defeated);
+            QueueFree();
+        }
+    }
+
+    public void TakeDamage(float amount) => ApplyDamage(amount);
+
     public override void _PhysicsProcess(double delta)
     {
-        if (!double.IsFinite(delta) || delta <= 0.0)
+        if (IsDefeated || !double.IsFinite(delta) || delta <= 0.0)
             return;
 
         float dt = (float)delta;

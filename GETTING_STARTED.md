@@ -42,6 +42,11 @@ Open `Scenes/VisualTests/AegisCinematicLookdev.tscn` and run the current scene
 main menu. It includes placeholder mech/pilot/enemy geometry, a cel-shader with
 an outline pass, cinematic lighting, fog, and a physical floor.
 
+For the Jinete roster and Omnios placeholder lineup, open
+`Scenes/VisualTests/JineteRosterLookdev.tscn` and run the current scene (F6).
+The optional `Scenes/Enemies/JineteCaptainDirector.tscn` wires the existing
+Jinete cycle events to the Nightmare, Reaper, Breeder, and Reverso scenes.
+
 - `C`: alternate cinematic dialogue shots between A.E.G.I.S. and Reverso.
 - `Escape`: return to the overview shot.
 - `R`: trigger A.E.G.I.S.'s rampage protocol and pilot ejection sequence.
@@ -53,6 +58,8 @@ Reverso's named attacks are `Aguja Carmesí` (a telegraphed ranged strike),
 `Mordida del Eco` (close-range damage), and `Colapso de Punto Cero` (a
 high-charge area attack). Run `Tests/ReversoCombatTestRunner.tscn` with F6 to
 check attack identity, dialogue, charge clamping, and one-shot collapse signals.
+Run `Tests/AIBossesTestRunner.tscn` with F6 to check captain damage contracts,
+Breeder brood spawning, roster routing, and Omnios's four act transitions.
 
 The placeholder meshes are for composition and shader checks only; replace
 them with licensed production models and retune outline width, light placement,

@@ -1,10 +1,12 @@
 using Godot;
 using System;
 using System.Text.Json;
+using ConquerOfDarkness;
 using ConquerOfDarkness.AI;
 using ConquerOfDarkness.Bosses;
 using ConquerOfDarkness.Combat;
 using ConquerOfDarkness.Data;
+using Sinerys.Combat;
 
 namespace Sinerys.Vision.Tests;
 
@@ -19,7 +21,12 @@ public partial class AIBossesTestRunner : Node
         RunTest("Jinete detects camper after threshold", TestJineteAntiCamper);
         RunTest("True Reversor enters phase at threshold", TestReversorEnraged);
         RunTest("True Reversor grab cadence is configurable", TestReversorGrabCadence);
-        RunTest("Ommnios advances through four acts", TestOmniosActs);
+        RunTest("Omnios advances through four acts", TestOmniosActs);
+        RunTest("Omnios validates damage and signals phase transitions", TestOmniosPhaseSignalsAndDamage);
+        RunTest("Jinete captains reject non-finite damage and enter defeat once", TestCaptainDamageContract);
+        RunTest("Jinete captain scene routing covers every roster entry", TestCaptainSceneRouting);
+        RunTest("Breeder scene spawns a bounded brood wave", TestBreederBroodSpawn);
+        RunTest("Reverso implements finite unified damage handling", TestReversoDamageContract);
         RunTest("Evoked Mirror consumes Hatred", TestEvokedMirror);
         RunTest("Character morph clones corrupted Reverso", TestMorphCloning);
         RunTest("Character morph JSON round-trip", TestMorphSerialization);
@@ -102,14 +109,138 @@ public partial class AIBossesTestRunner : Node
         AddChild(boss);
         try
         {
-            Assert(boss.CurrentAct == OmniosFinalBossController.Act.One, "Ommnios did not start at Act One.");
+            Assert(boss.CurrentAct == OmniosFinalBossController.Act.One, "Omnios did not start at Act One.");
             boss.TakeDamage(boss.MaxHealth * 0.80f);
             Assert(boss.CurrentAct == OmniosFinalBossController.Act.Four, "Large damage did not cross act thresholds.");
-            Assert(!boss.AdvanceAct(), "Ommnios advanced beyond Act Four.");
+            Assert(!boss.AdvanceAct(), "Omnios advanced beyond Act Four.");
         }
         finally
         {
             boss.Free();
+        }
+    }
+
+    private void TestOmniosPhaseSignalsAndDamage()
+    {
+        OmniosFinalBossController boss = new();
+        AddChild(boss);
+        try
+        {
+            int transitions = 0;
+            int temporalDistortions = 0;
+            boss.ActTransitioned += (_, _, _) => transitions++;
+            boss.TemporalDistortionRequested += (_, _, _) => temporalDistortions++;
+            AssertThrows<ArgumentOutOfRangeException>(() => boss.ApplyDamage(float.NaN));
+            AssertThrows<ArgumentOutOfRangeException>(() => boss.ApplyDamage(float.PositiveInfinity));
+
+            boss.ApplyDamage(6000.0f);
+            Assert(boss.CurrentAct == OmniosFinalBossController.Act.Two, "Omnios missed the Act Two threshold.");
+            boss.ApplyDamage(5000.0f);
+            Assert(boss.CurrentAct == OmniosFinalBossController.Act.Three, "Omnios missed the Act Three threshold.");
+            boss.ApplyDamage(5000.0f);
+            Assert(boss.CurrentAct == OmniosFinalBossController.Act.Four, "Omnios missed the Act Four threshold.");
+            Assert(transitions == 3, "Omnios did not emit exactly one transition per act.");
+            Assert(temporalDistortions == 2, "Omnios did not request temporal distortion in Acts Three and Four.");
+            Assert(boss.CurrentAttackName == "Event Horizon", "Act Four attack profile is incorrect.");
+        }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(boss))
+                boss.Free();
+        }
+    }
+
+    private void TestCaptainDamageContract()
+    {
+        JineteCaptainController captain = new()
+        {
+            Archetype = JineteCaptainArchetype.Nightmare
+        };
+        AddChild(captain);
+        try
+        {
+            int defeatSignals = 0;
+            captain.Defeated += () => defeatSignals++;
+            AssertThrows<ArgumentOutOfRangeException>(() => captain.ApplyDamage(float.NaN));
+            AssertThrows<ArgumentOutOfRangeException>(() => captain.ApplyDamage(float.NegativeInfinity));
+            captain.ApplyDamage(20.0f);
+            Assert(Mathf.IsEqualApprox(captain.CurrentHealth, captain.MaxHealth - 20.0f),
+                "Captain damage did not subtract the requested finite amount.");
+            captain.ApplyDamage(captain.MaxHealth);
+            Assert(defeatSignals == 1, "Captain defeat was not signalled exactly once.");
+            captain.ApplyDamage(10.0f);
+            Assert(defeatSignals == 1, "Defeated captain accepted further damage.");
+        }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(captain))
+                captain.Free();
+        }
+    }
+
+    private static void TestCaptainSceneRouting()
+    {
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Nightmare, 0) ==
+            "res://Scenes/Enemies/Nightmare.tscn", "Nightmare route is incorrect.");
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Reaper, 0) ==
+            "res://Scenes/Enemies/TheReaper.tscn", "Reaper route is incorrect.");
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Breeders, 0) ==
+            "res://Scenes/Enemies/BreederBrunette.tscn", "Brunette Breeder route is incorrect.");
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Breeders, 1) ==
+            "res://Scenes/Enemies/BreederBlonde.tscn", "Blonde Breeder route is incorrect.");
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Breeders, 2) ==
+            "res://Scenes/Enemies/BreederRedhead.tscn", "Redhead Breeder route is incorrect.");
+        Assert(JineteCaptainSpawner.GetScenePath(JineteType.Reverso, 0) ==
+            "res://Scenes/Entities/Reverso.tscn", "Reverso route is incorrect.");
+    }
+
+    private void TestBreederBroodSpawn()
+    {
+        Node3D player = new();
+        player.AddToGroup("Player");
+        AddChild(player);
+        JineteCaptainController breeder = new()
+        {
+            Archetype = JineteCaptainArchetype.BreederBlonde
+        };
+        AddChild(breeder);
+        try
+        {
+            int spawned = breeder.SpawnBrood();
+            Assert(spawned == 2, $"Expected two brood spawns, got {spawned}.");
+            Assert(GetTree().GetNodesInGroup("JineteSpawnlings").Count == 2,
+                "Spawnlings were not registered in the roster group.");
+        }
+        finally
+        {
+            foreach (Node spawnling in GetTree().GetNodesInGroup("JineteSpawnlings"))
+            {
+                if (GodotObject.IsInstanceValid(spawnling))
+                    spawnling.Free();
+            }
+            if (GodotObject.IsInstanceValid(breeder))
+                breeder.Free();
+            if (GodotObject.IsInstanceValid(player))
+                player.Free();
+        }
+    }
+
+    private void TestReversoDamageContract()
+    {
+        ReversoAI reverso = new();
+        AddChild(reverso);
+        try
+        {
+            AssertThrows<ArgumentOutOfRangeException>(() => reverso.ApplyDamage(float.NaN));
+            float initialHealth = reverso.CurrentHealth;
+            reverso.ApplyDamage(25.0f);
+            Assert(Mathf.IsEqualApprox(reverso.CurrentHealth, initialHealth - 25.0f),
+                "Reverso did not receive unified damage.");
+        }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(reverso))
+                reverso.Free();
         }
     }
 
@@ -173,6 +304,20 @@ public partial class AIBossesTestRunner : Node
         {
             throw new InvalidOperationException(message);
         }
+    }
+
+    private static void AssertThrows<TException>(Action action) where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected {typeof(TException).Name}.");
     }
 
 }
