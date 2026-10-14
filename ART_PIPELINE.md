@@ -69,16 +69,40 @@ través de `IDamageReceiver`. Los controladores están en
 
 El shader unifica actores en una rampa toon de dos niveles y expone la paleta
 `palette_mode` (`0`: acero industrial, `1`: magenta/carmesí de furia), con
-sombras tinta-violeta y un corte de luz más nítido. Los materiales se marcan
-locales a la escena para que el modo furia de una instancia no recoloree otras.
-Los renderers point-line existentes permanecen disponibles para modos antiguos;
-la escena de look-dev y sus personajes no los usan.
+sombras tinta-violeta, corte de luz nítido y tramado cruzado UV configurable.
+Los materiales se marcan locales a la escena para que el modo furia de una
+instancia no recoloree otras. Los renderers point-line existentes permanecen
+disponibles para modos antiguos; este look-dev no los usa.
 
 Los controladores de movimiento reutilizan sus vectores `Vector3` en el tick de
 física y A.E.G.I.S. actualiza su objetivo de furia a intervalos de 0,25 s en vez
 de enumerar el grupo de enemigos cada frame. Estas medidas reducen trabajo y
 presión de asignaciones en los hot paths; no constituyen una garantía de cero
 asignaciones gestionadas para todo el motor o para las llamadas de señales.
+
+## Roster de capitanes y Omnios
+
+`Scenes/VisualTests/JineteRosterLookdev.tscn` presenta Nightmare, The Reaper,
+las tres variantes originales de Breeder y Omnios usando geometría procedural
+placeholder con el shader toon/hatching. Las escenas de capitán individuales
+usan `JineteCaptainController`, implementan `IDamageReceiver`, validan daño
+finito, telegraph de ataque y emiten señales de presión mental/spawn de brood.
+Las Breeders crean hasta cuatro spawnlings activos desde `Enemy.tscn`.
+
+`Scenes/Enemies/JineteCaptainDirector.tscn` es un router opcional para el
+`JineteDirectorAI` existente: conserva sus ciclos/eventos, alterna las tres
+Breeders, resuelve las escenas de Nightmare/Reaper/Reverso y avanza el ciclo
+cuando el capitán actual emite derrota. Omnios conserva el contrato público
+`TakeDamage`, añade `IDamageReceiver`, transiciones señalizadas en cuatro actos
+y ataques telegrafiados cuya presión escala por fase. Los meshes son
+prototipos geométricos; no reemplazan modelos con licencia ni constituyen arte
+de producción.
+
+Los ganchos periféricos permanecen en los sistemas existentes: `WeatherSystem`
+publica clima/visibilidad (consumidos por enemigos y memoria), `VehicleManager`
+mantiene la flota de cuatro chasis y su ciclo de escenario, `ShelterCampController`
+consume ese manager para gestión/hangar, y `BonusStageController` lee selección,
+estadísticas y ciclo de bonus stage. Esta entrega no cambia esos flujos.
 
 ## Revisión de conformidad
 
