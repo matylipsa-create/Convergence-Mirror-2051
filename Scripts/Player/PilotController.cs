@@ -52,6 +52,8 @@ public partial class PilotController : CharacterBody3D, ConquerOfDarkness.IDamag
 
     private float _gravity;
     private float _currentFuel = 100.0f;
+    private Vector3 _velocityVector;
+    private Vector3 _directionVector;
     private bool _jetpackActive;
     private MeshInstance3D? _jetpackLeft;
     private MeshInstance3D? _jetpackRight;
@@ -88,22 +90,22 @@ public partial class PilotController : CharacterBody3D, ConquerOfDarkness.IDamag
     public override void _PhysicsProcess(double delta)
     {
         float dt = Mathf.Max(0.0f, (float)delta);
-        Vector3 velocity = Velocity;
+        _velocityVector = Velocity;
 
         if (!IsOnFloor())
-            velocity.Y -= _gravity * dt;
-        else if (velocity.Y < 0.0f)
-            velocity.Y = 0.0f;
+            _velocityVector.Y -= _gravity * dt;
+        else if (_velocityVector.Y < 0.0f)
+            _velocityVector.Y = 0.0f;
 
         if (Input.IsActionJustPressed("jump") && IsOnFloor())
-            velocity.Y = JumpImpulse;
+            _velocityVector.Y = JumpImpulse;
 
         bool jetpackActive = Input.IsActionPressed("jump") &&
             !IsOnFloor() &&
             _currentFuel > 0.0f;
         if (jetpackActive)
         {
-            velocity.Y += JetpackImpulse * dt;
+            _velocityVector.Y += JetpackImpulse * dt;
             UpdateFuel(Mathf.Max(0.0f, _currentFuel - FuelConsumptionPerSecond * dt));
         }
         else if (IsOnFloor() && _currentFuel < MaxFuel)
@@ -123,12 +125,18 @@ public partial class PilotController : CharacterBody3D, ConquerOfDarkness.IDamag
 
         Vector2 input = Input.GetVector(
             "move_left", "move_right", "move_forward", "move_back");
-        Vector3 direction = (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
-        if (direction.LengthSquared() > Mathf.Epsilon)
+        _directionVector.X = input.X;
+        _directionVector.Y = 0.0f;
+        _directionVector.Z = input.Y;
+        _directionVector = GlobalBasis * _directionVector;
+        if (_directionVector.LengthSquared() > Mathf.Epsilon)
         {
-            velocity.X = Mathf.MoveToward(velocity.X, direction.X * RollerSpeed, Acceleration * dt);
-            velocity.Z = Mathf.MoveToward(velocity.Z, direction.Z * RollerSpeed, Acceleration * dt);
-            float targetYaw = Mathf.Atan2(-direction.X, -direction.Z);
+            _directionVector = _directionVector.Normalized();
+            _velocityVector.X = Mathf.MoveToward(
+                _velocityVector.X, _directionVector.X * RollerSpeed, Acceleration * dt);
+            _velocityVector.Z = Mathf.MoveToward(
+                _velocityVector.Z, _directionVector.Z * RollerSpeed, Acceleration * dt);
+            float targetYaw = Mathf.Atan2(-_directionVector.X, -_directionVector.Z);
             float turnWeight = 1.0f - Mathf.Exp(-10.0f * dt);
             Rotation = new Vector3(
                 Rotation.X,
@@ -137,11 +145,11 @@ public partial class PilotController : CharacterBody3D, ConquerOfDarkness.IDamag
         }
         else
         {
-            velocity.X = Mathf.MoveToward(velocity.X, 0.0f, Acceleration * dt);
-            velocity.Z = Mathf.MoveToward(velocity.Z, 0.0f, Acceleration * dt);
+            _velocityVector.X = Mathf.MoveToward(_velocityVector.X, 0.0f, Acceleration * dt);
+            _velocityVector.Z = Mathf.MoveToward(_velocityVector.Z, 0.0f, Acceleration * dt);
         }
 
-        Velocity = velocity;
+        Velocity = _velocityVector;
         MoveAndSlide();
     }
 

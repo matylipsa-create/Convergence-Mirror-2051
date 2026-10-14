@@ -36,12 +36,12 @@ next_pass = SubResource("ShaderMaterial_reverso_outline")
 shader = ExtResource("2_cel")
 shader_parameter/albedo_color = Color(0.14, 0.105, 0.15, 1)
 shader_parameter/use_albedo_texture = false
-shader_parameter/toon_threshold = 0.4
-shader_parameter/toon_softness = 0.02
-shader_parameter/shadow_color = Color(0.035, 0.006, 0.03, 1)
+shader_parameter/toon_threshold = 0.42
+shader_parameter/toon_softness = 0.008
+shader_parameter/shadow_color = Color(0.025, 0.008, 0.045, 1)
 shader_parameter/palette_mode = 0
-shader_parameter/rampage_primary = Color(0.95, 0, 0.2, 1)
-shader_parameter/rampage_secondary = Color(0.08, 0, 0.02, 1)
+shader_parameter/rampage_primary = Color(1, 0.015, 0.38, 1)
+shader_parameter/rampage_secondary = Color(0.12, 0.002, 0.035, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_reverso_armor"]
 resource_local_to_scene = true
@@ -49,12 +49,12 @@ next_pass = SubResource("ShaderMaterial_reverso_outline")
 shader = ExtResource("2_cel")
 shader_parameter/albedo_color = Color(0.32, 0.24, 0.31, 1)
 shader_parameter/use_albedo_texture = false
-shader_parameter/toon_threshold = 0.4
-shader_parameter/toon_softness = 0.02
-shader_parameter/shadow_color = Color(0.035, 0.006, 0.03, 1)
+shader_parameter/toon_threshold = 0.42
+shader_parameter/toon_softness = 0.008
+shader_parameter/shadow_color = Color(0.025, 0.008, 0.045, 1)
 shader_parameter/palette_mode = 0
-shader_parameter/rampage_primary = Color(0.95, 0, 0.2, 1)
-shader_parameter/rampage_secondary = Color(0.08, 0, 0.02, 1)
+shader_parameter/rampage_primary = Color(1, 0.015, 0.38, 1)
+shader_parameter/rampage_secondary = Color(0.12, 0.002, 0.035, 1)
 
 [node name="Reverso" type="CharacterBody3D" groups=["Enemies", "Reverso"]]
 collision_layer = 4
