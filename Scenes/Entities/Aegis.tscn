@@ -1,0 +1,66 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Combat/AegisController.cs" id="1_aegis"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/Pilot.tscn" id="2_pilot"]
+[ext_resource type="Shader" path="res://Shaders/Styles/aegis_cel_shade.gdshader" id="3_cel"]
+[ext_resource type="Shader" path="res://Shaders/Styles/cell_shade_outline.gdshader" id="4_outline"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_aegis"]
+radius = 0.82
+height = 3.1
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_aegis_body"]
+radius = 0.72
+height = 2.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_aegis_shoulders"]
+size = Vector3(2.25, 0.62, 0.92)
+
+[sub_resource type="SphereMesh" id="SphereMesh_aegis_core"]
+radius = 0.32
+height = 0.64
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aegis_outline"]
+shader = ExtResource("4_outline")
+shader_parameter/outline_color = Color(0.035, 0.018, 0.055, 1)
+shader_parameter/outline_width = 0.025
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aegis"]
+resource_local_to_scene = true
+next_pass = SubResource("ShaderMaterial_aegis_outline")
+shader = ExtResource("3_cel")
+shader_parameter/albedo_color = Color(0.64, 0.70, 0.82, 1)
+shader_parameter/use_albedo_texture = false
+shader_parameter/toon_threshold = 0.42
+shader_parameter/toon_softness = 0.008
+shader_parameter/shadow_color = Color(0.025, 0.008, 0.045, 1)
+shader_parameter/palette_mode = 0
+shader_parameter/rampage_primary = Color(1, 0.015, 0.38, 1)
+shader_parameter/rampage_secondary = Color(0.12, 0.002, 0.035, 1)
+
+[node name="Aegis" type="CharacterBody3D" groups=["Aegis"]]
+collision_layer = 1
+collision_mask = 5
+script = ExtResource("1_aegis")
+PilotScene = ExtResource("2_pilot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.55, 0)
+shape = SubResource("CapsuleShape3D_aegis")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+position = Vector3(0, 1.45, 0)
+
+[node name="Body" type="MeshInstance3D" parent="VisualRoot"]
+mesh = SubResource("CapsuleMesh_aegis_body")
+material_override = SubResource("ShaderMaterial_aegis")
+
+[node name="Shoulders" type="MeshInstance3D" parent="VisualRoot"]
+position = Vector3(0, 0.42, 0)
+mesh = SubResource("BoxMesh_aegis_shoulders")
+material_override = SubResource("ShaderMaterial_aegis")
+
+[node name="Core" type="MeshInstance3D" parent="VisualRoot"]
+position = Vector3(0, 0.05, -0.57)
+mesh = SubResource("SphereMesh_aegis_core")
+material_override = SubResource("ShaderMaterial_aegis")

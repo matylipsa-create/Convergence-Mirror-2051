@@ -162,9 +162,10 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	public void ApplyDamage(float amount)
 	{
-		if (amount < 0.0f)
+		if (!float.IsFinite(amount) || amount < 0.0f)
 		{
-			throw new System.ArgumentOutOfRangeException(nameof(amount), "Damage cannot be negative.");
+			throw new System.ArgumentOutOfRangeException(
+				nameof(amount), "Damage must be finite and non-negative.");
 		}
 
 		if (_health <= 0.0f || amount == 0.0f)
