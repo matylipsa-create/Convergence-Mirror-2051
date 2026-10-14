@@ -8,6 +8,7 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
 {
     private const string GravitySetting = "physics/3d/default_gravity";
     private const float RampageDurationSeconds = 10.0f;
+    private const float EnemyRefreshIntervalSeconds = 0.25f;
 
     [Signal]
     public delegate void HpDepletedEventHandler();
@@ -41,8 +42,10 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
 
     private MeshInstance3D _bodyMesh = null!;
     private ShaderMaterial _rampageMaterial = null!;
+    private Node3D? _nearestEnemy;
     private float _gravity;
     private float _rampageTimeRemaining;
+    private float _enemyRefreshRemaining;
     private bool _isRampage;
     private bool _isDefeated;
 
@@ -82,7 +85,7 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         else if (currentVelocity.Y < 0.0f)
             currentVelocity.Y = 0.0f;
 
-        Vector3 direction = _isRampage ? GetNearestEnemyDirection() : Vector3.Zero;
+        Vector3 direction = _isRampage ? GetNearestEnemyDirection(dt) : Vector3.Zero;
         float moveSpeed = _isRampage ? RampageSpeed : Speed;
         currentVelocity.X = direction.X * moveSpeed;
         currentVelocity.Z = direction.Z * moveSpeed;
@@ -126,11 +129,33 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
 
     public void TakeDamage(float amount) => ApplyDamage(amount);
 
-    private Vector3 GetNearestEnemyDirection()
+    private Vector3 GetNearestEnemyDirection(float delta)
     {
-        Node3D? nearest = null;
-        float nearestDistanceSquared = float.PositiveInfinity;
+        _enemyRefreshRemaining -= delta;
+        if (_enemyRefreshRemaining <= 0.0f ||
+            (_nearestEnemy is not null && !GodotObject.IsInstanceValid(_nearestEnemy)))
+        {
+            RefreshNearestEnemy();
+            _enemyRefreshRemaining = EnemyRefreshIntervalSeconds;
+        }
 
+        if (_nearestEnemy is null)
+            return Vector3.Zero;
+
+        Vector3 direction = _nearestEnemy.GlobalPosition - GlobalPosition;
+        direction.Y = 0.0f;
+        if (direction.LengthSquared() <= Mathf.Epsilon)
+            return Vector3.Zero;
+
+        direction = direction.Normalized();
+        LookAt(GlobalPosition + direction, Vector3.Up);
+        return direction;
+    }
+
+    private void RefreshNearestEnemy()
+    {
+        _nearestEnemy = null;
+        float nearestDistanceSquared = float.PositiveInfinity;
         foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
         {
             if (node is not Node3D enemy || enemy == this ||
@@ -142,22 +167,10 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             float distanceSquared = GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
             if (distanceSquared < nearestDistanceSquared)
             {
-                nearest = enemy;
+                _nearestEnemy = enemy;
                 nearestDistanceSquared = distanceSquared;
             }
         }
-
-        if (nearest is null)
-            return Vector3.Zero;
-
-        Vector3 direction = nearest.GlobalPosition - GlobalPosition;
-        direction.Y = 0.0f;
-        if (direction.LengthSquared() <= Mathf.Epsilon)
-            return Vector3.Zero;
-
-        direction = direction.Normalized();
-        LookAt(GlobalPosition + direction, Vector3.Up);
-        return direction;
     }
 
     private void EjectPilot()

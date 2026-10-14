@@ -68,10 +68,17 @@ través de `IDamageReceiver`. Los controladores están en
 `Scripts/Enemies/ReversoAI.cs` y `Scripts/Visuals/DialogueCamera.cs`.
 
 El shader unifica actores en una rampa toon de dos niveles y expone la paleta
-`palette_mode` (`0`: acero industrial, `1`: carmesí). Los materiales se marcan
+`palette_mode` (`0`: acero industrial, `1`: magenta/carmesí de furia), con
+sombras tinta-violeta y un corte de luz más nítido. Los materiales se marcan
 locales a la escena para que el modo furia de una instancia no recoloree otras.
 Los renderers point-line existentes permanecen disponibles para modos antiguos;
 la escena de look-dev y sus personajes no los usan.
+
+Los controladores de movimiento reutilizan sus vectores `Vector3` en el tick de
+física y A.E.G.I.S. actualiza su objetivo de furia a intervalos de 0,25 s en vez
+de enumerar el grupo de enemigos cada frame. Estas medidas reducen trabajo y
+presión de asignaciones en los hot paths; no constituyen una garantía de cero
+asignaciones gestionadas para todo el motor o para las llamadas de señales.
 
 ## Revisión de conformidad
 
