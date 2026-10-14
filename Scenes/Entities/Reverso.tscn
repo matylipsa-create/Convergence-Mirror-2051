@@ -1,0 +1,99 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Enemies/ReversoAI.cs" id="1_reverso"]
+[ext_resource type="Shader" path="res://Shaders/Styles/aegis_cel_shade.gdshader" id="2_cel"]
+[ext_resource type="Shader" path="res://Shaders/Styles/cell_shade_outline.gdshader" id="3_outline"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_reverso"]
+radius = 0.48
+height = 2.0
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_reverso"]
+radius = 0.44
+height = 1.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_aegis_shoulders"]
+size = Vector3(1.45, 0.42, 0.78)
+
+[sub_resource type="SphereMesh" id="SphereMesh_reverso_eye"]
+radius = 0.12
+height = 0.24
+
+[sub_resource type="StandardMaterial3D" id="Material3D_reverso_eye"]
+albedo_color = Color(0.95, 0.04, 0.24, 1)
+emission_enabled = true
+emission = Color(1, 0.015, 0.12, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_reverso_outline"]
+shader = ExtResource("3_outline")
+shader_parameter/outline_color = Color(0.025, 0.008, 0.028, 1)
+shader_parameter/outline_width = 0.028
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_reverso_body"]
+resource_local_to_scene = true
+next_pass = SubResource("ShaderMaterial_reverso_outline")
+shader = ExtResource("2_cel")
+shader_parameter/albedo_color = Color(0.14, 0.105, 0.15, 1)
+shader_parameter/use_albedo_texture = false
+shader_parameter/toon_threshold = 0.4
+shader_parameter/toon_softness = 0.02
+shader_parameter/shadow_color = Color(0.035, 0.006, 0.03, 1)
+shader_parameter/palette_mode = 0
+shader_parameter/rampage_primary = Color(0.95, 0, 0.2, 1)
+shader_parameter/rampage_secondary = Color(0.08, 0, 0.02, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_reverso_armor"]
+resource_local_to_scene = true
+next_pass = SubResource("ShaderMaterial_reverso_outline")
+shader = ExtResource("2_cel")
+shader_parameter/albedo_color = Color(0.32, 0.24, 0.31, 1)
+shader_parameter/use_albedo_texture = false
+shader_parameter/toon_threshold = 0.4
+shader_parameter/toon_softness = 0.02
+shader_parameter/shadow_color = Color(0.035, 0.006, 0.03, 1)
+shader_parameter/palette_mode = 0
+shader_parameter/rampage_primary = Color(0.95, 0, 0.2, 1)
+shader_parameter/rampage_secondary = Color(0.08, 0, 0.02, 1)
+
+[node name="Reverso" type="CharacterBody3D" groups=["Enemies", "Reverso"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_reverso")
+AttackRange = 16.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1, 0)
+shape = SubResource("CapsuleShape3D_reverso")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+position = Vector3(0, 1, 0)
+
+[node name="Silhouette" type="MeshInstance3D" parent="VisualRoot"]
+mesh = SubResource("CapsuleMesh_reverso")
+material_override = SubResource("ShaderMaterial_reverso_body")
+
+[node name="ShoulderArmor" type="MeshInstance3D" parent="VisualRoot"]
+position = Vector3(0, 0.42, 0)
+mesh = SubResource("BoxMesh_aegis_shoulders")
+material_override = SubResource("ShaderMaterial_reverso_armor")
+
+[node name="ThreatEye" type="MeshInstance3D" parent="VisualRoot"]
+position = Vector3(0, 0.34, -0.39)
+mesh = SubResource("SphereMesh_reverso_eye")
+surface_material_override/0 = SubResource("Material3D_reverso_eye")
+
+[node name="AttackTelegraph" type="OmniLight3D" parent="VisualRoot"]
+visible = false
+position = Vector3(0, 0.3, -0.55)
+light_color = Color(1, 0.015, 0.12, 1)
+light_energy = 1.0
+omni_range = 5.0
+
+[node name="Nameplate" type="Label3D" parent="."]
+position = Vector3(0, 2.55, 0)
+billboard = 1
+font_size = 30
+outline_size = 8
+text = "EL REVERSO // LA AGUJA ROTA"
+modulate = Color(0.96, 0.24, 0.38, 1)

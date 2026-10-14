@@ -15,6 +15,7 @@ public partial class CombatDamageTestRunner : Node
     {
         RunTest("Mobile attack deals exact damage at 2 units", TestMobileAttackInRange);
         RunTest("Enemy attack deals no damage at 10 units", TestEnemyAttackOutOfRange);
+        RunTest("Enemy damage rejects non-finite values", TestEnemyDamageRejectsNonFiniteValues);
         RunTest("Colossal sphere damages all three players in range", TestColossalAreaAttack);
         RunTest("Weak-point damage uses the highest multiplier", TestWeakPointMultipliers);
         RunTest("Player death signal is emitted only once", TestPlayerDiesOnce);
@@ -56,6 +57,21 @@ public partial class CombatDamageTestRunner : Node
         AddChild(attacker);
         attacker.EmitSignal(EnemyController.SignalName.AttackRequested, player);
         AssertEqual(100.0f, player.Health, "Player health outside the attack range");
+    }
+
+    private static void TestEnemyDamageRejectsNonFiniteValues()
+    {
+        EnemyController enemy = new();
+        MobileEntityController mobileEnemy = new();
+        ColossalWeakPoint weakPoint = new();
+        AssertThrows<ArgumentOutOfRangeException>(() => enemy.ApplyDamage(float.NaN));
+        AssertThrows<ArgumentOutOfRangeException>(
+            () => mobileEnemy.ApplyDamage(float.PositiveInfinity));
+        AssertThrows<ArgumentOutOfRangeException>(
+            () => weakPoint.ApplyDamage(float.NegativeInfinity));
+        enemy.Free();
+        mobileEnemy.Free();
+        weakPoint.Free();
     }
 
     private void TestColossalAreaAttack()
@@ -555,5 +571,19 @@ public partial class CombatDamageTestRunner : Node
             throw new InvalidOperationException(
                 $"{description}: expected '{expected}', got '{actual}'.");
         }
+    }
+
+    private static void AssertThrows<TException>(Action action) where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected {typeof(TException).Name}.");
     }
 }
