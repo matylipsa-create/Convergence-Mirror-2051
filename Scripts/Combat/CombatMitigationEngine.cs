@@ -6,6 +6,7 @@ namespace ConquerOfDarkness;
 public static class CombatDamageTypes
 {
     public const string Physical = "Physical";
+    public const string Impact = "Impact";
     public const string Slash = "Slash";
     public const string Quantum = "Quantum";
     public const string Breach = "Breach";
@@ -21,6 +22,17 @@ public static class CombatMitigationEngine
     private const float ImaginaryNumberThreshold = 0.40f;
     private const float ImaginaryNumberDamageMultiplier = 1.25f;
     private const float ParanoiaCriticalChanceBonus = 0.25f;
+
+    internal static void ValidateDamageType(string damageType)
+    {
+        if (string.IsNullOrWhiteSpace(damageType))
+            throw new ArgumentException("Damage type cannot be empty.", nameof(damageType));
+        if (!IsSupportedDamageType(damageType))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(damageType), damageType, "Unsupported combat damage type.");
+        }
+    }
 
     public static float CalculateFinalDamage(
         float baseDamage,
@@ -44,8 +56,7 @@ public static class CombatMitigationEngine
         ArgumentNullException.ThrowIfNull(activeBuffs);
         if (!float.IsFinite(baseDamage) || baseDamage < 0.0f)
             throw new ArgumentOutOfRangeException(nameof(baseDamage));
-        if (string.IsNullOrWhiteSpace(damageType))
-            throw new ArgumentException("Damage type cannot be empty.", nameof(damageType));
+        ValidateDamageType(damageType);
         if (!float.IsFinite(currentMentalStability) ||
             currentMentalStability is < 0.0f or > 1.0f)
         {
@@ -67,6 +78,8 @@ public static class CombatMitigationEngine
         {
             _ when IsDamageType(damageType, CombatDamageTypes.Physical) =>
                 Mathf.Max(armor?.BallisticProtection ?? 0.0f, armor?.ImpactProtection ?? 0.0f),
+            _ when IsDamageType(damageType, CombatDamageTypes.Impact) =>
+                armor?.ImpactProtection ?? 0.0f,
             _ when IsDamageType(damageType, CombatDamageTypes.Slash) =>
                 Mathf.Max(armor?.SlashProtection ?? 0.0f, armor?.ImpactProtection ?? 0.0f),
             _ when IsDamageType(damageType, CombatDamageTypes.Quantum) =>
@@ -99,6 +112,7 @@ public static class CombatMitigationEngine
 
         float finalDamage = baseDamage * (1.0f - Mathf.Clamp(mitigation, 0.0f, 1.0f));
         bool physicalDamage = IsDamageType(damageType, CombatDamageTypes.Physical) ||
+                              IsDamageType(damageType, CombatDamageTypes.Impact) ||
                               IsDamageType(damageType, CombatDamageTypes.Slash);
         if (physicalDamage &&
             armor is not null &&
@@ -139,6 +153,17 @@ public static class CombatMitigationEngine
 
     private static bool IsDamageType(string actual, string expected) =>
         string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSupportedDamageType(string damageType) =>
+        IsDamageType(damageType, CombatDamageTypes.Physical) ||
+        IsDamageType(damageType, CombatDamageTypes.Impact) ||
+        IsDamageType(damageType, CombatDamageTypes.Slash) ||
+        IsDamageType(damageType, CombatDamageTypes.Quantum) ||
+        IsDamageType(damageType, CombatDamageTypes.Breach) ||
+        IsDamageType(damageType, CombatDamageTypes.SonicSanityDrain) ||
+        IsDamageType(damageType, CombatDamageTypes.Mental) ||
+        IsDamageType(damageType, CombatDamageTypes.Panic) ||
+        IsDamageType(damageType, CombatDamageTypes.Hypothermia);
 
     private static float CombineResistance(float first, float second) =>
         1.0f - (1.0f - first) * (1.0f - second);

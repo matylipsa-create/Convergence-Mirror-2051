@@ -15,6 +15,9 @@ public partial class ProjectileController : Node3D
     [Export(PropertyHint.Range, "0.1,120.0,0.1")]
     public float Lifetime { get; set; } = 5.0f;
 
+    [Export]
+    public string DamageType { get; set; } = CombatDamageTypes.Physical;
+
     [Export(PropertyHint.Layers3DPhysics)]
     public uint CollisionMask { get; set; } = uint.MaxValue;
 
@@ -28,6 +31,7 @@ public partial class ProjectileController : Node3D
 
     public override void _Ready()
     {
+        CombatMitigationEngine.ValidateDamageType(DamageType);
         _previousPosition = GlobalPosition;
         _lifeTimer = Mathf.Max(0.1f, Lifetime);
     }
@@ -116,7 +120,7 @@ public partial class ProjectileController : Node3D
                     Node3D? source = _ownerNode is { } owner && GodotObject.IsInstanceValid(owner)
                         ? owner
                         : null;
-                    player.ApplyDamageFrom(Damage, source);
+                    player.ApplyDamageFrom(Damage, source, DamageType);
                 }
                 else
                 {
