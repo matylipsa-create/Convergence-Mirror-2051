@@ -48,12 +48,70 @@ El `EnvironmentTileSet.tres` deja configurada una capa de física 2D, pero no pu
 
 `PlayerController` aplica gravedad desde `physics/3d/default_gravity`, mueve en el plano XZ relativo a la orientación del jugador, acelera/desacelera de forma explícita y limita el salto al estado en suelo. La velocidad horizontal se aproxima por eje para evitar crear vectores/objetos temporales gestionados por C# en cada tick de física.
 
+## Look-dev cinematográfico A.E.G.I.S.
+
+`Scenes/VisualTests/AegisCinematicLookdev.tscn` es una escena autónoma para
+comprobar render, materiales, iluminación y composición sin alterar la escena de
+inicio del juego. Se ejecuta desde el editor con F6. A.E.G.I.S. usa geometría
+placeholder con `aegis_cel_shade.gdshader` y el pase de contorno existente
+`cell_shade_outline.gdshader`; Piloto y Reverso también son placeholders y deben
+reemplazarse por modelos con licencia antes de una producción final.
+
+Atajos de prueba: `C` alterna el plano de diálogo, `Escape` vuelve al plano
+general, `R` activa furia y expulsión del piloto, y `Q` avanza Punto Cero y
+reproduce una línea de Reverso en la consola. Mantén espacio en el aire para
+usar el retropropulsor, limitado por combustible. Reverso comunica `Aguja
+Carmesí`, `Mordida del Eco` y `Colapso de Punto Cero` mediante señales de
+telegraph/resultado y pulsos de luz; el piloto y A.E.G.I.S. reciben daño a
+través de `IDamageReceiver`. Los controladores están en
+`Scripts/Combat/AegisController.cs`, `Scripts/Player/PilotController.cs`,
+`Scripts/Enemies/ReversoAI.cs` y `Scripts/Visuals/DialogueCamera.cs`.
+
+El shader unifica actores en una rampa toon de dos niveles y expone la paleta
+`palette_mode` (`0`: acero industrial, `1`: magenta/carmesí de furia), con
+sombras tinta-violeta, corte de luz nítido y tramado cruzado UV configurable.
+Los materiales se marcan locales a la escena para que el modo furia de una
+instancia no recoloree otras. Los renderers point-line existentes permanecen
+disponibles para modos antiguos; este look-dev no los usa.
+
+Los controladores de movimiento reutilizan sus vectores `Vector3` en el tick de
+física y A.E.G.I.S. actualiza su objetivo de furia a intervalos de 0,25 s en vez
+de enumerar el grupo de enemigos cada frame. Estas medidas reducen trabajo y
+presión de asignaciones en los hot paths; no constituyen una garantía de cero
+asignaciones gestionadas para todo el motor o para las llamadas de señales.
+
+## Roster de capitanes y Omnios
+
+`Scenes/VisualTests/JineteRosterLookdev.tscn` presenta Nightmare, The Reaper,
+las tres variantes originales de Breeder y Omnios usando geometría procedural
+placeholder con el shader toon/hatching. Las escenas de capitán individuales
+usan `JineteCaptainController`, implementan `IDamageReceiver`, validan daño
+finito, telegraph de ataque y emiten señales de presión mental/spawn de brood.
+Las Breeders crean hasta cuatro spawnlings activos desde `Enemy.tscn`.
+
+`Scenes/Enemies/JineteCaptainDirector.tscn` es un router opcional para el
+`JineteDirectorAI` existente: conserva sus ciclos/eventos, alterna las tres
+Breeders, resuelve las escenas de Nightmare/Reaper/Reverso y avanza el ciclo
+cuando el capitán actual emite derrota. Omnios conserva el contrato público
+`TakeDamage`, añade `IDamageReceiver`, transiciones señalizadas en cuatro actos
+y ataques telegrafiados cuya presión escala por fase. Los meshes son
+prototipos geométricos; no reemplazan modelos con licencia ni constituyen arte
+de producción.
+
+Los ganchos periféricos permanecen en los sistemas existentes: `WeatherSystem`
+publica clima/visibilidad (consumidos por enemigos y memoria), `VehicleManager`
+mantiene la flota de cuatro chasis y su ciclo de escenario, `ShelterCampController`
+consume ese manager para gestión/hangar, y `BonusStageController` lee selección,
+estadísticas y ciclo de bonus stage. Esta entrega no cambia esos flujos.
+
 ## Revisión de conformidad
 
 | Área | Estado | Nota |
 |---|---|---|
 | Carpetas de assets | Preparado | Directorios separados; no se inventan ni incluyen texturas. |
 | Paleta de arte | Guía | Requiere validación visual y de contraste con assets reales. |
+| Render cinematográfico | Prototipo listo | Look-dev 3D ejecutable por separado; sustituir los meshes placeholder para producción. |
+| Combate A.E.G.I.S./Reverso | Prototipo funcional | Furia, tres ataques con telegraph, daño, colapso y eyección tienen señales de prueba. |
 | Pixel art | Procedimiento definido | Nearest y mipmaps se verifican según tipo de nodo/material. |
 | Movimiento del jugador | Implementado | Script C# y escena Player con cápsula y cámara. |
 | Colisión del escenario | Funcional en 3D | Suelo `StaticBody3D`; todavía no hay un tileset con arte final. |

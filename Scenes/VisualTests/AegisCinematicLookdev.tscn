@@ -1,0 +1,111 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Visuals/AegisCinematicLookdev.cs" id="1_lookdev"]
+[ext_resource type="PackedScene" path="res://Scenes/Entities/Aegis.tscn" id="2_aegis"]
+[ext_resource type="PackedScene" path="res://Scenes/Entities/Reverso.tscn" id="3_reverso"]
+[ext_resource type="Script" path="res://Scripts/Visuals/DialogueCamera.cs" id="4_camera"]
+
+[sub_resource type="Environment" id="Environment_lookdev"]
+background_mode = 1
+background_color = Color(0.025, 0.035, 0.065, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.31, 0.29, 0.31, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.12, 0.105, 0.13, 1)
+fog_light_energy = 0.35
+fog_density = 0.006
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_stage"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stage"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="StandardMaterial3D" id="Material3D_stage"]
+albedo_color = Color(0.075, 0.09, 0.12, 1)
+roughness = 0.9
+metallic = 0.12
+
+[node name="AegisCinematicLookdev" type="Node3D"]
+script = ExtResource("1_lookdev")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_lookdev")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.72, -0.6, 0)
+light_color = Color(0.86, 0.83, 0.82, 1)
+light_energy = 1.35
+shadow_enabled = true
+
+[node name="RimLight" type="OmniLight3D" parent="."]
+position = Vector3(-3, 4, -3)
+light_color = Color(0.95, 0.015, 0.32, 1)
+light_energy = 2.2
+omni_range = 12.0
+
+[node name="ThreatLight" type="OmniLight3D" parent="."]
+position = Vector3(3, 3, 1)
+light_color = Color(0.92, 0.008, 0.12, 1)
+light_energy = 1.5
+omni_range = 8.0
+
+[node name="Stage" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stage"]
+shape = SubResource("BoxShape3D_stage")
+
+[node name="Floor" type="MeshInstance3D" parent="Stage"]
+mesh = SubResource("BoxMesh_stage")
+surface_material_override/0 = SubResource("Material3D_stage")
+
+[node name="Aegis" parent="." instance=ExtResource("2_aegis")]
+position = Vector3(-2.1, 0, 0)
+
+[node name="Reverso" parent="." instance=ExtResource("3_reverso")]
+position = Vector3(2.1, 0, 0)
+
+[node name="DialogueCamera" type="Camera3D" parent="."]
+position = Vector3(0, 4.2, 11)
+rotation = Vector3(-0.27, 0, 0)
+current = true
+fov = 52.0
+script = ExtResource("4_camera")
+TargetAPath = NodePath("../Aegis")
+TargetBPath = NodePath("../Reverso")
+
+[node name="LookdevHUD" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="ColorRect" parent="LookdevHUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -94.0
+grow_horizontal = 2
+color = Color(0.015, 0.025, 0.045, 0.86)
+
+[node name="Title" type="Label" parent="LookdevHUD/Panel"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 28.0
+offset_top = 12.0
+offset_right = -28.0
+offset_bottom = 40.0
+theme_override_colors/font_color = Color(0.92, 0.12, 0.3, 1)
+theme_override_font_sizes/font_size = 20
+text = "A.E.G.I.S. // RETRO-FUTURIST LOOK-DEV"
+
+[node name="Controls" type="Label" parent="LookdevHUD/Panel"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 28.0
+offset_top = 48.0
+offset_right = -28.0
+offset_bottom = 74.0
+theme_override_colors/font_color = Color(0.82, 0.86, 0.93, 1)
+theme_override_font_sizes/font_size = 15
+text = "R  Protocolo de furia    C  Corte de dialogo    Esc  Plano general    Q  Punto Cero (+25%)"

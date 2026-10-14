@@ -1,0 +1,24 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://Scripts/AI/JineteDirectorAI.cs" id="1_director"]
+[ext_resource type="Script" path="res://Scripts/Enemies/JineteCaptainSpawner.cs" id="2_spawner"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/Nightmare.tscn" id="3_nightmare"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/TheReaper.tscn" id="4_reaper"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederBrunette.tscn" id="5_brunette"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederBlonde.tscn" id="6_blonde"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederRedhead.tscn" id="7_redhead"]
+[ext_resource type="PackedScene" path="res://Scenes/Entities/Reverso.tscn" id="8_reverso"]
+
+[node name="JineteCaptainDirector" type="Node3D"]
+
+[node name="Director" type="Node" parent="."]
+script = ExtResource("1_director")
+
+[node name="CaptainSpawner" type="Node" parent="."]
+script = ExtResource("2_spawner")
+NightmareScene = ExtResource("3_nightmare")
+ReaperScene = ExtResource("4_reaper")
+BreederBrunetteScene = ExtResource("5_brunette")
+BreederBlondeScene = ExtResource("6_blonde")
+BreederRedheadScene = ExtResource("7_redhead")
+ReversoScene = ExtResource("8_reverso")

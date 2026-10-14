@@ -1,1829 +1,1803 @@
 {
-    "campaignId":  "campaign_main",
-    "finalNodeId":  25,
-    "totalNodes":  25,
-    "version":  "1.0.0",
-    "startNodeId":  1,
-    "totalMissions":  20,
-    "campaignName":  "Can You Survive - Campaña Principal",
-    "missions":  [
-                     {
-                         "mapY":  590,
-                         "enemyCount":  4,
-                         "dialogueId":  "dialogue_mission_01",
-                         "biome":  "pampa_mutada",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  1,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "radio_beacon",
-                                                "isOptional":  false,
-                                                "id":  "obj_01_primary",
-                                                "type":  "reach"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_01_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-
-                                        ],
-                         "prerequisites":  [
-
-                                           ],
-                         "rewards":  {
-                                         "currency":  105,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  415,
-                                         "dnaSamples":  0,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "Primer Contacto",
-                         "mapPosition":  {
-                                             "y":  590,
-                                             "x":  205
-                                         },
-                         "type":  "story",
-                         "missionType":  "Tutorial",
-                         "id":  0,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "clear",
-                         "mapX":  205,
-                         "reward":  "mission_01_rewards",
-                         "description":  "La señal viene del puesto de la ruta. Encontrá la baliza y revisá si queda alguien con vida.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "2",
-                         "enemyTypes":  [
-                                            "predator_basic"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Primer Contacto",
-                         "missionId":  "mission_01"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  10,
-                         "dialogueId":  "dialogue_mission_02",
-                         "biome":  "pampa_mutada",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  1,
-                         "objectives":  [
-                                            {
-                                                "count":  8,
-                                                "target":  "predator_basic",
-                                                "isOptional":  false,
-                                                "id":  "obj_02_primary",
-                                                "type":  "kill"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_02_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_01"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_01"
-                                           ],
-                         "rewards":  {
-                                         "currency":  130,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  530,
-                                         "dnaSamples":  0,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "La Ruta Cortada",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  310
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Battle",
-                         "id":  1,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "windy",
-                         "mapX":  310,
-                         "reward":  "mission_02_rewards",
-                         "description":  "Un convoy quedó atrapado entre dos cortes de ruta. Eliminá la amenaza y mantené abierto el corredor.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "3",
-                         "enemyTypes":  [
-                                            "predator_basic",
-                                            "predator_hunter"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "La Ruta Cortada",
-                         "missionId":  "mission_02"
-                     },
-                     {
-                         "mapY":  410,
-                         "enemyCount":  13,
-                         "dialogueId":  "dialogue_mission_03",
-                         "biome":  "bosque_ciego",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  1,
-                         "objectives":  [
-                                            {
-                                                "count":  2,
-                                                "target":  "relay_towers",
-                                                "isOptional":  false,
-                                                "id":  "obj_03_primary",
-                                                "type":  "activate"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_03_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_02"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_02"
-                                           ],
-                         "rewards":  {
-                                         "currency":  155,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  645,
-                                         "dnaSamples":  0,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "Ecos del Monte",
-                         "mapPosition":  {
-                                             "y":  410,
-                                             "x":  415
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Battle",
-                         "id":  2,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "fog",
-                         "mapX":  415,
-                         "reward":  "mission_03_rewards",
-                         "description":  "Dos repetidores pueden devolver la comunicación al valle. En el bosque los ecos llegan antes que los sonidos.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "spore_haze"
-                                       ],
-                         "campaignNode":  "4",
-                         "enemyTypes":  [
-                                            "spore_crawler",
-                                            "spore_spitter"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Ecos del Monte",
-                         "missionId":  "mission_03"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  7,
-                         "dialogueId":  "dialogue_mission_04",
-                         "biome":  "costa_hundida",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  1,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "boss_warden",
-                                                "isOptional":  false,
-                                                "id":  "obj_04_primary",
-                                                "type":  "defeat"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_04_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_03"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_03"
-                                           ],
-                         "rewards":  {
-                                         "currency":  180,
-                                         "rarities":  1,
-                                         "survivors":  0,
-                                         "points":  760,
-                                         "dnaSamples":  0,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "El Guardián del Puente",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  520
-                                         },
-                         "type":  "boss",
-                         "missionType":  "Boss",
-                         "id":  3,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "rain",
-                         "mapX":  520,
-                         "reward":  "mission_04_rewards",
-                         "description":  "El único puente hacia la costa está bloqueado por una criatura que atrae a los depredadores.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "5",
-                         "enemyTypes":  [
-                                            "predator_hunter",
-                                            "rift_brute"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "boss_warden",
-                         "isSecondary":  false,
-                         "name":  "El Guardián del Puente",
-                         "missionId":  "mission_04"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  5,
-                         "dialogueId":  "dialogue_mission_05",
-                         "biome":  "ciudad_ceniza",
-                         "timeOfDay":  "evening",
-                         "isCompleted":  false,
-                         "difficulty":  2,
-                         "objectives":  [
-                                            {
-                                                "count":  5,
-                                                "target":  "survivors",
-                                                "isOptional":  false,
-                                                "id":  "obj_05_primary",
-                                                "type":  "rescue"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_05_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_04"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_04"
-                                           ],
-                         "rewards":  {
-                                         "currency":  205,
-                                         "rarities":  0,
-                                         "survivors":  5,
-                                         "points":  875,
-                                         "dnaSamples":  1,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "Refugio de Ceniza",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  730
-                                         },
-                         "type":  "hub",
-                         "missionType":  "Camp",
-                         "id":  4,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "ashfall",
-                         "mapX":  730,
-                         "reward":  "mission_05_rewards",
-                         "description":  "El humo cubre un refugio improvisado. Encontrá a sus habitantes y escoltalos hasta la zona segura.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "7",
-                         "enemyTypes":  [
-                                            "spore_crawler"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Refugio de Ceniza",
-                         "missionId":  "mission_05"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  8,
-                         "dialogueId":  "dialogue_mission_06",
-                         "biome":  "ciudad_ceniza",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  2,
-                         "objectives":  [
-                                            {
-                                                "count":  3,
-                                                "target":  "medical_cache",
-                                                "isOptional":  false,
-                                                "id":  "obj_06_primary",
-                                                "type":  "recover"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_06_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_05"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_05"
-                                           ],
-                         "rewards":  {
-                                         "currency":  230,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  990,
-                                         "dnaSamples":  1,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "Una Mano Amiga",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  940
-                                         },
-                         "type":  "story",
-                         "missionType":  "Event",
-                         "id":  5,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "clear",
-                         "mapX":  940,
-                         "reward":  "mission_06_rewards",
-                         "description":  "Una médica quedó aislada en la clínica. Recuperá los medicamentos y guiala a la salida.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "9",
-                         "enemyTypes":  [
-                                            "predator_basic",
-                                            "void_howler"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Una Mano Amiga",
-                         "missionId":  "mission_06"
-                     },
-                     {
-                         "mapY":  590,
-                         "enemyCount":  0,
-                         "dialogueId":  "dialogue_mission_07",
-                         "biome":  "pampa_mutada",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  2,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "camp_trader",
-                                                "isOptional":  false,
-                                                "id":  "obj_07_primary",
-                                                "type":  "trade"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_07_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_06"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_06"
-                                           ],
-                         "rewards":  {
-                                         "currency":  255,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  1105,
-                                         "dnaSamples":  1,
-                                         "items":  [
-                                                       "ammo_basic"
-                                                   ]
-                                     },
-                         "missionName":  "Mercado de Chatarra",
-                         "mapPosition":  {
-                                             "y":  590,
-                                             "x":  1045
-                                         },
-                         "type":  "hub",
-                         "missionType":  "Shop",
-                         "id":  6,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "clear",
-                         "mapX":  1045,
-                         "reward":  "mission_07_rewards",
-                         "description":  "Una caravana neutral ofrece repuestos en un cruce protegido. Asegurá el perímetro y negociá.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "10",
-                         "enemyTypes":  [
-
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Mercado de Chatarra",
-                         "missionId":  "mission_07"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  16,
-                         "dialogueId":  "dialogue_mission_08",
-                         "biome":  "costa_hundida",
-                         "timeOfDay":  "dusk",
-                         "isCompleted":  false,
-                         "difficulty":  2,
-                         "objectives":  [
-                                            {
-                                                "count":  3,
-                                                "target":  "rift_anchors",
-                                                "isOptional":  false,
-                                                "id":  "obj_08_primary",
-                                                "type":  "stabilize"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_08_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_07"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_07"
-                                           ],
-                         "rewards":  {
-                                         "currency":  280,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  1220,
-                                         "dnaSamples":  1,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "La Brecha Menor",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  1150
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Breach",
-                         "id":  7,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "storm",
-                         "mapX":  1150,
-                         "reward":  "mission_08_rewards",
-                         "description":  "Una brecha se abre sobre el rompeolas. Instalá tres anclas antes de que el pulso alcance el puerto.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "rift_pulse",
-                                           "gravity_shear"
-                                       ],
-                         "campaignNode":  "11",
-                         "enemyTypes":  [
-                                            "rift_stalker",
-                                            "rift_brute"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "La Brecha Menor",
-                         "missionId":  "mission_08"
-                     },
-                     {
-                         "mapY":  410,
-                         "enemyCount":  12,
-                         "dialogueId":  "dialogue_mission_09",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  3,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "boss_cern_guardian",
-                                                "isOptional":  false,
-                                                "id":  "obj_09_primary",
-                                                "type":  "defeat"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_09_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_08"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_08"
-                                           ],
-                         "rewards":  {
-                                         "currency":  305,
-                                         "rarities":  1,
-                                         "survivors":  0,
-                                         "points":  1335,
-                                         "dnaSamples":  2,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "La Voz del CERN",
-                         "mapPosition":  {
-                                             "y":  410,
-                                             "x":  1255
-                                         },
-                         "type":  "boss",
-                         "missionType":  "Boss",
-                         "id":  8,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "indoor_storm",
-                         "mapX":  1255,
-                         "reward":  "mission_09_rewards",
-                         "description":  "La señal del CERN repite una orden de evacuación. Entrá al anillo de servicio y localizá al emisor.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "spatial_loop",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "12",
-                         "enemyTypes":  [
-                                            "cern_sentinel",
-                                            "elite_enforcer"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "boss_cern_guardian",
-                         "isSecondary":  false,
-                         "name":  "La Voz del CERN",
-                         "missionId":  "mission_09"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  11,
-                         "dialogueId":  "dialogue_mission_10",
-                         "biome":  "bosque_ciego",
-                         "timeOfDay":  "morning",
-                         "isCompleted":  false,
-                         "difficulty":  3,
-                         "objectives":  [
-                                            {
-                                                "count":  3,
-                                                "target":  "research_team",
-                                                "isOptional":  false,
-                                                "id":  "obj_10_primary",
-                                                "type":  "rescue"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_10_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_09"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_09"
-                                           ],
-                         "rewards":  {
-                                         "currency":  330,
-                                         "rarities":  0,
-                                         "survivors":  3,
-                                         "points":  1450,
-                                         "dnaSamples":  2,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "Señales de Auxilio",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  1360
-                                         },
-                         "type":  "story",
-                         "missionType":  "Event",
-                         "id":  9,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "fog",
-                         "mapX":  1360,
-                         "reward":  "mission_10_rewards",
-                         "description":  "Un equipo científico transmite desde el límite del bosque. Respondé antes de que la señal se apague.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "spore_haze"
-                                       ],
-                         "campaignNode":  "13",
-                         "enemyTypes":  [
-                                            "spore_spitter",
-                                            "rift_stalker"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Señales de Auxilio",
-                         "missionId":  "mission_10"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  18,
-                         "dialogueId":  "dialogue_mission_11",
-                         "biome":  "costa_hundida",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  3,
-                         "objectives":  [
-                                            {
-                                                "count":  3,
-                                                "target":  "pump_station",
-                                                "isOptional":  false,
-                                                "id":  "obj_11_primary",
-                                                "type":  "defend"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_11_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_10"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_10"
-                                           ],
-                         "rewards":  {
-                                         "currency":  355,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  1565,
-                                         "dnaSamples":  2,
-                                         "items":  [
-                                                       "vehicle_blueprint_amphibious"
-                                                   ]
-                                     },
-                         "missionName":  "Cruce de Mareas",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  1570
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Battle",
-                         "id":  10,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  true,
-                         "weather":  "tide",
-                         "mapX":  1570,
-                         "reward":  "mission_11_rewards",
-                         "description":  "La estación de bombeo mantiene seca la ruta. Defendé sus válvulas hasta completar el drenaje.",
-                         "vehicleType":  "vehicle_amphibious",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "tidal_shift"
-                                       ],
-                         "campaignNode":  "15",
-                         "enemyTypes":  [
-                                            "predator_hunter",
-                                            "rift_brute"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Cruce de Mareas",
-                         "missionId":  "mission_11"
-                     },
-                     {
-                         "mapY":  410,
-                         "enemyCount":  14,
-                         "dialogueId":  "dialogue_mission_12",
-                         "biome":  "pampa_mutada",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  3,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "boss_stormmother",
-                                                "isOptional":  false,
-                                                "id":  "obj_12_primary",
-                                                "type":  "defeat"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_12_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_11"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_11"
-                                           ],
-                         "rewards":  {
-                                         "currency":  380,
-                                         "rarities":  1,
-                                         "survivors":  0,
-                                         "points":  1680,
-                                         "dnaSamples":  2,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "La Madre de la Tormenta",
-                         "mapPosition":  {
-                                             "y":  410,
-                                             "x":  1675
-                                         },
-                         "type":  "boss",
-                         "missionType":  "Boss",
-                         "id":  11,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "lightning",
-                         "mapX":  1675,
-                         "reward":  "mission_12_rewards",
-                         "description":  "La tormenta converge sobre la presa y sigue cada señal eléctrica. Derribá a la criatura que la dirige.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "storm_convergence"
-                                       ],
-                         "campaignNode":  "16",
-                         "enemyTypes":  [
-                                            "void_howler",
-                                            "rift_stalker"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "boss_stormmother",
-                         "isSecondary":  false,
-                         "name":  "La Madre de la Tormenta",
-                         "missionId":  "mission_12"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  9,
-                         "dialogueId":  "dialogue_mission_13",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "day",
-                         "isCompleted":  false,
-                         "difficulty":  4,
-                         "objectives":  [
-                                            {
-                                                "count":  2,
-                                                "target":  "vehicle_blueprints",
-                                                "isOptional":  false,
-                                                "id":  "obj_13_primary",
-                                                "type":  "recover"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_13_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_12"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_12"
-                                           ],
-                         "rewards":  {
-                                         "currency":  405,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  1795,
-                                         "dnaSamples":  3,
-                                         "items":  [
-                                                       "vehicle_blueprint_agile"
-                                                   ]
-                                     },
-                         "missionName":  "El Taller de Varela",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  1780
-                                         },
-                         "type":  "vehicle",
-                         "missionType":  "Bonus",
-                         "id":  12,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  true,
-                         "weather":  "clear",
-                         "mapX":  1780,
-                         "reward":  "mission_13_rewards",
-                         "description":  "Los planos de la moto hover están en el taller de Varela. Recuperalos y probá el vehículo en la salida.",
-                         "vehicleType":  "vehicle_agile",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "17",
-                         "enemyTypes":  [
-                                            "cern_sentinel",
-                                            "elite_enforcer"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "El Taller de Varela",
-                         "missionId":  "mission_13"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  20,
-                         "dialogueId":  "dialogue_mission_14",
-                         "biome":  "ciudad_ceniza",
-                         "timeOfDay":  "evening",
-                         "isCompleted":  false,
-                         "difficulty":  4,
-                         "objectives":  [
-                                            {
-                                                "count":  4,
-                                                "target":  "safe_houses",
-                                                "isOptional":  false,
-                                                "id":  "obj_14_primary",
-                                                "type":  "search"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_14_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_13"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_13"
-                                           ],
-                         "rewards":  {
-                                         "currency":  430,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  1910,
-                                         "dnaSamples":  3,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "La Colonia Silenciosa",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  1990
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Battle",
-                         "id":  13,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "ashfall",
-                         "mapX":  1990,
-                         "reward":  "mission_14_rewards",
-                         "description":  "La colonia dejó de responder. Revisá las casas marcadas y buscá señales de evacuación.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "19",
-                         "enemyTypes":  [
-                                            "spore_crawler",
-                                            "spore_spitter",
-                                            "void_howler"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "La Colonia Silenciosa",
-                         "missionId":  "mission_14"
-                     },
-                     {
-                         "mapY":  410,
-                         "enemyCount":  22,
-                         "dialogueId":  "dialogue_mission_15",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  4,
-                         "objectives":  [
-                                            {
-                                                "count":  4,
-                                                "target":  "containment_relays",
-                                                "isOptional":  false,
-                                                "id":  "obj_15_primary",
-                                                "type":  "disable"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_15_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_14"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_14"
-                                           ],
-                         "rewards":  {
-                                         "currency":  455,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  2025,
-                                         "dnaSamples":  3,
-                                         "items":  [
-                                                       "medkit_small"
-                                                   ]
-                                     },
-                         "missionName":  "Asalto al Anillo",
-                         "mapPosition":  {
-                                             "y":  410,
-                                             "x":  2095
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Breach",
-                         "id":  14,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "indoor_storm",
-                         "mapX":  2095,
-                         "reward":  "mission_15_rewards",
-                         "description":  "Cuatro relés mantienen abierto el anillo. Desactivá la contención y abrí una ventana para el equipo técnico.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "spatial_loop",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "20",
-                         "enemyTypes":  [
-                                            "cern_sentinel",
-                                            "rift_brute",
-                                            "elite_enforcer"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Asalto al Anillo",
-                         "missionId":  "mission_15"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  16,
-                         "dialogueId":  "dialogue_mission_16",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "night",
-                         "isCompleted":  false,
-                         "difficulty":  4,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "boss_architect",
-                                                "isOptional":  false,
-                                                "id":  "obj_16_primary",
-                                                "type":  "defeat"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_16_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_15"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_15"
-                                           ],
-                         "rewards":  {
-                                         "currency":  480,
-                                         "rarities":  1,
-                                         "survivors":  0,
-                                         "points":  2140,
-                                         "dnaSamples":  3,
-                                         "items":  [
-                                                       "rift_cell"
-                                                   ]
-                                     },
-                         "missionName":  "La Arquitecta",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  2200
-                                         },
-                         "type":  "boss",
-                         "missionType":  "Boss",
-                         "id":  15,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "indoor_storm",
-                         "mapX":  2200,
-                         "reward":  "mission_16_rewards",
-                         "description":  "La directora Varela sigue dentro de la cámara. Su armadura está conectada a la brecha; separala del núcleo.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "spatial_loop",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "21",
-                         "enemyTypes":  [
-                                            "elite_enforcer",
-                                            "cern_sentinel"
-                                        ],
-                         "waveCount":  2,
-                         "bossId":  "boss_architect",
-                         "isSecondary":  false,
-                         "name":  "La Arquitecta",
-                         "missionId":  "mission_16"
-                     },
-                     {
-                         "mapY":  590,
-                         "enemyCount":  18,
-                         "dialogueId":  "dialogue_mission_17",
-                         "biome":  "pampa_mutada",
-                         "timeOfDay":  "dawn",
-                         "isCompleted":  false,
-                         "difficulty":  5,
-                         "objectives":  [
-                                            {
-                                                "count":  6,
-                                                "target":  "evacuation_convoy",
-                                                "isOptional":  false,
-                                                "id":  "obj_17_primary",
-                                                "type":  "escort"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_17_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_16"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_16"
-                                           ],
-                         "rewards":  {
-                                         "currency":  505,
-                                         "rarities":  0,
-                                         "survivors":  6,
-                                         "points":  2255,
-                                         "dnaSamples":  4,
-                                         "items":  [
-                                                       "rift_cell"
-                                                   ]
-                                     },
-                         "missionName":  "Evacuación del Valle",
-                         "mapPosition":  {
-                                             "y":  590,
-                                             "x":  2305
-                                         },
-                         "type":  "hub",
-                         "missionType":  "Camp",
-                         "id":  16,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "windy",
-                         "mapX":  2305,
-                         "reward":  "mission_17_rewards",
-                         "description":  "La brecha atrajo criaturas al valle. Escoltá el convoy hasta la estación de radio.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-
-                                       ],
-                         "campaignNode":  "22",
-                         "enemyTypes":  [
-                                            "predator_hunter",
-                                            "rift_stalker"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "Evacuación del Valle",
-                         "missionId":  "mission_17"
-                     },
-                     {
-                         "mapY":  680,
-                         "enemyCount":  24,
-                         "dialogueId":  "dialogue_mission_18",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "dawn",
-                         "isCompleted":  false,
-                         "difficulty":  5,
-                         "objectives":  [
-                                            {
-                                                "count":  3,
-                                                "target":  "stabilizer_charges",
-                                                "isOptional":  false,
-                                                "id":  "obj_18_primary",
-                                                "type":  "plant"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_18_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_17"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_17"
-                                           ],
-                         "rewards":  {
-                                         "currency":  530,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  2370,
-                                         "dnaSamples":  4,
-                                         "items":  [
-                                                       "rift_cell",
-                                                       "phase_shield"
-                                                   ]
-                                     },
-                         "missionName":  "La Última Brecha",
-                         "mapPosition":  {
-                                             "y":  680,
-                                             "x":  2410
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Breach",
-                         "id":  17,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  true,
-                         "weather":  "rift_storm",
-                         "mapX":  2410,
-                         "reward":  "mission_18_rewards",
-                         "description":  "El vehículo interdimensional puede alcanzar el centro de la brecha. Instalá cargas mientras el piloto mantiene posición.",
-                         "vehicleType":  "vehicle_interdimensional",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "time_dilation",
-                                           "gravity_shear",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "23",
-                         "enemyTypes":  [
-                                            "rift_brute",
-                                            "void_howler",
-                                            "elite_enforcer"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "La Última Brecha",
-                         "missionId":  "mission_18"
-                     },
-                     {
-                         "mapY":  410,
-                         "enemyCount":  26,
-                         "dialogueId":  "dialogue_mission_19",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "dawn",
-                         "isCompleted":  false,
-                         "difficulty":  5,
-                         "objectives":  [
-                                            {
-                                                "count":  4,
-                                                "target":  "phase_conduits",
-                                                "isOptional":  false,
-                                                "id":  "obj_19_primary",
-                                                "type":  "activate"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_19_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_18"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_18"
-                                           ],
-                         "rewards":  {
-                                         "currency":  555,
-                                         "rarities":  0,
-                                         "survivors":  0,
-                                         "points":  2485,
-                                         "dnaSamples":  4,
-                                         "items":  [
-                                                       "rift_cell"
-                                                   ]
-                                     },
-                         "missionName":  "La Plataforma Exterior",
-                         "mapPosition":  {
-                                             "y":  410,
-                                             "x":  2515
-                                         },
-                         "type":  "combat",
-                         "missionType":  "Breach",
-                         "id":  18,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "rift_storm",
-                         "mapX":  2515,
-                         "reward":  "mission_19_rewards",
-                         "description":  "El equipo técnico necesita cuatro conductos para canalizar el cierre. Mantené despejada la plataforma exterior.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "time_dilation",
-                                           "gravity_shear",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "24",
-                         "enemyTypes":  [
-                                            "rift_stalker",
-                                            "rift_brute",
-                                            "cern_sentinel"
-                                        ],
-                         "waveCount":  4,
-                         "bossId":  "",
-                         "isSecondary":  false,
-                         "name":  "La Plataforma Exterior",
-                         "missionId":  "mission_19"
-                     },
-                     {
-                         "mapY":  500,
-                         "enemyCount":  20,
-                         "dialogueId":  "dialogue_mission_20",
-                         "biome":  "complejo_cern",
-                         "timeOfDay":  "dawn",
-                         "isCompleted":  false,
-                         "difficulty":  5,
-                         "objectives":  [
-                                            {
-                                                "count":  1,
-                                                "target":  "boss_singularity",
-                                                "isOptional":  false,
-                                                "id":  "obj_20_primary",
-                                                "type":  "defeat"
-                                            },
-                                            {
-                                                "count":  1,
-                                                "target":  "squad",
-                                                "isOptional":  true,
-                                                "id":  "obj_20_extract",
-                                                "type":  "extract"
-                                            }
-                                        ],
-                         "unlockedBy":  [
-                                            "mission_19"
-                                        ],
-                         "prerequisites":  [
-                                               "mission_19"
-                                           ],
-                         "rewards":  {
-                                         "currency":  580,
-                                         "rarities":  1,
-                                         "survivors":  0,
-                                         "points":  2600,
-                                         "dnaSamples":  4,
-                                         "items":  [
-                                                       "rift_cell"
-                                                   ]
-                                     },
-                         "missionName":  "Cierre del CERN",
-                         "mapPosition":  {
-                                             "y":  500,
-                                             "x":  2620
-                                         },
-                         "type":  "boss",
-                         "missionType":  "Boss",
-                         "id":  19,
-                         "schemaVersion":  1,
-                         "hasVehicleBonus":  false,
-                         "weather":  "rift_storm",
-                         "mapX":  2620,
-                         "reward":  "mission_20_rewards",
-                         "description":  "La brecha colapsa sobre la cámara. Protegé al equipo hasta que Varela active el cierre manual.",
-                         "vehicleType":  "",
-                         "isUnlocked":  false,
-                         "mapScene":  "",
-                         "anomalies":  [
-                                           "time_dilation",
-                                           "gravity_shear",
-                                           "rift_pulse"
-                                       ],
-                         "campaignNode":  "25",
-                         "enemyTypes":  [
-                                            "rift_stalker",
-                                            "rift_brute",
-                                            "void_howler"
-                                        ],
-                         "waveCount":  3,
-                         "bossId":  "boss_singularity",
-                         "isSecondary":  false,
-                         "name":  "Cierre del CERN",
-                         "missionId":  "mission_20"
-                     }
-                 ],
-    "nodes":  [
-                  {
-                      "id":  1,
-                      "isUnlocked":  true,
-                      "isCompleted":  false,
-                      "missionId":  null,
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  100
-                                      },
-                      "type":  "Start",
-                      "name":  "Punto de Inserción",
-                      "connections":  [
-                                          2,
-                                          3
-                                      ]
-                  },
-                  {
-                      "id":  2,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_01",
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  205
-                                      },
-                      "type":  "Battle",
-                      "name":  "Ruta de la Pampa",
-                      "connections":  [
-                                          4
-                                      ]
-                  },
-                  {
-                      "id":  3,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_02",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  310
-                                      },
-                      "type":  "Event",
-                      "name":  "Señal en la Niebla",
-                      "connections":  [
-                                          4
-                                      ]
-                  },
-                  {
-                      "id":  4,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_03",
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  415
-                                      },
-                      "type":  "Battle",
-                      "name":  "Repetidores del Monte",
-                      "connections":  [
-                                          5,
-                                          6
-                                      ]
-                  },
-                  {
-                      "id":  5,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_04",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  520
-                                      },
-                      "type":  "Boss",
-                      "name":  "Puente Hundido",
-                      "connections":  [
-                                          7
-                                      ]
-                  },
-                  {
-                      "id":  6,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  null,
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  625
-                                      },
-                      "type":  "Camp",
-                      "name":  "Campamento de Ceniza",
-                      "connections":  [
-                                          7
-                                      ]
-                  },
-                  {
-                      "id":  7,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_05",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  730
-                                      },
-                      "type":  "Battle",
-                      "name":  "Refugio de Ceniza",
-                      "connections":  [
-                                          8,
-                                          9
-                                      ]
-                  },
-                  {
-                      "id":  8,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  null,
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  835
-                                      },
-                      "type":  "Shop",
-                      "name":  "Mercado de Chatarra",
-                      "connections":  [
-                                          10
-                                      ]
-                  },
-                  {
-                      "id":  9,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_06",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  940
-                                      },
-                      "type":  "Event",
-                      "name":  "Clínica del Valle",
-                      "connections":  [
-                                          10
-                                      ]
-                  },
-                  {
-                      "id":  10,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_07",
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  1045
-                                      },
-                      "type":  "Battle",
-                      "name":  "Cruce Seguro",
-                      "connections":  [
-                                          11,
-                                          12
-                                      ]
-                  },
-                  {
-                      "id":  11,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_08",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  1150
-                                      },
-                      "type":  "Breach",
-                      "name":  "Brecha del Rompeolas",
-                      "connections":  [
-                                          13
-                                      ]
-                  },
-                  {
-                      "id":  12,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_09",
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  1255
-                                      },
-                      "type":  "Boss",
-                      "name":  "Anillo de Servicio",
-                      "connections":  [
-                                          13
-                                      ]
-                  },
-                  {
-                      "id":  13,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_10",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  1360
-                                      },
-                      "type":  "Event",
-                      "name":  "Núcleo de Tormenta",
-                      "connections":  [
-                                          14,
-                                          15
-                                      ]
-                  },
-                  {
-                      "id":  14,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  null,
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  1465
-                                      },
-                      "type":  "Camp",
-                      "name":  "Zona de Descanso",
-                      "connections":  [
-                                          16
-                                      ]
-                  },
-                  {
-                      "id":  15,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_11",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  1570
-                                      },
-                      "type":  "Battle",
-                      "name":  "Observatorio Forestal",
-                      "connections":  [
-                                          16
-                                      ]
-                  },
-                  {
-                      "id":  16,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_12",
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  1675
-                                      },
-                      "type":  "Boss",
-                      "name":  "Estación de Bombeo",
-                      "connections":  [
-                                          17
-                                      ]
-                  },
-                  {
-                      "id":  17,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_13",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  1780
-                                      },
-                      "type":  "Bonus",
-                      "name":  "Guarida de la Tormenta",
-                      "connections":  [
-                                          18,
-                                          19
-                                      ]
-                  },
-                  {
-                      "id":  18,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  null,
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  1885
-                                      },
-                      "type":  "Shop",
-                      "name":  "Taller de Varela",
-                      "connections":  [
-                                          20
-                                      ]
-                  },
-                  {
-                      "id":  19,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_14",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  1990
-                                      },
-                      "type":  "Event",
-                      "name":  "Colonia Silenciosa",
-                      "connections":  [
-                                          20
-                                      ]
-                  },
-                  {
-                      "id":  20,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_15",
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  2095
-                                      },
-                      "type":  "Battle",
-                      "name":  "Acceso al Anillo",
-                      "connections":  [
-                                          21,
-                                          22
-                                      ]
-                  },
-                  {
-                      "id":  21,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_16",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  2200
-                                      },
-                      "type":  "Boss",
-                      "name":  "Plataforma de Prueba",
-                      "connections":  [
-                                          23
-                                      ]
-                  },
-                  {
-                      "id":  22,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_17",
-                      "mapPosition":  {
-                                          "y":  590,
-                                          "x":  2305
-                                      },
-                      "type":  "Camp",
-                      "name":  "Cámara de Contención",
-                      "connections":  [
-                                          23
-                                      ]
-                  },
-                  {
-                      "id":  23,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_18",
-                      "mapPosition":  {
-                                          "y":  680,
-                                          "x":  2410
-                                      },
-                      "type":  "Breach",
-                      "name":  "Estación de Evacuación",
-                      "connections":  [
-                                          24
-                                      ]
-                  },
-                  {
-                      "id":  24,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_19",
-                      "mapPosition":  {
-                                          "y":  410,
-                                          "x":  2515
-                                      },
-                      "type":  "Breach",
-                      "name":  "Plataforma Exterior",
-                      "connections":  [
-                                          25
-                                      ]
-                  },
-                  {
-                      "id":  25,
-                      "isUnlocked":  false,
-                      "isCompleted":  false,
-                      "missionId":  "mission_20",
-                      "mapPosition":  {
-                                          "y":  500,
-                                          "x":  2620
-                                      },
-                      "type":  "Boss",
-                      "name":  "Cámara Final",
-                      "connections":  [
-
-                                      ]
-                  }
-              ],
-    "schemaVersion":  1
+  "schemaVersion": 1,
+  "campaignId": "campaign_main",
+  "campaignName": "Can You Survive - Campa\u00F1a Principal",
+  "totalNodes": 25,
+  "startNodeId": 1,
+  "finalNodeId": 25,
+  "nodes": [
+    {
+      "id": 1,
+      "name": "Punto de Inserci\u00F3n",
+      "type": "Start",
+      "mapPosition": {
+        "x": 100,
+        "y": 500
+      },
+      "connections": [
+        2,
+        3
+      ],
+      "isUnlocked": true,
+      "isCompleted": true,
+      "missionId": null
+    },
+    {
+      "id": 2,
+      "name": "Ruta de la Pampa",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 205,
+        "y": 590
+      },
+      "connections": [
+        4
+      ],
+      "isUnlocked": true,
+      "isCompleted": false,
+      "missionId": "mission_01"
+    },
+    {
+      "id": 3,
+      "name": "Se\u00F1al en la Niebla",
+      "type": "Event",
+      "mapPosition": {
+        "x": 310,
+        "y": 680
+      },
+      "connections": [
+        4
+      ],
+      "isUnlocked": true,
+      "isCompleted": false,
+      "missionId": "mission_02"
+    },
+    {
+      "id": 4,
+      "name": "Repetidores del Monte",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 415,
+        "y": 410
+      },
+      "connections": [
+        5,
+        6
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_03"
+    },
+    {
+      "id": 5,
+      "name": "Puente Hundido",
+      "type": "Boss",
+      "mapPosition": {
+        "x": 520,
+        "y": 500
+      },
+      "connections": [
+        7
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_04"
+    },
+    {
+      "id": 6,
+      "name": "Campamento de Ceniza",
+      "type": "Camp",
+      "mapPosition": {
+        "x": 625,
+        "y": 590
+      },
+      "connections": [
+        7
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": null
+    },
+    {
+      "id": 7,
+      "name": "Refugio de Ceniza",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 730,
+        "y": 680
+      },
+      "connections": [
+        8,
+        9
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_05"
+    },
+    {
+      "id": 8,
+      "name": "Mercado de Chatarra",
+      "type": "Shop",
+      "mapPosition": {
+        "x": 835,
+        "y": 410
+      },
+      "connections": [
+        10
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": null
+    },
+    {
+      "id": 9,
+      "name": "Cl\u00EDnica del Valle",
+      "type": "Event",
+      "mapPosition": {
+        "x": 940,
+        "y": 500
+      },
+      "connections": [
+        10
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_06"
+    },
+    {
+      "id": 10,
+      "name": "Cruce Seguro",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 1045,
+        "y": 590
+      },
+      "connections": [
+        11,
+        12
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_07"
+    },
+    {
+      "id": 11,
+      "name": "Brecha del Rompeolas",
+      "type": "Breach",
+      "mapPosition": {
+        "x": 1150,
+        "y": 680
+      },
+      "connections": [
+        13
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_08"
+    },
+    {
+      "id": 12,
+      "name": "Anillo de Servicio",
+      "type": "Boss",
+      "mapPosition": {
+        "x": 1255,
+        "y": 410
+      },
+      "connections": [
+        13
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_09"
+    },
+    {
+      "id": 13,
+      "name": "N\u00FAcleo de Tormenta",
+      "type": "Event",
+      "mapPosition": {
+        "x": 1360,
+        "y": 500
+      },
+      "connections": [
+        14,
+        15
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_10"
+    },
+    {
+      "id": 14,
+      "name": "Zona de Descanso",
+      "type": "Camp",
+      "mapPosition": {
+        "x": 1465,
+        "y": 590
+      },
+      "connections": [
+        16
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": null
+    },
+    {
+      "id": 15,
+      "name": "Observatorio Forestal",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 1570,
+        "y": 680
+      },
+      "connections": [
+        16
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_11"
+    },
+    {
+      "id": 16,
+      "name": "Estaci\u00F3n de Bombeo",
+      "type": "Boss",
+      "mapPosition": {
+        "x": 1675,
+        "y": 410
+      },
+      "connections": [
+        17
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_12"
+    },
+    {
+      "id": 17,
+      "name": "Guarida de la Tormenta",
+      "type": "Bonus",
+      "mapPosition": {
+        "x": 1780,
+        "y": 500
+      },
+      "connections": [
+        18,
+        19
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_13"
+    },
+    {
+      "id": 18,
+      "name": "Taller de Varela",
+      "type": "Shop",
+      "mapPosition": {
+        "x": 1885,
+        "y": 590
+      },
+      "connections": [
+        20
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": null
+    },
+    {
+      "id": 19,
+      "name": "Colonia Silenciosa",
+      "type": "Event",
+      "mapPosition": {
+        "x": 1990,
+        "y": 680
+      },
+      "connections": [
+        20
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_14"
+    },
+    {
+      "id": 20,
+      "name": "Acceso al Anillo",
+      "type": "Battle",
+      "mapPosition": {
+        "x": 2095,
+        "y": 410
+      },
+      "connections": [
+        21,
+        22
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_15"
+    },
+    {
+      "id": 21,
+      "name": "Plataforma de Prueba",
+      "type": "Boss",
+      "mapPosition": {
+        "x": 2200,
+        "y": 500
+      },
+      "connections": [
+        23
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_16"
+    },
+    {
+      "id": 22,
+      "name": "C\u00E1mara de Contenci\u00F3n",
+      "type": "Camp",
+      "mapPosition": {
+        "x": 2305,
+        "y": 590
+      },
+      "connections": [
+        23
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_17"
+    },
+    {
+      "id": 23,
+      "name": "Estaci\u00F3n de Evacuaci\u00F3n",
+      "type": "Breach",
+      "mapPosition": {
+        "x": 2410,
+        "y": 680
+      },
+      "connections": [
+        24
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_18"
+    },
+    {
+      "id": 24,
+      "name": "Plataforma Exterior",
+      "type": "Breach",
+      "mapPosition": {
+        "x": 2515,
+        "y": 410
+      },
+      "connections": [
+        25
+      ],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_19"
+    },
+    {
+      "id": 25,
+      "name": "C\u00E1mara Final",
+      "type": "Boss",
+      "mapPosition": {
+        "x": 2620,
+        "y": 500
+      },
+      "connections": [],
+      "isUnlocked": false,
+      "isCompleted": false,
+      "missionId": "mission_20"
+    }
+  ],
+  "version": "1.0.0",
+  "totalMissions": 20,
+  "missions": [
+    {
+      "id": 0,
+      "missionId": "mission_01",
+      "name": "Primer Contacto",
+      "description": "La se\u00F1al viene del puesto de la ruta. Encontr\u00E1 la baliza y revis\u00E1 si queda alguien con vida.",
+      "type": "story",
+      "mapScene": "",
+      "difficulty": 1,
+      "waveCount": 2,
+      "enemyTypes": [
+        "predator_basic"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [],
+      "reward": "mission_01_rewards",
+      "campaignNode": "2",
+      "mapX": 205,
+      "mapY": 590,
+      "isCompleted": false,
+      "isUnlocked": true,
+      "enemyCount": 4,
+      "dialogueId": "dialogue_mission_01",
+      "biome": "pampa_mutada",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "radio_beacon",
+          "isOptional": false,
+          "id": "obj_01_primary",
+          "type": "reach"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_01_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [],
+      "rewards": {
+        "currency": 105,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 415,
+        "dnaSamples": 0,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "Primer Contacto",
+      "mapPosition": {
+        "y": 590,
+        "x": 205
+      },
+      "missionType": "Tutorial",
+      "schemaVersion": 1,
+      "weather": "clear",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 1,
+      "missionId": "mission_02",
+      "name": "La Ruta Cortada",
+      "description": "Un convoy qued\u00F3 atrapado entre dos cortes de ruta. Elimin\u00E1 la amenaza y manten\u00E9 abierto el corredor.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 1,
+      "waveCount": 2,
+      "enemyTypes": [
+        "predator_basic",
+        "predator_hunter"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_01"
+      ],
+      "reward": "mission_02_rewards",
+      "campaignNode": "3",
+      "mapX": 310,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": true,
+      "enemyCount": 10,
+      "dialogueId": "dialogue_mission_02",
+      "biome": "pampa_mutada",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 8,
+          "target": "predator_basic",
+          "isOptional": false,
+          "id": "obj_02_primary",
+          "type": "kill"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_02_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_01"
+      ],
+      "rewards": {
+        "currency": 130,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 530,
+        "dnaSamples": 0,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "La Ruta Cortada",
+      "mapPosition": {
+        "y": 680,
+        "x": 310
+      },
+      "missionType": "Battle",
+      "schemaVersion": 1,
+      "weather": "windy",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 2,
+      "missionId": "mission_03",
+      "name": "Ecos del Monte",
+      "description": "Dos repetidores pueden devolver la comunicaci\u00F3n al valle. En el bosque los ecos llegan antes que los sonidos.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 1,
+      "waveCount": 2,
+      "enemyTypes": [
+        "spore_crawler",
+        "spore_spitter"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_02"
+      ],
+      "reward": "mission_03_rewards",
+      "campaignNode": "4",
+      "mapX": 415,
+      "mapY": 410,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 13,
+      "dialogueId": "dialogue_mission_03",
+      "biome": "bosque_ciego",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 2,
+          "target": "relay_towers",
+          "isOptional": false,
+          "id": "obj_03_primary",
+          "type": "activate"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_03_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_02"
+      ],
+      "rewards": {
+        "currency": 155,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 645,
+        "dnaSamples": 0,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "Ecos del Monte",
+      "mapPosition": {
+        "y": 410,
+        "x": 415
+      },
+      "missionType": "Battle",
+      "schemaVersion": 1,
+      "weather": "fog",
+      "anomalies": [
+        "spore_haze"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 3,
+      "missionId": "mission_04",
+      "name": "El Guardi\u00E1n del Puente",
+      "description": "El \u00FAnico puente hacia la costa est\u00E1 bloqueado por una criatura que atrae a los depredadores.",
+      "type": "boss",
+      "mapScene": "",
+      "difficulty": 1,
+      "waveCount": 2,
+      "enemyTypes": [
+        "predator_hunter",
+        "rift_brute"
+      ],
+      "bossId": "boss_warden",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_03"
+      ],
+      "reward": "mission_04_rewards",
+      "campaignNode": "5",
+      "mapX": 520,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 7,
+      "dialogueId": "dialogue_mission_04",
+      "biome": "costa_hundida",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "boss_warden",
+          "isOptional": false,
+          "id": "obj_04_primary",
+          "type": "defeat"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_04_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_03"
+      ],
+      "rewards": {
+        "currency": 180,
+        "rarities": 1,
+        "survivors": 0,
+        "points": 760,
+        "dnaSamples": 0,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "El Guardi\u00E1n del Puente",
+      "mapPosition": {
+        "y": 500,
+        "x": 520
+      },
+      "missionType": "Boss",
+      "schemaVersion": 1,
+      "weather": "rain",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 4,
+      "missionId": "mission_05",
+      "name": "Refugio de Ceniza",
+      "description": "El humo cubre un refugio improvisado. Encontr\u00E1 a sus habitantes y escoltalos hasta la zona segura.",
+      "type": "hub",
+      "mapScene": "",
+      "difficulty": 2,
+      "waveCount": 2,
+      "enemyTypes": [
+        "spore_crawler"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_04"
+      ],
+      "reward": "mission_05_rewards",
+      "campaignNode": "7",
+      "mapX": 730,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 5,
+      "dialogueId": "dialogue_mission_05",
+      "biome": "ciudad_ceniza",
+      "timeOfDay": "evening",
+      "objectives": [
+        {
+          "count": 5,
+          "target": "survivors",
+          "isOptional": false,
+          "id": "obj_05_primary",
+          "type": "rescue"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_05_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_04"
+      ],
+      "rewards": {
+        "currency": 205,
+        "rarities": 0,
+        "survivors": 5,
+        "points": 875,
+        "dnaSamples": 1,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "Refugio de Ceniza",
+      "mapPosition": {
+        "y": 680,
+        "x": 730
+      },
+      "missionType": "Camp",
+      "schemaVersion": 1,
+      "weather": "ashfall",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 5,
+      "missionId": "mission_06",
+      "name": "Una Mano Amiga",
+      "description": "Una m\u00E9dica qued\u00F3 aislada en la cl\u00EDnica. Recuper\u00E1 los medicamentos y guiala a la salida.",
+      "type": "story",
+      "mapScene": "",
+      "difficulty": 2,
+      "waveCount": 2,
+      "enemyTypes": [
+        "predator_basic",
+        "void_howler"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_05"
+      ],
+      "reward": "mission_06_rewards",
+      "campaignNode": "9",
+      "mapX": 940,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 8,
+      "dialogueId": "dialogue_mission_06",
+      "biome": "ciudad_ceniza",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 3,
+          "target": "medical_cache",
+          "isOptional": false,
+          "id": "obj_06_primary",
+          "type": "recover"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_06_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_05"
+      ],
+      "rewards": {
+        "currency": 230,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 990,
+        "dnaSamples": 1,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "Una Mano Amiga",
+      "mapPosition": {
+        "y": 500,
+        "x": 940
+      },
+      "missionType": "Event",
+      "schemaVersion": 1,
+      "weather": "clear",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 6,
+      "missionId": "mission_07",
+      "name": "Mercado de Chatarra",
+      "description": "Una caravana neutral ofrece repuestos en un cruce protegido. Asegur\u00E1 el per\u00EDmetro y negoci\u00E1.",
+      "type": "hub",
+      "mapScene": "",
+      "difficulty": 2,
+      "waveCount": 2,
+      "enemyTypes": [],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_06"
+      ],
+      "reward": "mission_07_rewards",
+      "campaignNode": "10",
+      "mapX": 1045,
+      "mapY": 590,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 0,
+      "dialogueId": "dialogue_mission_07",
+      "biome": "pampa_mutada",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "camp_trader",
+          "isOptional": false,
+          "id": "obj_07_primary",
+          "type": "trade"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_07_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_06"
+      ],
+      "rewards": {
+        "currency": 255,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 1105,
+        "dnaSamples": 1,
+        "items": [
+          "ammo_basic"
+        ]
+      },
+      "missionName": "Mercado de Chatarra",
+      "mapPosition": {
+        "y": 590,
+        "x": 1045
+      },
+      "missionType": "Shop",
+      "schemaVersion": 1,
+      "weather": "clear",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 7,
+      "missionId": "mission_08",
+      "name": "La Brecha Menor",
+      "description": "Una brecha se abre sobre el rompeolas. Instal\u00E1 tres anclas antes de que el pulso alcance el puerto.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 2,
+      "waveCount": 2,
+      "enemyTypes": [
+        "rift_stalker",
+        "rift_brute"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_07"
+      ],
+      "reward": "mission_08_rewards",
+      "campaignNode": "11",
+      "mapX": 1150,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 16,
+      "dialogueId": "dialogue_mission_08",
+      "biome": "costa_hundida",
+      "timeOfDay": "dusk",
+      "objectives": [
+        {
+          "count": 3,
+          "target": "rift_anchors",
+          "isOptional": false,
+          "id": "obj_08_primary",
+          "type": "stabilize"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_08_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_07"
+      ],
+      "rewards": {
+        "currency": 280,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 1220,
+        "dnaSamples": 1,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "La Brecha Menor",
+      "mapPosition": {
+        "y": 680,
+        "x": 1150
+      },
+      "missionType": "Breach",
+      "schemaVersion": 1,
+      "weather": "storm",
+      "anomalies": [
+        "rift_pulse",
+        "gravity_shear"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 8,
+      "missionId": "mission_09",
+      "name": "La Voz del CERN",
+      "description": "La se\u00F1al del CERN repite una orden de evacuaci\u00F3n. Entr\u00E1 al anillo de servicio y localiz\u00E1 al emisor.",
+      "type": "boss",
+      "mapScene": "",
+      "difficulty": 3,
+      "waveCount": 2,
+      "enemyTypes": [
+        "cern_sentinel",
+        "elite_enforcer"
+      ],
+      "bossId": "boss_cern_guardian",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_08"
+      ],
+      "reward": "mission_09_rewards",
+      "campaignNode": "12",
+      "mapX": 1255,
+      "mapY": 410,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 12,
+      "dialogueId": "dialogue_mission_09",
+      "biome": "complejo_cern",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "boss_cern_guardian",
+          "isOptional": false,
+          "id": "obj_09_primary",
+          "type": "defeat"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_09_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_08"
+      ],
+      "rewards": {
+        "currency": 305,
+        "rarities": 1,
+        "survivors": 0,
+        "points": 1335,
+        "dnaSamples": 2,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "La Voz del CERN",
+      "mapPosition": {
+        "y": 410,
+        "x": 1255
+      },
+      "missionType": "Boss",
+      "schemaVersion": 1,
+      "weather": "indoor_storm",
+      "anomalies": [
+        "spatial_loop",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 9,
+      "missionId": "mission_10",
+      "name": "Se\u00F1ales de Auxilio",
+      "description": "Un equipo cient\u00EDfico transmite desde el l\u00EDmite del bosque. Respond\u00E9 antes de que la se\u00F1al se apague.",
+      "type": "story",
+      "mapScene": "",
+      "difficulty": 3,
+      "waveCount": 2,
+      "enemyTypes": [
+        "spore_spitter",
+        "rift_stalker"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_09"
+      ],
+      "reward": "mission_10_rewards",
+      "campaignNode": "13",
+      "mapX": 1360,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 11,
+      "dialogueId": "dialogue_mission_10",
+      "biome": "bosque_ciego",
+      "timeOfDay": "morning",
+      "objectives": [
+        {
+          "count": 3,
+          "target": "research_team",
+          "isOptional": false,
+          "id": "obj_10_primary",
+          "type": "rescue"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_10_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_09"
+      ],
+      "rewards": {
+        "currency": 330,
+        "rarities": 0,
+        "survivors": 3,
+        "points": 1450,
+        "dnaSamples": 2,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "Se\u00F1ales de Auxilio",
+      "mapPosition": {
+        "y": 500,
+        "x": 1360
+      },
+      "missionType": "Event",
+      "schemaVersion": 1,
+      "weather": "fog",
+      "anomalies": [
+        "spore_haze"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 10,
+      "missionId": "mission_11",
+      "name": "Cruce de Mareas",
+      "description": "La estaci\u00F3n de bombeo mantiene seca la ruta. Defend\u00E9 sus v\u00E1lvulas hasta completar el drenaje.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 3,
+      "waveCount": 3,
+      "enemyTypes": [
+        "predator_hunter",
+        "rift_brute"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": true,
+      "vehicleType": "vehicle_amphibious",
+      "unlockedBy": [
+        "mission_10"
+      ],
+      "reward": "mission_11_rewards",
+      "campaignNode": "15",
+      "mapX": 1570,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 18,
+      "dialogueId": "dialogue_mission_11",
+      "biome": "costa_hundida",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 3,
+          "target": "pump_station",
+          "isOptional": false,
+          "id": "obj_11_primary",
+          "type": "defend"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_11_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_10"
+      ],
+      "rewards": {
+        "currency": 355,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 1565,
+        "dnaSamples": 2,
+        "items": [
+          "vehicle_blueprint_amphibious"
+        ]
+      },
+      "missionName": "Cruce de Mareas",
+      "mapPosition": {
+        "y": 680,
+        "x": 1570
+      },
+      "missionType": "Battle",
+      "schemaVersion": 1,
+      "weather": "tide",
+      "anomalies": [
+        "tidal_shift"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 11,
+      "missionId": "mission_12",
+      "name": "La Madre de la Tormenta",
+      "description": "La tormenta converge sobre la presa y sigue cada se\u00F1al el\u00E9ctrica. Derrib\u00E1 a la criatura que la dirige.",
+      "type": "boss",
+      "mapScene": "",
+      "difficulty": 3,
+      "waveCount": 2,
+      "enemyTypes": [
+        "void_howler",
+        "rift_stalker"
+      ],
+      "bossId": "boss_stormmother",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_11"
+      ],
+      "reward": "mission_12_rewards",
+      "campaignNode": "16",
+      "mapX": 1675,
+      "mapY": 410,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 14,
+      "dialogueId": "dialogue_mission_12",
+      "biome": "pampa_mutada",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "boss_stormmother",
+          "isOptional": false,
+          "id": "obj_12_primary",
+          "type": "defeat"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_12_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_11"
+      ],
+      "rewards": {
+        "currency": 380,
+        "rarities": 1,
+        "survivors": 0,
+        "points": 1680,
+        "dnaSamples": 2,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "La Madre de la Tormenta",
+      "mapPosition": {
+        "y": 410,
+        "x": 1675
+      },
+      "missionType": "Boss",
+      "schemaVersion": 1,
+      "weather": "lightning",
+      "anomalies": [
+        "storm_convergence"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 12,
+      "missionId": "mission_13",
+      "name": "El Taller de Varela",
+      "description": "Los planos de la moto hover est\u00E1n en el taller de Varela. Recuperalos y prob\u00E1 el veh\u00EDculo en la salida.",
+      "type": "vehicle",
+      "mapScene": "",
+      "difficulty": 4,
+      "waveCount": 2,
+      "enemyTypes": [
+        "cern_sentinel",
+        "elite_enforcer"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": true,
+      "vehicleType": "vehicle_agile",
+      "unlockedBy": [
+        "mission_12"
+      ],
+      "reward": "mission_13_rewards",
+      "campaignNode": "17",
+      "mapX": 1780,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 9,
+      "dialogueId": "dialogue_mission_13",
+      "biome": "complejo_cern",
+      "timeOfDay": "day",
+      "objectives": [
+        {
+          "count": 2,
+          "target": "vehicle_blueprints",
+          "isOptional": false,
+          "id": "obj_13_primary",
+          "type": "recover"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_13_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_12"
+      ],
+      "rewards": {
+        "currency": 405,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 1795,
+        "dnaSamples": 3,
+        "items": [
+          "vehicle_blueprint_agile"
+        ]
+      },
+      "missionName": "El Taller de Varela",
+      "mapPosition": {
+        "y": 500,
+        "x": 1780
+      },
+      "missionType": "Bonus",
+      "schemaVersion": 1,
+      "weather": "clear",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 13,
+      "missionId": "mission_14",
+      "name": "La Colonia Silenciosa",
+      "description": "La colonia dej\u00F3 de responder. Revis\u00E1 las casas marcadas y busc\u00E1 se\u00F1ales de evacuaci\u00F3n.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 4,
+      "waveCount": 3,
+      "enemyTypes": [
+        "spore_crawler",
+        "spore_spitter",
+        "void_howler"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_13"
+      ],
+      "reward": "mission_14_rewards",
+      "campaignNode": "19",
+      "mapX": 1990,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 20,
+      "dialogueId": "dialogue_mission_14",
+      "biome": "ciudad_ceniza",
+      "timeOfDay": "evening",
+      "objectives": [
+        {
+          "count": 4,
+          "target": "safe_houses",
+          "isOptional": false,
+          "id": "obj_14_primary",
+          "type": "search"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_14_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_13"
+      ],
+      "rewards": {
+        "currency": 430,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 1910,
+        "dnaSamples": 3,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "La Colonia Silenciosa",
+      "mapPosition": {
+        "y": 680,
+        "x": 1990
+      },
+      "missionType": "Battle",
+      "schemaVersion": 1,
+      "weather": "ashfall",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 14,
+      "missionId": "mission_15",
+      "name": "Asalto al Anillo",
+      "description": "Cuatro rel\u00E9s mantienen abierto el anillo. Desactiv\u00E1 la contenci\u00F3n y abr\u00ED una ventana para el equipo t\u00E9cnico.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 4,
+      "waveCount": 3,
+      "enemyTypes": [
+        "cern_sentinel",
+        "rift_brute",
+        "elite_enforcer"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_14"
+      ],
+      "reward": "mission_15_rewards",
+      "campaignNode": "20",
+      "mapX": 2095,
+      "mapY": 410,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 22,
+      "dialogueId": "dialogue_mission_15",
+      "biome": "complejo_cern",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 4,
+          "target": "containment_relays",
+          "isOptional": false,
+          "id": "obj_15_primary",
+          "type": "disable"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_15_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_14"
+      ],
+      "rewards": {
+        "currency": 455,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 2025,
+        "dnaSamples": 3,
+        "items": [
+          "medkit_small"
+        ]
+      },
+      "missionName": "Asalto al Anillo",
+      "mapPosition": {
+        "y": 410,
+        "x": 2095
+      },
+      "missionType": "Breach",
+      "schemaVersion": 1,
+      "weather": "indoor_storm",
+      "anomalies": [
+        "spatial_loop",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 15,
+      "missionId": "mission_16",
+      "name": "La Arquitecta",
+      "description": "La directora Varela sigue dentro de la c\u00E1mara. Su armadura est\u00E1 conectada a la brecha; separala del n\u00FAcleo.",
+      "type": "boss",
+      "mapScene": "",
+      "difficulty": 4,
+      "waveCount": 2,
+      "enemyTypes": [
+        "elite_enforcer",
+        "cern_sentinel"
+      ],
+      "bossId": "boss_architect",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_15"
+      ],
+      "reward": "mission_16_rewards",
+      "campaignNode": "21",
+      "mapX": 2200,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 16,
+      "dialogueId": "dialogue_mission_16",
+      "biome": "complejo_cern",
+      "timeOfDay": "night",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "boss_architect",
+          "isOptional": false,
+          "id": "obj_16_primary",
+          "type": "defeat"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_16_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_15"
+      ],
+      "rewards": {
+        "currency": 480,
+        "rarities": 1,
+        "survivors": 0,
+        "points": 2140,
+        "dnaSamples": 3,
+        "items": [
+          "rift_cell"
+        ]
+      },
+      "missionName": "La Arquitecta",
+      "mapPosition": {
+        "y": 500,
+        "x": 2200
+      },
+      "missionType": "Boss",
+      "schemaVersion": 1,
+      "weather": "indoor_storm",
+      "anomalies": [
+        "spatial_loop",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 16,
+      "missionId": "mission_17",
+      "name": "Evacuaci\u00F3n del Valle",
+      "description": "La brecha atrajo criaturas al valle. Escolt\u00E1 el convoy hasta la estaci\u00F3n de radio.",
+      "type": "hub",
+      "mapScene": "",
+      "difficulty": 5,
+      "waveCount": 3,
+      "enemyTypes": [
+        "predator_hunter",
+        "rift_stalker"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_16"
+      ],
+      "reward": "mission_17_rewards",
+      "campaignNode": "22",
+      "mapX": 2305,
+      "mapY": 590,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 18,
+      "dialogueId": "dialogue_mission_17",
+      "biome": "pampa_mutada",
+      "timeOfDay": "dawn",
+      "objectives": [
+        {
+          "count": 6,
+          "target": "evacuation_convoy",
+          "isOptional": false,
+          "id": "obj_17_primary",
+          "type": "escort"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_17_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_16"
+      ],
+      "rewards": {
+        "currency": 505,
+        "rarities": 0,
+        "survivors": 6,
+        "points": 2255,
+        "dnaSamples": 4,
+        "items": [
+          "rift_cell"
+        ]
+      },
+      "missionName": "Evacuaci\u00F3n del Valle",
+      "mapPosition": {
+        "y": 590,
+        "x": 2305
+      },
+      "missionType": "Camp",
+      "schemaVersion": 1,
+      "weather": "windy",
+      "anomalies": [],
+      "isSecondary": false
+    },
+    {
+      "id": 17,
+      "missionId": "mission_18",
+      "name": "La \u00DAltima Brecha",
+      "description": "El veh\u00EDculo interdimensional puede alcanzar el centro de la brecha. Instal\u00E1 cargas mientras el piloto mantiene posici\u00F3n.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 5,
+      "waveCount": 3,
+      "enemyTypes": [
+        "rift_brute",
+        "void_howler",
+        "elite_enforcer"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": true,
+      "vehicleType": "vehicle_interdimensional",
+      "unlockedBy": [
+        "mission_17"
+      ],
+      "reward": "mission_18_rewards",
+      "campaignNode": "23",
+      "mapX": 2410,
+      "mapY": 680,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 24,
+      "dialogueId": "dialogue_mission_18",
+      "biome": "complejo_cern",
+      "timeOfDay": "dawn",
+      "objectives": [
+        {
+          "count": 3,
+          "target": "stabilizer_charges",
+          "isOptional": false,
+          "id": "obj_18_primary",
+          "type": "plant"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_18_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_17"
+      ],
+      "rewards": {
+        "currency": 530,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 2370,
+        "dnaSamples": 4,
+        "items": [
+          "rift_cell",
+          "phase_shield"
+        ]
+      },
+      "missionName": "La \u00DAltima Brecha",
+      "mapPosition": {
+        "y": 680,
+        "x": 2410
+      },
+      "missionType": "Breach",
+      "schemaVersion": 1,
+      "weather": "rift_storm",
+      "anomalies": [
+        "time_dilation",
+        "gravity_shear",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 18,
+      "missionId": "mission_19",
+      "name": "La Plataforma Exterior",
+      "description": "El equipo t\u00E9cnico necesita cuatro conductos para canalizar el cierre. Manten\u00E9 despejada la plataforma exterior.",
+      "type": "combat",
+      "mapScene": "",
+      "difficulty": 5,
+      "waveCount": 4,
+      "enemyTypes": [
+        "rift_stalker",
+        "rift_brute",
+        "cern_sentinel"
+      ],
+      "bossId": "",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_18"
+      ],
+      "reward": "mission_19_rewards",
+      "campaignNode": "24",
+      "mapX": 2515,
+      "mapY": 410,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 26,
+      "dialogueId": "dialogue_mission_19",
+      "biome": "complejo_cern",
+      "timeOfDay": "dawn",
+      "objectives": [
+        {
+          "count": 4,
+          "target": "phase_conduits",
+          "isOptional": false,
+          "id": "obj_19_primary",
+          "type": "activate"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_19_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_18"
+      ],
+      "rewards": {
+        "currency": 555,
+        "rarities": 0,
+        "survivors": 0,
+        "points": 2485,
+        "dnaSamples": 4,
+        "items": [
+          "rift_cell"
+        ]
+      },
+      "missionName": "La Plataforma Exterior",
+      "mapPosition": {
+        "y": 410,
+        "x": 2515
+      },
+      "missionType": "Breach",
+      "schemaVersion": 1,
+      "weather": "rift_storm",
+      "anomalies": [
+        "time_dilation",
+        "gravity_shear",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    },
+    {
+      "id": 19,
+      "missionId": "mission_20",
+      "name": "Cierre del CERN",
+      "description": "La brecha colapsa sobre la c\u00E1mara. Proteg\u00E9 al equipo hasta que Varela active el cierre manual.",
+      "type": "boss",
+      "mapScene": "",
+      "difficulty": 5,
+      "waveCount": 3,
+      "enemyTypes": [
+        "rift_stalker",
+        "rift_brute",
+        "void_howler"
+      ],
+      "bossId": "boss_singularity",
+      "hasVehicleBonus": false,
+      "vehicleType": "",
+      "unlockedBy": [
+        "mission_19"
+      ],
+      "reward": "mission_20_rewards",
+      "campaignNode": "25",
+      "mapX": 2620,
+      "mapY": 500,
+      "isCompleted": false,
+      "isUnlocked": false,
+      "enemyCount": 20,
+      "dialogueId": "dialogue_mission_20",
+      "biome": "complejo_cern",
+      "timeOfDay": "dawn",
+      "objectives": [
+        {
+          "count": 1,
+          "target": "boss_singularity",
+          "isOptional": false,
+          "id": "obj_20_primary",
+          "type": "defeat"
+        },
+        {
+          "count": 1,
+          "target": "squad",
+          "isOptional": true,
+          "id": "obj_20_extract",
+          "type": "extract"
+        }
+      ],
+      "prerequisites": [
+        "mission_19"
+      ],
+      "rewards": {
+        "currency": 580,
+        "rarities": 1,
+        "survivors": 0,
+        "points": 2600,
+        "dnaSamples": 4,
+        "items": [
+          "rift_cell"
+        ]
+      },
+      "missionName": "Cierre del CERN",
+      "mapPosition": {
+        "y": 500,
+        "x": 2620
+      },
+      "missionType": "Boss",
+      "schemaVersion": 1,
+      "weather": "rift_storm",
+      "anomalies": [
+        "time_dilation",
+        "gravity_shear",
+        "rift_pulse"
+      ],
+      "isSecondary": false
+    }
+  ]
 }

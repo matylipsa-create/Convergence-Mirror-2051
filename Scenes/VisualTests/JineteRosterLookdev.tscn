@@ -1,0 +1,108 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/Nightmare.tscn" id="1_nightmare"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/TheReaper.tscn" id="2_reaper"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederBrunette.tscn" id="3_brunette"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederBlonde.tscn" id="4_blonde"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/BreederRedhead.tscn" id="5_redhead"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/Omnios.tscn" id="6_omnios"]
+
+[sub_resource type="Environment" id="Environment_roster"]
+background_mode = 1
+background_color = Color(0.018, 0.014, 0.028, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.24, 0.22, 0.29, 1)
+ambient_light_energy = 0.48
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.11, 0.045, 0.075, 1)
+fog_light_energy = 0.35
+fog_density = 0.004
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_roster"]
+size = Vector3(42, 1, 18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_roster"]
+size = Vector3(42, 1, 18)
+
+[sub_resource type="StandardMaterial3D" id="Material3D_roster_floor"]
+albedo_color = Color(0.055, 0.047, 0.068, 1)
+metallic = 0.12
+roughness = 0.96
+
+[node name="JineteRosterLookdev" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_roster")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.76, -0.42, 0)
+light_color = Color(0.82, 0.79, 0.84, 1)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="MagentaRim" type="OmniLight3D" parent="."]
+position = Vector3(-8, 5, -3)
+light_color = Color(0.96, 0.015, 0.32, 1)
+light_energy = 2.3
+omni_range = 19.0
+
+[node name="CarmineRim" type="OmniLight3D" parent="."]
+position = Vector3(9, 4, 1)
+light_color = Color(0.93, 0.018, 0.08, 1)
+light_energy = 1.8
+omni_range = 16.0
+
+[node name="Stage" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stage"]
+shape = SubResource("BoxShape3D_roster")
+
+[node name="Floor" type="MeshInstance3D" parent="Stage"]
+mesh = SubResource("BoxMesh_roster")
+surface_material_override/0 = SubResource("Material3D_roster_floor")
+
+[node name="Nightmare" parent="." instance=ExtResource("1_nightmare")]
+position = Vector3(-13, 0, 0)
+
+[node name="TheReaper" parent="." instance=ExtResource("2_reaper")]
+position = Vector3(-7, 0, 0)
+
+[node name="BreederBrunette" parent="." instance=ExtResource("3_brunette")]
+position = Vector3(-1, 0, 0)
+
+[node name="BreederBlonde" parent="." instance=ExtResource("4_blonde")]
+position = Vector3(5, 0, 0)
+
+[node name="BreederRedhead" parent="." instance=ExtResource("5_redhead")]
+position = Vector3(11, 0, 0)
+
+[node name="Omnios" parent="." instance=ExtResource("6_omnios")]
+position = Vector3(17, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(2, 10, 29)
+rotation = Vector3(-0.27, 0, 0)
+current = true
+fov = 58.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Title" type="Label" parent="HUD"]
+offset_left = 26.0
+offset_top = 20.0
+offset_right = 900.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0.96, 0.12, 0.3, 1)
+theme_override_font_sizes/font_size = 23
+text = "GENERAL REVERSO // JINETE CAPTAINS & OMNIOS"
+
+[node name="Subtitle" type="Label" parent="HUD"]
+offset_left = 26.0
+offset_top = 58.0
+offset_right = 1240.0
+offset_bottom = 84.0
+theme_override_colors/font_color = Color(0.8, 0.77, 0.85, 1)
+theme_override_font_sizes/font_size = 15
+text = "NIGHTMARE  |  THE REAPER  |  BREEDER TRILOGY  |  OMNIOS — primitive look-dev geometry, cel + cross-hatching"
