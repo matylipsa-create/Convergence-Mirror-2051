@@ -48,12 +48,39 @@ El `EnvironmentTileSet.tres` deja configurada una capa de física 2D, pero no pu
 
 `PlayerController` aplica gravedad desde `physics/3d/default_gravity`, mueve en el plano XZ relativo a la orientación del jugador, acelera/desacelera de forma explícita y limita el salto al estado en suelo. La velocidad horizontal se aproxima por eje para evitar crear vectores/objetos temporales gestionados por C# en cada tick de física.
 
+## Look-dev cinematográfico A.E.G.I.S.
+
+`Scenes/VisualTests/AegisCinematicLookdev.tscn` es una escena autónoma para
+comprobar render, materiales, iluminación y composición sin alterar la escena de
+inicio del juego. Se ejecuta desde el editor con F6. A.E.G.I.S. usa geometría
+placeholder con `aegis_cel_shade.gdshader` y el pase de contorno existente
+`cell_shade_outline.gdshader`; Piloto y Reverso también son placeholders y deben
+reemplazarse por modelos con licencia antes de una producción final.
+
+Atajos de prueba: `C` alterna el plano de diálogo, `Escape` vuelve al plano
+general, `R` activa furia y expulsión del piloto, y `Q` avanza Punto Cero y
+reproduce una línea de Reverso en la consola. Mantén espacio en el aire para
+usar el retropropulsor, limitado por combustible. Reverso comunica `Aguja
+Carmesí`, `Mordida del Eco` y `Colapso de Punto Cero` mediante señales de
+telegraph/resultado y pulsos de luz; el piloto y A.E.G.I.S. reciben daño a
+través de `IDamageReceiver`. Los controladores están en
+`Scripts/Combat/AegisController.cs`, `Scripts/Player/PilotController.cs`,
+`Scripts/Enemies/ReversoAI.cs` y `Scripts/Visuals/DialogueCamera.cs`.
+
+El shader unifica actores en una rampa toon de dos niveles y expone la paleta
+`palette_mode` (`0`: acero industrial, `1`: carmesí). Los materiales se marcan
+locales a la escena para que el modo furia de una instancia no recoloree otras.
+Los renderers point-line existentes permanecen disponibles para modos antiguos;
+la escena de look-dev y sus personajes no los usan.
+
 ## Revisión de conformidad
 
 | Área | Estado | Nota |
 |---|---|---|
 | Carpetas de assets | Preparado | Directorios separados; no se inventan ni incluyen texturas. |
 | Paleta de arte | Guía | Requiere validación visual y de contraste con assets reales. |
+| Render cinematográfico | Prototipo listo | Look-dev 3D ejecutable por separado; sustituir los meshes placeholder para producción. |
+| Combate A.E.G.I.S./Reverso | Prototipo funcional | Furia, tres ataques con telegraph, daño, colapso y eyección tienen señales de prueba. |
 | Pixel art | Procedimiento definido | Nearest y mipmaps se verifican según tipo de nodo/material. |
 | Movimiento del jugador | Implementado | Script C# y escena Player con cápsula y cámara. |
 | Colisión del escenario | Funcional en 3D | Suelo `StaticBody3D`; todavía no hay un tileset con arte final. |

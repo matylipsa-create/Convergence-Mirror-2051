@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -21,7 +22,7 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
         _boss = GetParent() as ColossalEntity;
         if (_boss is null)
         {
-            throw new System.InvalidOperationException(
+            throw new InvalidOperationException(
                 "ColossalWeakPoint must be a direct child of ColossalEntity.");
         }
 
@@ -32,6 +33,12 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
 
     public void ApplyDamage(float amount)
     {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(amount), "Damage must be finite and non-negative.");
+        }
+
         if (_depleted || amount <= 0.0f)
         {
             return;
@@ -43,6 +50,12 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
 
     internal void ApplyDamageWithoutBossDamage(float amount)
     {
+        if (!float.IsFinite(amount) || amount < 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(amount), "Damage must be finite and non-negative.");
+        }
+
         if (_depleted || amount <= 0.0f)
         {
             return;
