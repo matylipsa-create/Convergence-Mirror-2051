@@ -20,7 +20,7 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Weak-point damage uses the highest multiplier", TestWeakPointMultipliers);
         RunTest("Player death signal is emitted only once", TestPlayerDiesOnce);
         RunTest("Mitigation item catalog loads all equipment and consumables", TestMitigationCatalog);
-        RunTest("ARS armor mitigates physical damage and activates STF at low health", TestArmorMitigationAndStf);
+        RunTest("RMM Tactical Suit mitigates physical damage and activates STF at low health", TestArmorMitigationAndStf);
         RunTest("RMM Juggernaut protects impact and resists horde knockback", TestRmmJuggernaut);
         RunTest("Blackout helmet prevents sonic sanity drain", TestSonicImmunity);
         RunTest("Food buffs expire and affect player stats", TestFoodBuffDuration);
@@ -174,7 +174,7 @@ public partial class CombatDamageTestRunner : Node
         var stats = new OperatorStats { MaxHealth = 100.0f, CurrentHealth = 100.0f };
         float impactDamage = CombatMitigationEngine.CalculateFinalDamage(
             100.0f,
-            CombatDamageTypes.Physical,
+            CombatDamageTypes.Impact,
             stats,
             juggernaut,
             new ConsumableBuffs(),

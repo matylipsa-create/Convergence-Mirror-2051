@@ -88,7 +88,7 @@
   "equipment": [
     {
       "id": "armor_ars_tactical_suit",
-      "name": "RMM Tactical Suit (Kevlar + STF + TPU)",
+      "name": "RMM Tactical Suit",
       "ballistic_protection": 0.4,
       "slash_protection": 0.4,
       "quantum_resistance": 0.0,

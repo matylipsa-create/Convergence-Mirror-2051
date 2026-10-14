@@ -40,7 +40,7 @@
     { "id": "item_quantum_stabilizer", "name": "Estabilizador Cuántico" }
   ],
   "ars_armor": [
-    { "id": "armor_ars_tactical_suit", "name": "RMM Tactical Suit (Kevlar + STF + TPU)" },
+    { "id": "armor_ars_tactical_suit", "name": "RMM Tactical Suit" },
     { "id": "helmet_blackout_sensory", "name": "Casco Aislante Sensorial Blackout" },
     { "id": "armor_rmm_juggernaut", "name": "RMM Juggernaut Class" },
     { "id": "armor_rmm_scout_flex", "name": "RMM Scout Flex" },
