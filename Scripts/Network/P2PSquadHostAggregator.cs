@@ -21,8 +21,8 @@ public partial class P2PSquadHostAggregator : Node
 	[Signal]
 	public delegate void SquadCountsChangedEventHandler(int playerCount, int squadCount);
 
-	[Export(PropertyHint.Range, "1,16,1")]
-	public int MaximumClients { get; set; } = 16;
+	[Export(PropertyHint.Range, "0,15,1")]
+	public int MaximumClients { get; set; } = 15;
 
 	private readonly Dictionary<long, StringName> _playerSquads = new();
 
@@ -42,7 +42,7 @@ public partial class P2PSquadHostAggregator : Node
 			return Reject(playerId, squadId, "Squad ID cannot be empty.");
 		}
 
-		int maximumPlayers = 1 + Mathf.Clamp(MaximumClients, 1, 16);
+		int maximumPlayers = 1 + Mathf.Clamp(MaximumClients, 0, 15);
 		if (!_playerSquads.ContainsKey(playerId) && PlayerCount >= maximumPlayers)
 		{
 			return Reject(playerId, squadId, "The host player limit has been reached.");
