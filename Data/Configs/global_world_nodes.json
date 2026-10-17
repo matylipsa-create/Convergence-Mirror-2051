@@ -1,0 +1,36 @@
+{
+  "regions": [
+    {
+      "id": "geneva_2051",
+      "name": "Ginebra Zero",
+      "weather_profile": "storm",
+      "horde_density": 0.8,
+      "breach_instability": 1.0,
+      "terrain_type": "urban_ruins"
+    },
+    {
+      "id": "mariana_trench",
+      "name": "Fosa de las Marianas",
+      "weather_profile": "rain",
+      "horde_density": 0.5,
+      "breach_instability": 0.6,
+      "terrain_type": "underwater"
+    },
+    {
+      "id": "amazon_basin",
+      "name": "Cuenca del Amazonas",
+      "weather_profile": "fog",
+      "horde_density": 0.7,
+      "breach_instability": 0.8,
+      "terrain_type": "jungle"
+    },
+    {
+      "id": "alps",
+      "name": "Alpes",
+      "weather_profile": "snow",
+      "horde_density": 0.4,
+      "breach_instability": 0.5,
+      "terrain_type": "mountains"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "game_title": "Convergence: Mirror 2051",
+  "menu_start": "Iniciar Protocolo",
+  "menu_load": "Cargar Memoria",
+  "menu_options": "Configuración del Velo",
+  "menu_credits": "Créditos",
+  "hud_health": "Integridad del Núcleo",
+  "hud_energy": "Energía QNR",
+  "hud_wave": "Oleada",
+  "hud_breach": "Brecha Dimensional",
+  "unleashed_aegis": "AEGIS Unleashed",
+  "unleashed_metalflesh": "METALFLESH Unleashed"
+}
