@@ -1,7 +1,8 @@
 # T.C.R.E.I. v19.1 — Quantum Science Systems
 ## Especificación técnica y de juego para Convergence: Mirror
 
-**Estado:** propuesta de diseño; no es una afirmación de implementación.
+**Estado:** contratos de diseño con primera tajada implementada y aún pendiente
+de validación dentro del motor; no es una afirmación de balance final.
 **Canon:** subordinado a `LORE.md` y a `CONVERGENCE_CREATIVE_DIRECTION.md`.
 **Alcance:** seis ideas del borrador v19.0, evaluación científica, contratos,
 integración, riesgos y criterios de aceptación. No fija balance final.
@@ -227,3 +228,39 @@ Una mecánica queda lista para producción solo cuando:
 - No declarar los seis sistemas “integrados” solo porque sus clases compilen.
   La integración requiere gameplay, UI/feedback, autoridad, persistencia y
   pruebas correspondientes.
+
+## 7. Estado de implementación de la primera tajada
+
+La rama ahora incluye:
+
+- `HydrodynamicMovementSystem`: fuerza de arrastre vectorial y movimiento
+  controlado con thrust limitado. A.E.G.I.S. lo usa solo si el componente está
+  configurado con densidad positiva; el valor predeterminado cero conserva la
+  locomoción existente.
+- `AntimatterEngineSystem`: reserva finita en gramos, conversión en unidades de
+  energía del juego y consumo limitado por la capacidad restante de A.E.G.I.S.
+  La escala adopta 1 unidad de juego = 10^12 J; un gramo de antimateria con un
+  gramo de materia tiene un límite ideal de aproximadamente 179.75 unidades.
+  Es una normalización ficticia, no una promesa de eficiencia de ingeniería.
+  El tanque comienza vacío; A.E.G.I.S. expone una llamada explícita de recarga
+  y generación.
+- `MHDShieldSystem`: absorción parcial gobernada simultáneamente por integridad
+  y energía; integrado en el punto de daño de A.E.G.I.S. El escudo empieza
+  apagado y debe activarse explícitamente.
+- `NegentropySTFSystem`: estado de activación/expiración extraído y reutilizado
+  por `EquipmentItem`; `CombatMitigationEngine` conserva la autoridad de aplicar
+  la mitigación, sin crear una segunda capa independiente de STF.
+- `ZeroPointEnergySystem`: fuente opcional que genera energía limitada por
+  delta y capacidad. A.E.G.I.S. la consulta en física, pero el recurso empieza
+  deshabilitado y con tasa cero. No implementa extracción física del vacío ni
+  una mecánica de colapso sin diseño aprobado.
+- `KleinSpaceBreachSystem`: anclas emparejadas, expiración con tiempo de física
+  y consulta de colisión para el volumen de llegada. Solo el host puede abrir,
+  cerrar o usar el portal en una partida de red; hace falta integrar la
+  replicación antes de usarlo en un modo multijugador completo.
+
+`Tests/QuantumSystemsTestRunner.tscn` cubre contratos y regresiones de los seis
+conceptos, incluida una llegada obstruida. El build de C# valida compilación,
+pero **no** valida que las consultas físicas, las escenas, la integración
+visual/sonora ni la replicación se comporten correctamente en ejecución. Las
+tasas, costes y acceso a estos prototipos continúan sin balance aprobado.

@@ -1,9 +1,11 @@
 using System;
 using Godot;
+using ConquerOfDarkness;
 using ConquerOfDarkness.Data;
 using ConquerOfDarkness.Equipment;
 using Sinerys.Systems;
 using Sinerys.Vision.Core;
+using ConquerOfDarkness.Physics;
 
 namespace Sinerys.Combat;
 
@@ -49,6 +51,10 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
     private AegisCoreSystem? _coreSystem;
     private AegisCustomizationManager? _customizationManager;
     private AegisUnleashedSystem? _unleashed;
+    private HydrodynamicMovementSystem? _hydrodynamics;
+    private AntimatterEngineSystem? _antimatterEngine;
+    private MHDShieldSystem? _mhdShield;
+    private ZeroPointEnergySystem? _zeroPointEnergy;
     private InputManager? _inputManager;
     private Node3D? _nearestEnemy;
     private float _gravity;
@@ -56,6 +62,19 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
     private float _enemyRefreshRemaining;
     private bool _isRampage;
     private bool _isDefeated;
+    private const float MaximumEnergy = 1000.0f;
+
+    [Export]
+    public NodePath HydrodynamicSystemPath { get; set; } = new("HydrodynamicMovementSystem");
+
+    [Export]
+    public NodePath AntimatterEnginePath { get; set; } = new("AntimatterEngineSystem");
+
+    [Export]
+    public NodePath MhdShieldPath { get; set; } = new("MHDShieldSystem");
+
+    [Export]
+    public NodePath ZeroPointEnergyPath { get; set; } = new("ZeroPointEnergySystem");
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
@@ -64,8 +83,10 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
     {
         if (!float.IsFinite(MaxHp) || MaxHp <= 0.0f)
             throw new InvalidOperationException($"{nameof(MaxHp)} must be a finite positive value.");
-        if (!float.IsFinite(CurrentHp) || !float.IsFinite(Energy) || Energy < 0.0f)
-            throw new InvalidOperationException("A.E.G.I.S. health and energy must be finite and energy non-negative.");
+        if (!float.IsFinite(CurrentHp) || !float.IsFinite(Energy) ||
+            Energy < 0.0f || Energy > MaximumEnergy)
+            throw new InvalidOperationException(
+                $"A.E.G.I.S. energy must be finite and between 0 and {MaximumEnergy}.");
         if (!float.IsFinite(Speed) || Speed < 0.0f ||
             !float.IsFinite(RampageSpeed) || RampageSpeed < 0.0f)
         {
@@ -102,6 +123,37 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             AddChild(_unleashed);
         }
 
+        _hydrodynamics = GetNodeOrNull<HydrodynamicMovementSystem>(HydrodynamicSystemPath);
+        if (_hydrodynamics is null)
+        {
+            _hydrodynamics = new HydrodynamicMovementSystem
+            {
+                Name = "HydrodynamicMovementSystem"
+            };
+            AddChild(_hydrodynamics);
+        }
+
+        _antimatterEngine = GetNodeOrNull<AntimatterEngineSystem>(AntimatterEnginePath);
+        if (_antimatterEngine is null)
+        {
+            _antimatterEngine = new AntimatterEngineSystem { Name = "AntimatterEngineSystem" };
+            AddChild(_antimatterEngine);
+        }
+
+        _mhdShield = GetNodeOrNull<MHDShieldSystem>(MhdShieldPath);
+        if (_mhdShield is null)
+        {
+            _mhdShield = new MHDShieldSystem { Name = "MHDShieldSystem" };
+            AddChild(_mhdShield);
+        }
+
+        _zeroPointEnergy = GetNodeOrNull<ZeroPointEnergySystem>(ZeroPointEnergyPath);
+        if (_zeroPointEnergy is null)
+        {
+            _zeroPointEnergy = new ZeroPointEnergySystem { Name = "ZeroPointEnergySystem" };
+            AddChild(_zeroPointEnergy);
+        }
+
         _inputManager = GetNodeOrNull<InputManager>("/root/InputManager");
         if (_inputManager is not null)
             _inputManager.AegisUnleashedRequested += OnAegisUnleashedRequested;
@@ -128,10 +180,32 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         float moveSpeed = (_isRampage ? RampageSpeed : Speed) *
             (_coreSystem?.CurrentProfile.MobilityMultiplier ?? 1.0f) *
             (_unleashed?.MovementMultiplier ?? 1.0f);
-        currentVelocity.X = direction.X * moveSpeed;
-        currentVelocity.Z = direction.Z * moveSpeed;
+        Vector3 desiredHorizontalVelocity = direction * moveSpeed;
+        if (_hydrodynamics is { MediumDensity: > 0.0f })
+        {
+            Vector3 horizontalVelocity = new(currentVelocity.X, 0.0f, currentVelocity.Z);
+            Vector3 nextHorizontalVelocity = _hydrodynamics.MoveTowardVelocity(
+                horizontalVelocity,
+                desiredHorizontalVelocity,
+                dt);
+            currentVelocity.X = nextHorizontalVelocity.X;
+            currentVelocity.Z = nextHorizontalVelocity.Z;
+        }
+        else
+        {
+            currentVelocity.X = desiredHorizontalVelocity.X;
+            currentVelocity.Z = desiredHorizontalVelocity.Z;
+        }
+
         Velocity = currentVelocity;
         MoveAndSlide();
+
+        if (!_isDefeated && !_isRampage && _zeroPointEnergy is { IsEnabled: true })
+        {
+            Energy = Mathf.Min(
+                MaximumEnergy,
+                Energy + _zeroPointEnergy.GenerateEnergy(dt, MaximumEnergy - Energy));
+        }
 
         if (_isRampage)
         {
@@ -152,6 +226,17 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         float adjustedDamage = amount *
             (_unleashed?.IncomingDamageMultiplier ?? 1.0f) /
             defenseMultiplier;
+        if (_mhdShield is not null &&
+            _mhdShield.TryAbsorb(
+                adjustedDamage,
+                Energy,
+                out float remainingDamage,
+                out float energyConsumed))
+        {
+            Energy = Mathf.Max(0.0f, Energy - energyConsumed);
+            adjustedDamage = remainingDamage;
+        }
+
         CurrentHp = Mathf.Max(0.0f, CurrentHp - adjustedDamage);
         if (CurrentHp <= 0.0f)
         {
@@ -224,6 +309,48 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             return false;
 
         Energy -= unleashed.ActivationEnergyCost;
+        return true;
+    }
+
+    public bool TryActivateMhdShield() =>
+        !_isDefeated && !_isRampage && Energy > 0.0f && (_mhdShield ??
+            throw new InvalidOperationException("A.E.G.I.S. MHD shield is not initialized."))
+            .TryActivate();
+
+    public void DeactivateMhdShield() =>
+        (_mhdShield ??
+            throw new InvalidOperationException("A.E.G.I.S. MHD shield is not initialized."))
+            .Deactivate();
+
+    public float RefuelAntimatter(float requestedGrams)
+    {
+        if (P2PNetworkManager.Instance is { IsNetworkActive: true, IsHost: false })
+            return 0.0f;
+
+        AntimatterEngineSystem engine = _antimatterEngine ??
+            throw new InvalidOperationException("A.E.G.I.S. antimatter engine is not initialized.");
+        return engine.Refuel(requestedGrams);
+    }
+
+    public bool TryGenerateEnergyFromAntimatter(float requestedGrams)
+    {
+        if (_isDefeated ||
+            P2PNetworkManager.Instance is { IsNetworkActive: true, IsHost: false })
+        {
+            return false;
+        }
+
+        AntimatterEngineSystem engine = _antimatterEngine ??
+            throw new InvalidOperationException("A.E.G.I.S. antimatter engine is not initialized.");
+        if (!engine.TryGenerateEnergy(
+                requestedGrams,
+                MaximumEnergy - Energy,
+                out float generatedEnergy))
+        {
+            return false;
+        }
+
+        Energy = Mathf.Min(MaximumEnergy, Energy + generatedEnergy);
         return true;
     }
 
