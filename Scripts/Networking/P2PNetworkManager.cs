@@ -14,7 +14,8 @@ public partial class P2PNetworkManager : Node
 	private const int MaximumCampaignStateBytes = 64 * 1024;
 	private const float MaximumValidatedSpeed = 60.0f;
 	private const float PositionTolerance = 3.0f;
-	public const int HostMaximumClients = 16;
+	public const int MaximumParticipants = 16;
+	public const int HostMaximumClients = MaximumParticipants - 1;
 
 	[Signal]
 	public delegate void ConnectionStateChangedEventHandler(bool connected);
@@ -63,6 +64,7 @@ public partial class P2PNetworkManager : Node
 	private readonly RpcRejectionTracker _rejectionTracker = new();
 	private readonly CircuitBreaker _rpcCircuitBreaker = new("p2p-rpc-send");
 	private bool _rpcCircuitOpenReported;
+	private bool _cleanupCompleted = true;
 
 	public static P2PNetworkManager? Instance => _instance;
 	public bool IsHost => IsNetworkActive && Multiplayer.IsServer();
@@ -104,6 +106,7 @@ public partial class P2PNetworkManager : Node
 			_instance = null;
 		}
 
+		CloseAndClearNetworkState();
 		LastAcceptedPositions.Clear();
 		LastAcceptedGameTimes.Clear();
 		LastSequences.Clear();
@@ -133,6 +136,7 @@ public partial class P2PNetworkManager : Node
 		}
 
 		Multiplayer.MultiplayerPeer = _enetPeer;
+		_cleanupCompleted = false;
 		EmitSignal(SignalName.ConnectionStateChanged, true);
 		return Error.Ok;
 	}
@@ -160,12 +164,15 @@ public partial class P2PNetworkManager : Node
 		}
 
 		Multiplayer.MultiplayerPeer = _enetPeer;
+		_cleanupCompleted = false;
 		return Error.Ok;
 	}
 
 	public void DisconnectPeer()
 	{
-		CloseAndClearNetworkState();
+		if (!CloseAndClearNetworkState())
+			return;
+
 		EmitSignal(SignalName.ConnectionStateChanged, false);
 		EmitSignal(SignalName.NetworkCleaned);
 	}
@@ -441,20 +448,27 @@ public partial class P2PNetworkManager : Node
 	{
 		EmitSignal(SignalName.ConnectionStateChanged, false);
 		EmitSignal(SignalName.NetworkError, "Connection to the host failed.");
-		CloseAndClearNetworkState();
-		EmitSignal(SignalName.NetworkCleaned);
+		if (CloseAndClearNetworkState())
+			EmitSignal(SignalName.NetworkCleaned);
 	}
 
 	private void OnServerDisconnected()
 	{
 		EmitSignal(SignalName.ConnectionStateChanged, false);
 		EmitSignal(SignalName.NetworkError, "Disconnected from the host.");
-		CloseAndClearNetworkState();
-		EmitSignal(SignalName.NetworkCleaned);
+		if (CloseAndClearNetworkState())
+			EmitSignal(SignalName.NetworkCleaned);
 	}
 
-	private void CloseAndClearNetworkState()
+	private bool CloseAndClearNetworkState()
 	{
+		bool hadNetworkState = !_cleanupCompleted ||
+			IsNetworkActive ||
+			_enetPeer is not null ||
+			_remotePlayers.Count > 0;
+		if (!hadNetworkState)
+			return false;
+
 		if (IsNetworkActive)
 		{
 			Multiplayer.MultiplayerPeer.Close();
@@ -480,6 +494,8 @@ public partial class P2PNetworkManager : Node
 		_lastShotGameTimes.Clear();
 		_rejectionTracker.Clear();
 		ClearRemotePlayers();
+		_cleanupCompleted = true;
+		return true;
 	}
 
 	private void RegisterRejectedRpc(long peerId)
