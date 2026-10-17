@@ -40,19 +40,58 @@ public sealed class WorldStateLedger
     [JsonPropertyName("resolved_sub_breaches")]
     public List<string> ResolvedSubBreaches { get; set; } = new();
 
+    [JsonPropertyName("resolved_breaches")]
+    public List<string> ResolvedBreaches { get; set; } = new();
+
     [JsonPropertyName("shelter_inventory")]
     public Dictionary<string, int> ShelterInventory { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public static WorldStateLedger Load()
     {
-        string path = GodotFileAccess.FileExists(UserPath) ? UserPath : TemplatePath;
-        WorldStateLedger? ledger = JsonDataLoader.Deserialize<WorldStateLedger>(path, JsonOptions);
-        if (ledger is null)
-            throw new InvalidDataException($"World state ledger '{path}' is empty.");
+        return LoadRecoverable(UserPath, TemplatePath);
+    }
 
-        ledger.Validate();
-        GD.Print($"[WorldStateLedger] Loaded state from '{path}'.");
-        return ledger;
+    internal static WorldStateLedger LoadRecoverable(string userPath, string templatePath)
+    {
+        string[] candidates = { userPath, $"{userPath}.bak" };
+        List<string> failures = new();
+        bool foundCandidate = false;
+
+        foreach (string candidate in candidates)
+        {
+            if (!GodotFileAccess.FileExists(candidate))
+                continue;
+            foundCandidate = true;
+
+            if (!TryReadLedger(candidate, out WorldStateLedger? ledger, out string error))
+            {
+                failures.Add($"{candidate}:{error}");
+                continue;
+            }
+
+            if (candidate != userPath && !TryRestoreLedger(candidate, userPath, out string restoreError))
+            {
+                throw new IOException($"Could not restore world state from '{candidate}': {restoreError}");
+            }
+
+            GD.Print($"[WorldStateLedger] Loaded state from '{candidate}'.");
+            return ledger!;
+        }
+
+        if (foundCandidate)
+        {
+            throw new InvalidDataException(
+                $"No valid world state ledger candidate was found: {string.Join(" | ", failures)}");
+        }
+
+        if (!TryReadLedger(templatePath, out WorldStateLedger? template, out string templateError))
+        {
+            throw new InvalidDataException(
+                $"World state template '{templatePath}' is invalid: {templateError}");
+        }
+
+        GD.Print($"[WorldStateLedger] Loaded state from '{templatePath}'.");
+        return template!;
     }
 
     public void Validate()
@@ -63,12 +102,14 @@ public sealed class WorldStateLedger
             SquadRoster is null ||
             PermanentlyLockedSubBreaches is null ||
             ResolvedSubBreaches is null ||
+            ResolvedBreaches is null ||
             ShelterInventory is null ||
             ActiveBreachesCollapsedCount < 0 ||
             ContainsInvalidIds(UnlockedContinents) ||
             ContainsInvalidIds(SquadRoster) ||
             ContainsInvalidIds(PermanentlyLockedSubBreaches) ||
-            ContainsInvalidIds(ResolvedSubBreaches))
+            ContainsInvalidIds(ResolvedSubBreaches) ||
+            ContainsInvalidIds(ResolvedBreaches))
         {
             throw new InvalidDataException("World state ledger contains invalid root values.");
         }
@@ -122,6 +163,17 @@ public sealed class WorldStateLedger
             WorldMetrics.HqStability - subBreach.OnCollapsePenalty.HqStabilityLoss);
         if (subBreach.OnCollapsePenalty.PermanentlyLocked)
             PermanentlyLockedSubBreaches.Add(subBreach.SubBreachId);
+        return true;
+    }
+
+    public bool RecordBreachContainment(string breachId)
+    {
+        if (string.IsNullOrWhiteSpace(breachId))
+            throw new ArgumentException("Breach id cannot be empty.", nameof(breachId));
+        if (ResolvedBreaches.Contains(breachId, StringComparer.OrdinalIgnoreCase))
+            return false;
+
+        ResolvedBreaches.Add(breachId);
         return true;
     }
 
@@ -198,6 +250,110 @@ public sealed class WorldStateLedger
         file.Flush();
         if (file.GetError() != Error.Ok)
             throw new IOException($"Could not write '{path}': {file.GetError()}.");
+    }
+
+    private static bool TryReadLedger(
+        string path,
+        out WorldStateLedger? ledger,
+        out string error)
+    {
+        ledger = null;
+        using GodotFileAccess? file = GodotFileAccess.Open(path, GodotFileAccess.ModeFlags.Read);
+        if (file is null)
+        {
+            error = $"Could not open for reading: {GodotFileAccess.GetOpenError()}.";
+            return false;
+        }
+
+        try
+        {
+            ledger = JsonSerializer.Deserialize<WorldStateLedger>(file.GetAsText(), JsonOptions);
+            if (ledger is null)
+            {
+                error = "Candidate was empty.";
+                return false;
+            }
+
+            ledger.Validate();
+            error = string.Empty;
+            return true;
+        }
+        catch (JsonException exception)
+        {
+            error = $"Malformed JSON: {exception.Message}";
+            return false;
+        }
+        catch (InvalidDataException exception)
+        {
+            error = exception.Message;
+            return false;
+        }
+    }
+
+    private static bool TryRestoreLedger(string sourcePath, string userPath, out string error)
+    {
+        string temporaryPath = $"{userPath}.recovery.tmp";
+        string corruptPath = $"{userPath}.corrupt.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        using (GodotFileAccess? source = GodotFileAccess.Open(sourcePath, GodotFileAccess.ModeFlags.Read))
+        {
+            if (source is null)
+            {
+                error = $"Could not read recovery source: {GodotFileAccess.GetOpenError()}.";
+                return false;
+            }
+
+            try
+            {
+                WriteText(temporaryPath, source.GetAsText());
+            }
+            catch (IOException exception)
+            {
+                RemoveFile(temporaryPath);
+                error = exception.Message;
+                return false;
+            }
+        }
+
+        bool hadPrimary = GodotFileAccess.FileExists(userPath);
+        if (hadPrimary)
+        {
+            try
+            {
+                Rename(userPath, corruptPath);
+            }
+            catch (IOException exception)
+            {
+                RemoveFile(temporaryPath);
+                error = exception.Message;
+                return false;
+            }
+        }
+
+        try
+        {
+            Rename(temporaryPath, userPath);
+            error = string.Empty;
+            return true;
+        }
+        catch (IOException exception)
+        {
+            RemoveFile(temporaryPath);
+            if (hadPrimary)
+            {
+                try
+                {
+                    Rename(corruptPath, userPath);
+                }
+                catch (IOException rollbackException)
+                {
+                    error = $"{exception.Message}; rollback failed: {rollbackException.Message}";
+                    return false;
+                }
+            }
+
+            error = exception.Message;
+            return false;
+        }
     }
 
     private static void Rename(string source, string destination)

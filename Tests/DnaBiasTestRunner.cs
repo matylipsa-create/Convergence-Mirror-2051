@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -11,6 +12,7 @@ public partial class DnaBiasTestRunner : Node
         {
             TestPopulationProfilesLoadFromJson();
             TestMasterDataLoad();
+            TestWorldStateBackupRecovery();
             TestBiasEffects();
             TestConditionalMutationAndFractureEffects();
             GD.Print("DNA bias and master data tests: PASS; assertions=37.");
@@ -85,6 +87,62 @@ public partial class DnaBiasTestRunner : Node
         Assert(stats.IsRadiationPoisoningImmuneInTerrestrialRuins,
             "Heavy metal tolerance was not applied.");
         AssertNear(0.35f, stats.VisualInstabilityFactor, "DNA visual instability");
+    }
+
+    private static void TestWorldStateBackupRecovery()
+    {
+        string userPath =
+            $"user://world_state_recovery_{OS.GetProcessId()}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.json";
+        string backupPath = $"{userPath}.bak";
+        string temporaryPath = $"{userPath}.recovery.tmp";
+        try
+        {
+            WriteText(userPath, "{ malformed primary");
+            WriteText(backupPath, JsonSerializer.Serialize(new WorldStateLedger()));
+            WorldStateLedger recovered = WorldStateLedger.LoadRecoverable(
+                userPath,
+                "res://Data/Save/world_state_ledger.json");
+            Assert(recovered.ResolvedBreaches.Count == 0,
+                "Recovered world state unexpectedly contained resolved breaches.");
+            Assert(Godot.FileAccess.FileExists(userPath),
+                "Valid world-state backup was not restored as the primary file.");
+        }
+        finally
+        {
+            RemoveFile(userPath);
+            RemoveFile(backupPath);
+            RemoveFile(temporaryPath);
+            string filePrefix = System.IO.Path.GetFileName(userPath) + ".corrupt.";
+            DirAccess? directory = DirAccess.Open("user://");
+            if (directory is not null)
+            {
+                foreach (string fileName in directory.GetFiles())
+                {
+                    if (fileName.StartsWith(filePrefix, StringComparison.Ordinal))
+                        RemoveFile($"user://{fileName}");
+                }
+            }
+        }
+    }
+
+    private static void WriteText(string path, string value)
+    {
+        using Godot.FileAccess? file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write);
+        if (file is null)
+            throw new InvalidOperationException($"Could not create test file '{path}'.");
+        file.StoreString(value);
+        file.Flush();
+        if (file.GetError() != Error.Ok)
+            throw new InvalidOperationException($"Could not write test file '{path}'.");
+    }
+
+    private static void RemoveFile(string path)
+    {
+        if (Godot.FileAccess.FileExists(path) &&
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path)) != Error.Ok)
+        {
+            throw new InvalidOperationException($"Could not remove test file '{path}'.");
+        }
     }
 
     private static void TestMasterDataLoad()
