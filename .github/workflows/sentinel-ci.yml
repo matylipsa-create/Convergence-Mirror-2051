@@ -1,0 +1,42 @@
+name: Sentinel CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/convergence-mirror-2051
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build with warnings as errors
+        run: dotnet build --configuration Release --warnaserror
+
+      - name: Validate data JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          files = sorted(Path("Data").rglob("*.json"))
+          for path in files:
+              with path.open(encoding="utf-8") as source:
+                  json.load(source)
+          print(f"Validated {len(files)} JSON files under Data.")
+          PY
