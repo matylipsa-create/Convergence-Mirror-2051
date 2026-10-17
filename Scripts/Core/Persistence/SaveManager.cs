@@ -96,60 +96,53 @@ public partial class SaveManager : Node
 		try
 		{
 			string savePath = GetSavePath(slot);
-			if (!FileAccess.FileExists(savePath))
-			{
-				CurrentData = new GameSaveData();
-				return FailLoad(slot, "slot_empty");
-			}
+			string[] candidates = { savePath, $"{savePath}.bak", $"{savePath}.swap" };
+			List<string> failures = new();
+			bool foundCandidate = false;
 
-			if (!TryReadText(savePath, out string json, out string readError))
+			foreach (string candidatePath in candidates)
 			{
-				return FailLoad(slot, readError);
-			}
+				if (!FileAccess.FileExists(candidatePath))
+					continue;
+				foundCandidate = true;
 
-			GameSaveData? loaded;
-			try
-			{
-				loaded = JsonSerializer.Deserialize<GameSaveData>(json, JsonOptions);
-			}
-			catch (JsonException exception)
-			{
-				return FailCorruptLoad(slot, $"json_malformed:{exception.Message}");
-			}
-
-			if (loaded is null)
-			{
-				return FailCorruptLoad(slot, "null_data");
-			}
-
-			if (!IsValidData(loaded, out string validationError) || !SaveChecksum.Verify(loaded))
-			{
-				return FailCorruptLoad(slot, string.IsNullOrEmpty(validationError)
-					? "checksum_mismatch"
-					: validationError);
-			}
-
-			if (!SaveSchema.IsCompatible(loaded.SchemaVersion))
-			{
-				if (!SaveSchema.TryMigrate(loaded, out loaded))
+				if (!TryLoadCandidate(candidatePath, out GameSaveData? loaded, out bool migrated, out string error))
 				{
-					return FailCorruptLoad(slot, "no_migration");
+					failures.Add($"{candidatePath}:{error}");
+					continue;
 				}
 
-				loaded.SchemaVersion = SaveSchema.Current;
-				loaded.Checksum = SaveChecksum.Compute(loaded);
-				if (!TryWriteAtomically(savePath, JsonSerializer.Serialize(loaded, JsonOptions),
-					out string migrationWriteError))
+				if (candidatePath != savePath &&
+					!TryRestoreCandidate(slot, candidatePath, savePath, out string restoreError))
 				{
-					CurrentData = loaded;
+					CurrentData = new GameSaveData();
+					return FailLoad(slot, $"recovery_restore_failed:{restoreError}");
+				}
+
+				if (migrated &&
+					!TryWriteAtomically(savePath, JsonSerializer.Serialize(loaded, JsonOptions),
+						out string migrationWriteError))
+				{
+					CurrentData = loaded!;
 					EmitSignal(SignalName.LoadFailed, slot, $"migration_persist_failed:{migrationWriteError}");
 					return false;
 				}
+
+				CurrentData = loaded!;
+				if (candidatePath != savePath)
+					GD.PushWarning($"[SaveManager] Recovered slot {slot} from '{candidatePath}'.");
+				EmitSignal(SignalName.GameLoaded, slot);
+				return true;
 			}
 
-			CurrentData = loaded;
-			EmitSignal(SignalName.GameLoaded, slot);
-			return true;
+			CurrentData = new GameSaveData();
+			if (!foundCandidate)
+				return FailLoad(slot, "slot_empty");
+
+			string failureDetails = string.Join(" | ", failures);
+			if (FileAccess.FileExists(savePath))
+				return FailCorruptLoad(slot, failureDetails);
+			return FailLoad(slot, failureDetails);
 		}
 		catch (Exception exception)
 		{
@@ -179,19 +172,30 @@ public partial class SaveManager : Node
 		try
 		{
 			string savePath = GetSavePath(slot);
-			if (!FileAccess.FileExists(savePath))
+			string[] saveFiles =
 			{
+				savePath,
+				$"{savePath}.bak",
+				$"{savePath}.bak.tmp",
+				$"{savePath}.tmp",
+				$"{savePath}.swap",
+				$"{savePath}.recovery.tmp"
+			};
+			bool foundSave = false;
+			foreach (string path in saveFiles)
+				foundSave |= FileAccess.FileExists(path);
+			if (!foundSave)
 				return false;
+
+			foreach (string path in saveFiles)
+			{
+				if (!TryRemoveFile(path))
+				{
+					GD.PushError($"[SaveManager] Could not remove save file '{path}' for slot {slot}.");
+					return false;
+				}
 			}
 
-			if (!TryRemoveFile(savePath))
-			{
-				return false;
-			}
-
-			TryRemoveFile($"{savePath}.bak");
-			TryRemoveFile($"{savePath}.tmp");
-			TryRemoveFile($"{savePath}.swap");
 			return true;
 		}
 		finally
@@ -303,6 +307,95 @@ public partial class SaveManager : Node
 			reason = $"read_exception:{exception.Message}";
 			return false;
 		}
+	}
+
+	private bool TryLoadCandidate(
+		string path,
+		out GameSaveData? loaded,
+		out bool migrated,
+		out string reason)
+	{
+		loaded = null;
+		migrated = false;
+		if (!TryReadText(path, out string json, out reason))
+			return false;
+
+		try
+		{
+			loaded = JsonSerializer.Deserialize<GameSaveData>(json, JsonOptions);
+		}
+		catch (JsonException exception)
+		{
+			reason = $"json_malformed:{exception.Message}";
+			return false;
+		}
+		catch (NotSupportedException exception)
+		{
+			reason = $"json_unsupported:{exception.Message}";
+			return false;
+		}
+
+		if (loaded is null)
+		{
+			reason = "null_data";
+			return false;
+		}
+
+		if (!IsValidData(loaded, out string validationError) || !SaveChecksum.Verify(loaded))
+		{
+			reason = string.IsNullOrEmpty(validationError) ? "checksum_mismatch" : validationError;
+			return false;
+		}
+
+		if (!SaveSchema.IsCompatible(loaded.SchemaVersion))
+		{
+			if (!SaveSchema.TryMigrate(loaded, out loaded))
+			{
+				reason = "no_migration";
+				return false;
+			}
+
+			loaded.SchemaVersion = SaveSchema.Current;
+			loaded.Checksum = SaveChecksum.Compute(loaded);
+			migrated = true;
+		}
+
+		reason = string.Empty;
+		return true;
+	}
+
+	private bool TryRestoreCandidate(
+		int slot,
+		string candidatePath,
+		string savePath,
+		out string reason)
+	{
+		string temporaryPath = $"{savePath}.recovery.tmp";
+		if (!TryCopyTextFile(candidatePath, temporaryPath, out reason))
+			return false;
+
+		string corruptPath = string.Empty;
+		if (FileAccess.FileExists(savePath))
+		{
+			if (!TryGetCorruptBackupPath(slot, out corruptPath, out reason) ||
+				!TryRename(savePath, corruptPath, out reason))
+			{
+				TryRemoveFile(temporaryPath);
+				return false;
+			}
+		}
+
+		if (TryRename(temporaryPath, savePath, out reason))
+			return true;
+
+		TryRemoveFile(temporaryPath);
+		if (corruptPath.Length > 0 &&
+			!TryRename(corruptPath, savePath, out string rollbackError))
+		{
+			reason = $"{reason}; rollback_failed:{rollbackError}";
+		}
+
+		return false;
 	}
 
 	private bool TryWriteAtomicallyCore(string savePath, string json, out string reason)
@@ -465,18 +558,25 @@ public partial class SaveManager : Node
 			return true;
 		}
 
+		if (!TryGetCorruptBackupPath(slot, out string backupPath, out reason))
+			return false;
+		return TryRename(savePath, backupPath, out reason);
+	}
+
+	private bool TryGetCorruptBackupPath(int slot, out string backupPath, out string reason)
+	{
 		for (int attempt = 0; attempt < 100; attempt++)
 		{
-			string backupPath =
+			backupPath =
 				$"{CorruptBackupPathPrefix}{slot}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{attempt}.json";
-			if (FileAccess.FileExists(backupPath))
+			if (!FileAccess.FileExists(backupPath))
 			{
-				continue;
+				reason = string.Empty;
+				return true;
 			}
-
-			return TryRename(savePath, backupPath, out reason);
 		}
 
+		backupPath = string.Empty;
 		reason = "backup_name_exhausted";
 		return false;
 	}
