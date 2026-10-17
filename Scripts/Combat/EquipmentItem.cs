@@ -1,12 +1,13 @@
 using System;
 using System.IO;
 using System.Text.Json.Serialization;
+using ConquerOfDarkness.Physics;
 
 namespace ConquerOfDarkness;
 
 public sealed class EquipmentItem
 {
-    private bool _stfTriggerArmed = true;
+    private readonly NegentropySTFSystem _stfSystem = new();
 
     [JsonPropertyName("id")]
     public string ItemId { get; set; } = string.Empty;
@@ -45,7 +46,7 @@ public sealed class EquipmentItem
     public bool HordeKnockbackImmunity { get; set; }
 
     [JsonIgnore]
-    public float StfRemainingSeconds { get; private set; }
+    public float StfRemainingSeconds => _stfSystem.RemainingSeconds;
 
     [JsonIgnore]
     public bool IsStfSolidified => StfRemainingSeconds > 0.0f;
@@ -89,23 +90,17 @@ public sealed class EquipmentItem
     {
         if (!float.IsFinite(deltaSeconds) || deltaSeconds < 0.0f)
             throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
-        StfRemainingSeconds = MathF.Max(0.0f, StfRemainingSeconds - deltaSeconds);
+        _stfSystem.AdvanceTime(deltaSeconds);
     }
 
     internal bool TryActivateStf(float currentHealth, float maximumHealth, float projectedHealth)
     {
-        if (StfSolidificationThreshold <= 0.0f || StfRemainingSeconds > 0.0f)
-            return false;
-
-        float thresholdHealth = maximumHealth * StfSolidificationThreshold;
-        if (currentHealth > thresholdHealth)
-            _stfTriggerArmed = true;
-        if (!_stfTriggerArmed || projectedHealth > thresholdHealth)
-            return false;
-
-        _stfTriggerArmed = false;
-        StfRemainingSeconds = StfDurationSeconds;
-        return true;
+        return _stfSystem.TryActivate(
+            currentHealth,
+            maximumHealth,
+            projectedHealth,
+            StfSolidificationThreshold,
+            StfDurationSeconds);
     }
 
     private static bool IsNormalized(float value) =>
