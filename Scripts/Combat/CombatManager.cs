@@ -77,12 +77,47 @@ namespace Sinerys.Vision.Combat
         private bool _missionResultHandled;
         private string _currentWaveBossId = string.Empty;
         private bool _waveBossSpawned;
+        private GlobalManager? _globalManager;
+
+        public static bool TryGetInstance(out CombatManager? manager)
+        {
+            if (_instance is not null && GodotObject.IsInstanceValid(_instance))
+            {
+                manager = _instance;
+                return true;
+            }
+
+            manager = null;
+            return false;
+        }
+
+        public override void _EnterTree()
+        {
+            if (_instance is not null &&
+                GodotObject.IsInstanceValid(_instance) &&
+                _instance != this)
+            {
+                throw new InvalidOperationException("Only one CombatManager may be active.");
+            }
+
+            _instance = this;
+        }
 
         public override void _Ready()
         {
-            _instance = this;
-            GlobalManager.Instance.StateChanged += OnStateChanged;
+            _globalManager = GlobalManager.Instance;
+            _globalManager.StateChanged += OnStateChanged;
             GD.Print("[CombatManager] Ready — Serious Sam-style portal combat system.");
+        }
+
+        public override void _ExitTree()
+        {
+            if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
+                _globalManager.StateChanged -= OnStateChanged;
+
+            CleanupCombat();
+            if (_instance == this)
+                _instance = null;
         }
 
         private void OnStateChanged(GameState newState, GameState oldState)
@@ -248,25 +283,53 @@ namespace Sinerys.Vision.Combat
                 EmitSignal(SignalName.LeaderSpawned, wave.WaveNumber, _currentWaveBossId);
         }
 
-        private void SpawnEnemy(string enemyType)
+        internal EnemyEntity SpawnEnemy(string enemyType)
         {
+            if (string.IsNullOrWhiteSpace(enemyType))
+                throw new ArgumentException("Enemy type cannot be empty.", nameof(enemyType));
+
             var enemy = new EnemyEntity(enemyType);
-            _activeEnemies.Add(enemy);
+            try
+            {
+                AddChild(enemy);
+                enemy.AddToGroup("Enemies");
+                _activeEnemies.Add(enemy);
+            }
+            catch
+            {
+                if (GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion())
+                    enemy.QueueFree();
+                throw;
+            }
+
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             GD.Print($"[CombatManager] Spawned {enemyType} — active: {_activeEnemies.Count}");
+            return enemy;
         }
 
         public void KillEnemy(string enemyType)
         {
-            int index = _activeEnemies.FindIndex(e => e.EnemyType == enemyType);
-            if (index >= 0)
-                _activeEnemies.RemoveAt(index);
+            EnemyEntity? enemy = _activeEnemies.Find(e => e.EnemyType == enemyType);
+            if (enemy is not null)
+                KillEnemy(enemy);
+        }
+
+        public bool KillEnemy(EnemyEntity enemy)
+        {
+            ArgumentNullException.ThrowIfNull(enemy);
+            int index = _activeEnemies.IndexOf(enemy);
+            if (index < 0)
+                return false;
+
+            _activeEnemies.RemoveAt(index);
+            if (GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion())
+                enemy.QueueFree();
             EnemiesKilledThisWave++;
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
-            EmitSignal(SignalName.EnemyKilled, enemyType);
+            EmitSignal(SignalName.EnemyKilled, enemy.EnemyType);
             GlobalManager.Instance.PlayerScore += 100;
-            if (enemyType == _currentWaveBossId && !string.IsNullOrEmpty(_currentWaveBossId))
-                RecordLeaderReward(enemyType);
+            if (enemy.EnemyType == _currentWaveBossId && !string.IsNullOrEmpty(_currentWaveBossId))
+                RecordLeaderReward(enemy.EnemyType);
 
             if (GlobalManager.Instance.PlayerHealth <= 0 && CurrentPhase != CombatPhase.MissionFailed)
             {
@@ -274,6 +337,8 @@ namespace Sinerys.Vision.Combat
                 EmitSignal(SignalName.CombatComplete, false);
                 FinishMission(false);
             }
+
+            return true;
         }
 
         private void FinishMission(bool success)
@@ -307,8 +372,14 @@ namespace Sinerys.Vision.Combat
             }
         }
 
-        private void CleanupCombat()
+        internal void CleanupCombat()
         {
+            foreach (EnemyEntity enemy in _activeEnemies)
+            {
+                if (GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion())
+                    enemy.QueueFree();
+            }
+
             _activeEnemies.Clear();
             _waves.Clear();
             CurrentWave = 0;

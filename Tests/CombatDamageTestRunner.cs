@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ConquerOfDarkness.Systems;
 using Godot;
+using Sinerys.Vision.Combat;
 using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace ConquerOfDarkness;
@@ -36,6 +37,8 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Unified point-line shader loads with parametric vector-field support", TestPointLineShader);
         RunTest("Internal offline workflow applies chained trigger filters and actions", TestInternalWorkflow);
         RunTest("Player tactical LIDAR toggles its cyan point-cloud scanner", TestTacticalLidar);
+        RunTest("CombatManager is registered as the project autoload", TestCombatManagerAutoload);
+        RunTest("Spawned enemies enter the active tree and clean up", TestCombatManagerEnemyLifecycle);
 
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -507,6 +510,31 @@ public partial class CombatDamageTestRunner : Node
         });
         if (player.TacticalLidarActive)
             throw new InvalidOperationException("L key did not deactivate the tactical LIDAR.");
+    }
+
+    private void TestCombatManagerAutoload()
+    {
+        CombatManager manager = GetNode<CombatManager>("/root/CombatManager");
+        if (!ReferenceEquals(CombatManager.Instance, manager))
+            throw new InvalidOperationException("CombatManager.Instance does not match its autoload.");
+    }
+
+    private void TestCombatManagerEnemyLifecycle()
+    {
+        CombatManager manager = CombatManager.Instance;
+        EnemyEntity enemy = manager.SpawnEnemy("grunt");
+        try
+        {
+            if (!GodotObject.IsInstanceValid(enemy) || !enemy.IsInsideTree())
+                throw new InvalidOperationException("Spawned enemy was not attached to the active tree.");
+        }
+        finally
+        {
+            manager.CleanupCombat();
+        }
+
+        if (GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion())
+            throw new InvalidOperationException("Combat cleanup left a spawned enemy alive.");
     }
 
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)

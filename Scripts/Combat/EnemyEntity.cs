@@ -64,7 +64,8 @@ namespace Sinerys.Vision.Combat
             {
                 Health = 0;
                 State = EnemyState.Dying;
-                CombatManager.Instance?.KillEnemy(EnemyType);
+                if (CombatManager.TryGetInstance(out CombatManager? manager) && manager is not null)
+                    manager.KillEnemy(this);
             }
         }
 
