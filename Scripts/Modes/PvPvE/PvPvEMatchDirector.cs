@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ConquerOfDarkness.Core;
 using Godot;
 
@@ -29,9 +30,6 @@ public partial class PvPvEMatchDirector : Node3D
     public int MaxDeaths { get; set; } = 100;
 
     [Export]
-    public int RageQuitPenalty { get; set; } = 25;
-
-    [Export]
     public int FinalPhaseThreshold { get; set; } = 4;
 
     [Export(PropertyHint.Range, "1.0,1000.0,1.0")]
@@ -54,6 +52,7 @@ public partial class PvPvEMatchDirector : Node3D
     private Vector3 _initialScale;
     private EventBus? _eventBus;
     private float _shrinkProgress;
+    private readonly HashSet<long> _disconnectedPeers = new();
 
     public override void _Ready()
     {
@@ -106,12 +105,24 @@ public partial class PvPvEMatchDirector : Node3D
 
     public bool RegisterRageQuit()
     {
-        if (AlivePlayers <= 0)
-        {
-            return false;
-        }
+        return RegisterParticipantDeparture();
+    }
 
-        CurrentDeaths = SaturatingAdd(CurrentDeaths, RageQuitPenalty);
+    public bool RegisterDisconnect(long peerId)
+    {
+        if (peerId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(peerId), "Peer id must be positive.");
+        if (!_disconnectedPeers.Add(peerId))
+            return false;
+
+        return RegisterParticipantDeparture();
+    }
+
+    private bool RegisterParticipantDeparture()
+    {
+        if (AlivePlayers <= 0)
+            return false;
+
         AlivePlayers--;
         CheckFinalPhase();
         return true;
@@ -157,11 +168,6 @@ public partial class PvPvEMatchDirector : Node3D
         if (MaxDeaths <= 0)
         {
             throw new InvalidOperationException("MaxDeaths must be greater than zero.");
-        }
-
-        if (RageQuitPenalty <= 0)
-        {
-            throw new InvalidOperationException("RageQuitPenalty must be greater than zero.");
         }
 
         if (FinalPhaseThreshold < 0 || FinalPhaseThreshold > MaxPlayers)

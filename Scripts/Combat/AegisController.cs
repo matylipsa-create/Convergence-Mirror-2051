@@ -1,5 +1,9 @@
 using System;
 using Godot;
+using ConquerOfDarkness.Data;
+using ConquerOfDarkness.Equipment;
+using Sinerys.Systems;
+using Sinerys.Vision.Core;
 
 namespace Sinerys.Combat;
 
@@ -42,6 +46,10 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
 
     private MeshInstance3D _bodyMesh = null!;
     private ShaderMaterial _rampageMaterial = null!;
+    private AegisCoreSystem? _coreSystem;
+    private AegisCustomizationManager? _customizationManager;
+    private AegisUnleashedSystem? _unleashed;
+    private InputManager? _inputManager;
     private Node3D? _nearestEnemy;
     private float _gravity;
     private float _rampageTimeRemaining;
@@ -73,7 +81,38 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             ?? throw new InvalidOperationException(
                 $"{nameof(AegisController)} requires a ShaderMaterial on '{VisualPath}'.");
 
+        _coreSystem = GetNodeOrNull<AegisCoreSystem>("AegisCoreSystem");
+        if (_coreSystem is null)
+        {
+            _coreSystem = new AegisCoreSystem { Name = "AegisCoreSystem" };
+            AddChild(_coreSystem);
+        }
+
+        _customizationManager = GetNodeOrNull<AegisCustomizationManager>("AegisCustomizationManager");
+        if (_customizationManager is null)
+        {
+            _customizationManager = new AegisCustomizationManager { Name = "AegisCustomizationManager" };
+            AddChild(_customizationManager);
+        }
+
+        _unleashed = GetNodeOrNull<AegisUnleashedSystem>("AegisUnleashedSystem");
+        if (_unleashed is null)
+        {
+            _unleashed = new AegisUnleashedSystem { Name = "AegisUnleashedSystem" };
+            AddChild(_unleashed);
+        }
+
+        _inputManager = GetNodeOrNull<InputManager>("/root/InputManager");
+        if (_inputManager is not null)
+            _inputManager.AegisUnleashedRequested += OnAegisUnleashedRequested;
+
         AddToGroup("Aegis");
+    }
+
+    public override void _ExitTree()
+    {
+        if (_inputManager is not null && GodotObject.IsInstanceValid(_inputManager))
+            _inputManager.AegisUnleashedRequested -= OnAegisUnleashedRequested;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -86,7 +125,9 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             currentVelocity.Y = 0.0f;
 
         Vector3 direction = _isRampage ? GetNearestEnemyDirection(dt) : Vector3.Zero;
-        float moveSpeed = _isRampage ? RampageSpeed : Speed;
+        float moveSpeed = (_isRampage ? RampageSpeed : Speed) *
+            (_coreSystem?.CurrentProfile.MobilityMultiplier ?? 1.0f) *
+            (_unleashed?.MovementMultiplier ?? 1.0f);
         currentVelocity.X = direction.X * moveSpeed;
         currentVelocity.Z = direction.Z * moveSpeed;
         Velocity = currentVelocity;
@@ -107,7 +148,11 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         if (_isRampage || _isDefeated || amount == 0.0f)
             return;
 
-        CurrentHp = Mathf.Max(0.0f, CurrentHp - amount);
+        float defenseMultiplier = _coreSystem?.CurrentProfile.DefenseMultiplier ?? 1.0f;
+        float adjustedDamage = amount *
+            (_unleashed?.IncomingDamageMultiplier ?? 1.0f) /
+            defenseMultiplier;
+        CurrentHp = Mathf.Max(0.0f, CurrentHp - adjustedDamage);
         if (CurrentHp <= 0.0f)
         {
             _isDefeated = true;
@@ -121,13 +166,75 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         if (_isRampage)
             return;
 
+        if (_unleashed?.IsActive == true)
+            _unleashed.Cancel();
+
         _isRampage = true;
         _rampageTimeRemaining = RampageDurationSeconds;
         _rampageMaterial.SetShaderParameter("palette_mode", 1);
         EmitSignal(SignalName.RampageStarted);
     }
 
+    public bool TrySelectUnleashedMode(AegisUnleashedMode mode) =>
+        (_unleashed ?? throw new InvalidOperationException("A.E.G.I.S. Unleashed is not initialized."))
+            .TrySelectMode(mode);
+
+    public bool TrySelectAegisSet(AegisArchetype archetype)
+    {
+        AegisCoreSystem core =
+            _coreSystem ?? throw new InvalidOperationException("A.E.G.I.S. Core is not initialized.");
+        AegisCustomizationManager customization =
+            _customizationManager ?? throw new InvalidOperationException("A.E.G.I.S. customization is not initialized.");
+        if (!customization.TrySelectSet(archetype))
+            return false;
+
+        if (!core.TrySetArchetype(archetype))
+            throw new InvalidOperationException($"A.E.G.I.S. Core rejected catalog archetype '{archetype}'.");
+        return true;
+    }
+
+    public void LoadAegisProgress(PlayerProgressData progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        (_customizationManager ??
+            throw new InvalidOperationException("A.E.G.I.S. customization is not initialized."))
+            .LoadProgress(progress);
+        (_coreSystem ?? throw new InvalidOperationException("A.E.G.I.S. Core is not initialized."))
+            .LoadProgress(progress);
+    }
+
+    public void SaveAegisProgress(PlayerProgressData progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        (_coreSystem ?? throw new InvalidOperationException("A.E.G.I.S. Core is not initialized."))
+            .SaveProgress(progress);
+        (_customizationManager ??
+            throw new InvalidOperationException("A.E.G.I.S. customization is not initialized."))
+            .SaveProgress(progress);
+        progress.Validate();
+    }
+
+    public bool TryActivateUnleashed(AegisUnleashedMode mode, bool inCombat)
+    {
+        AegisUnleashedSystem unleashed =
+            _unleashed ?? throw new InvalidOperationException("A.E.G.I.S. Unleashed is not initialized.");
+        if (_isDefeated || Energy < unleashed.ActivationEnergyCost)
+            return false;
+        if (!unleashed.TryActivate(mode, inCombat))
+            return false;
+
+        Energy -= unleashed.ActivationEnergyCost;
+        return true;
+    }
+
     public void TakeDamage(float amount) => ApplyDamage(amount);
+
+    private void OnAegisUnleashedRequested()
+    {
+        bool inCombat = GlobalManager.Instance.CurrentState == GameState.Combat;
+        if (_unleashed is { } unleashed)
+            TryActivateUnleashed(unleashed.SelectedMode, inCombat);
+    }
 
     private Vector3 GetNearestEnemyDirection(float delta)
     {

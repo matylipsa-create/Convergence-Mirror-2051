@@ -1,4 +1,8 @@
 using System;
+using System.Linq;
+using ConquerOfDarkness.Data;
+using ConquerOfDarkness.Equipment;
+using ConquerOfDarkness.World;
 using ConquerOfDarkness.Modes.PvPvE;
 using Godot;
 using Sinerys.Vision.Modes.Horde;
@@ -16,7 +20,7 @@ public partial class GameModesGapsTestRunner : Node
 
         RunTest("MatchDirector initial state", TestMatchDirector_InitialState);
         RunTest("MatchDirector register death", TestMatchDirector_RegisterDeath);
-        RunTest("MatchDirector rage quit penalty", TestMatchDirector_RageQuitPenalty);
+        RunTest("MatchDirector disconnect does not add artificial deaths", TestMatchDirector_Disconnect);
         RunTest("MatchDirector final phase by deaths", TestMatchDirector_FinalPhaseByDeaths);
         RunTest("MatchDirector final phase by alive players", TestMatchDirector_FinalPhaseByAlive);
         RunTest("MatchDirector battlefield shrink", TestMatchDirector_ShrinkProgress);
@@ -27,6 +31,11 @@ public partial class GameModesGapsTestRunner : Node
         RunTest("Horde Jinete special wave", TestHorde_JineteWave);
         RunTest("Horde Ommnios special wave", TestHorde_OmmniosWave);
         RunTest("Horde miniboss interval and exclusions", TestHorde_MiniBossWaves);
+        RunTest("A.E.G.I.S. catalog defines seven complete sets", TestAegisCatalog);
+        RunTest("A.E.G.I.S. Unleashed enforces duration and cooldown", TestAegisUnleashed);
+        RunTest("Zone assessment clamps valid inputs and rejects invalid values", TestZoneAssessment);
+        RunTest("Breach catalog and containment are canonical and idempotent", TestBreachContainment);
+        RunTest("Act Two requires all breaches, Omnios and explicit cinematic", TestActTransition);
 
         GD.Print($"=== RESULT: {_passed} passed / {_failed} failed ===");
         GetTree().Quit(_failed == 0 ? 0 : 1);
@@ -69,15 +78,16 @@ public partial class GameModesGapsTestRunner : Node
         }
     }
 
-    private void TestMatchDirector_RageQuitPenalty()
+    private void TestMatchDirector_Disconnect()
     {
         PvPvEMatchDirector director = CreateMatchDirector();
         try
         {
-            Assert(director.RegisterRageQuit(), "Rage quit was rejected.");
+            Assert(director.RegisterDisconnect(42), "Disconnect was rejected.");
+            Assert(!director.RegisterDisconnect(42), "Duplicate disconnect was counted twice.");
             MatchState state = director.GetState();
-            Assert(state.CurrentDeaths == 25, "Rage quit should add 25 deaths.");
-            Assert(state.AlivePlayers == 15, "Rage quit should remove one living player.");
+            Assert(state.CurrentDeaths == 0, "Disconnect must not add artificial deaths.");
+            Assert(state.AlivePlayers == 15, "Disconnect should remove one living participant.");
         }
         finally
         {
@@ -158,6 +168,7 @@ public partial class GameModesGapsTestRunner : Node
         {
             manager.Free();
         }
+
     }
 
     private void TestMultiverse_AdvanceBiome()
@@ -233,6 +244,234 @@ public partial class GameModesGapsTestRunner : Node
         Assert(
             !HordeModeExtensions.TryGetSpecialWaveEvent(11, out _),
             "A non-milestone wave must not emit a special event.");
+    }
+
+    private void TestAegisCatalog()
+    {
+        Assert(AegisCustomizationManager.AllSets.Count == 7, "Expected seven A.E.G.I.S. sets.");
+        foreach (AegisSetDefinition set in AegisCustomizationManager.AllSets)
+            Assert(set.Pieces.Count == 7, $"{set.DisplayName} does not define seven slots.");
+
+        Assert(AegisCustomizationManager.GetMilestone(1) == 0, "One piece must not grant a milestone.");
+        Assert(AegisCustomizationManager.GetMilestone(2) == 2, "Two pieces must grant milestone 2.");
+        Assert(AegisCustomizationManager.GetMilestone(4) == 4, "Four pieces must grant milestone 4.");
+        Assert(AegisCustomizationManager.GetMilestone(7) == 7, "Seven pieces must grant milestone 7.");
+
+        AegisCustomizationManager manager = new();
+        AddChild(manager);
+        try
+        {
+            AegisSetDefinition exodia = AegisCustomizationManager.GetSet(AegisArchetype.Exodia);
+            foreach ((AegisCustomizationSlot slot, string pieceId) in exodia.Pieces)
+                Assert(manager.TryEquip(slot, pieceId), $"Could not equip Exodia slot {slot}.");
+
+            Assert(manager.CompatiblePieceCount == 7, "Compatible piece count should be seven.");
+            Assert(!manager.TryEquip(AegisCustomizationSlot.Arms, "unlocked_but_incompatible"),
+                "An incompatible piece was accepted.");
+            Assert(manager.TrySelectSet(AegisArchetype.Nightmare), "Nightmare set selection failed.");
+            AegisSetDefinition nightmare = AegisCustomizationManager.GetSet(AegisArchetype.Nightmare);
+            string nightmareArms = nightmare.Pieces[AegisCustomizationSlot.Arms];
+            Assert(!manager.TryEquip(AegisCustomizationSlot.Arms, nightmareArms),
+                "A locked Nightmare piece was equipped.");
+            Assert(manager.TryUnlockPiece(nightmareArms), "A valid piece could not be unlocked.");
+            Assert(manager.TryEquip(AegisCustomizationSlot.Arms, nightmareArms),
+                "An unlocked compatible piece could not be equipped.");
+
+            PlayerProgressData progress = new();
+            manager.SaveProgress(progress);
+            DeserializationResult<PlayerProgressData> serializedProgress =
+                PlayerProgressData.TryDeserialize(progress.Serialize());
+            Assert(serializedProgress.Success && serializedProgress.Data is not null,
+                $"Saved A.E.G.I.S. progress could not deserialize: {serializedProgress.ErrorMessage}");
+            AegisCustomizationManager restored = new();
+            AddChild(restored);
+            try
+            {
+                restored.LoadProgress(serializedProgress.Data!);
+                Assert(restored.CurrentArchetype == AegisArchetype.Nightmare,
+                    "Selected archetype did not persist.");
+                Assert(restored.EquippedPieces[AegisCustomizationSlot.Arms] == nightmareArms,
+                    "Equipped piece did not persist.");
+                Assert(restored.UnlockedPieces.Contains(nightmareArms),
+                    "Unlocked piece did not persist.");
+            }
+            finally
+            {
+                restored.Free();
+            }
+        }
+        finally
+        {
+            manager.Free();
+        }
+
+        AegisCoreSystem core = new();
+        AddChild(core);
+        try
+        {
+            PlayerProgressData progress = new();
+            Assert(core.TrySetCoreProfile(MutagenType.ReversoMutagen),
+                "Core rejected a valid mutagen profile.");
+            core.SaveProgress(progress);
+            AegisCoreSystem restored = new();
+            AddChild(restored);
+            try
+            {
+                restored.LoadProgress(progress);
+                Assert(restored.CoreProfile == MutagenType.ReversoMutagen,
+                    "Core profile did not round-trip through progress data.");
+            }
+            finally
+            {
+                restored.Free();
+            }
+        }
+        finally
+        {
+            core.Free();
+        }
+    }
+
+    private void TestAegisUnleashed()
+    {
+        AegisUnleashedSystem system = new();
+        AddChild(system);
+        try
+        {
+            Assert(system.TryActivate(AegisUnleashedMode.Mechanical, inCombat: true),
+                "Mechanical Unleashed did not activate in combat.");
+            Assert(!system.TryActivate(AegisUnleashedMode.MetalAndFlesh, inCombat: true),
+                "A second Unleashed mode activated concurrently.");
+
+            system._Process(15.0);
+            Assert(!system.IsActive, "Unleashed remained active past its duration.");
+            Assert(Mathf.IsEqualApprox(system.CooldownRemaining, 45.0f),
+                "Cooldown did not begin at the end of activation.");
+            Assert(!system.TryActivate(AegisUnleashedMode.MetalAndFlesh, inCombat: true),
+                "Unleashed activated during cooldown.");
+
+            system._Process(45.0);
+            Assert(system.TryActivate(AegisUnleashedMode.MetalAndFlesh, inCombat: true),
+                "Unleashed did not reactivate after cooldown.");
+        }
+        finally
+        {
+            system.Free();
+        }
+    }
+
+    private static void TestZoneAssessment()
+    {
+        ZoneAssessment assessment = ZoneManager.Calculate(
+            AegisZoneLevel.PrimaryBreach,
+            baseEfficiency: 0.8f,
+            baseGlitchLevel: 20.0f);
+        Assert(Mathf.IsEqualApprox(assessment.AegisEfficiency, 0.32f),
+            "Primary breach efficiency multiplier is incorrect.");
+        Assert(Mathf.IsEqualApprox(assessment.SystemGlitchLevel, 80.0f),
+            "Primary breach minimum glitch level is incorrect.");
+        AssertThrows<ArgumentOutOfRangeException>(
+            () => ZoneManager.Calculate(AegisZoneLevel.Safe, float.NaN, 0.0f),
+            "Non-finite zone efficiency was accepted.");
+    }
+
+    private void TestBreachContainment()
+    {
+        (string Id, JineteDominante Rider)[] expected =
+        {
+            ("geneva_cern", JineteDominante.Reverso),
+            ("mariana_trench", JineteDominante.Reaper),
+            ("amazon", JineteDominante.Breeders),
+            ("alps", JineteDominante.Nightmare),
+            ("south_atlantic", JineteDominante.Reaper),
+            ("himalayas", JineteDominante.Nightmare),
+            ("sahara", JineteDominante.Breeders),
+            ("siberia", JineteDominante.Reaper),
+            ("andes", JineteDominante.Breeders),
+            ("antarctica", JineteDominante.Nightmare)
+        };
+        Assert(BreachContainmentManager.AllBreaches.Count == expected.Length,
+            "Breach catalog must contain ten locations.");
+        foreach ((string id, JineteDominante rider) in expected)
+            Assert(BreachContainmentManager.GetBreach(id).DominantRider == rider,
+                $"Canonical rider mismatch for '{id}'.");
+
+        BreachContainmentManager manager = new();
+        AddChild(manager);
+        try
+        {
+            Assert(manager.TryBeginEncounter("geneva_cern", false, false, 47, out JineteDominante rider),
+                "Canonical breach encounter did not begin.");
+            Assert(rider == JineteDominante.Reverso, "Geneva must use Reverso in campaign mode.");
+            Assert(!manager.TryContainActiveBreach(JineteDominante.Nightmare),
+                "A defeat by the wrong rider contained the breach.");
+            Assert(manager.TryContainActiveBreach(JineteDominante.Reverso),
+                "The active rider could not contain the breach.");
+            Assert(!manager.TryContainActiveBreach(JineteDominante.Reverso),
+                "A duplicate defeat changed breach progress.");
+        }
+        finally
+        {
+            manager.Free();
+        }
+
+        BreachContainmentManager firstAdaptive = new();
+        BreachContainmentManager secondAdaptive = new();
+        AddChild(firstAdaptive);
+        AddChild(secondAdaptive);
+        try
+        {
+            Assert(firstAdaptive.TryBeginEncounter(
+                "geneva_cern", true, true, 2051, out JineteDominante firstRider),
+                "First adaptive encounter did not begin.");
+            Assert(secondAdaptive.TryBeginEncounter(
+                "geneva_cern", true, true, 2051, out JineteDominante secondRider),
+                "Second adaptive encounter did not begin.");
+            Assert(firstRider == secondRider, "EVOLIS selection was not reproducible for the same seed.");
+            Assert(!firstAdaptive.TryBeginEncounter(
+                "amazon", true, false, 2052, out _),
+                "A second encounter started while another was active.");
+        }
+        finally
+        {
+            firstAdaptive.Free();
+            secondAdaptive.Free();
+        }
+    }
+
+    private void TestActTransition()
+    {
+        ActTransitionManager manager = new();
+        BreachContainmentManager breaches = new();
+        AddChild(manager);
+        AddChild(breaches);
+        manager.BindBreachManager(breaches);
+        try
+        {
+            foreach (BreachDefinition breach in BreachContainmentManager.AllBreaches)
+            {
+                Assert(breaches.TryBeginEncounter(
+                    breach.Id, false, false, 0, out JineteDominante rider),
+                    $"Could not begin encounter for '{breach.Id}'.");
+                Assert(breaches.TryContainActiveBreach(rider),
+                    $"Could not contain '{breach.Id}'.");
+            }
+
+            Assert(!manager.IsActTwoAvailable, "Act Two became available before Omnios was defeated.");
+            Assert(manager.RecordOmniosFusionDefeated(), "Omnios defeat was not recorded.");
+            Assert(manager.IsActTwoAvailable, "Act Two requirements were not recognized.");
+            Assert(!manager.TryStartActTwo(cinematicConfirmed: false),
+                "Act Two started without cinematic confirmation.");
+            Assert(manager.TryStartActTwo(cinematicConfirmed: true),
+                "Act Two did not start after explicit cinematic confirmation.");
+            Assert(!manager.TryStartActTwo(cinematicConfirmed: true),
+                "Act Two transition was not idempotent.");
+        }
+        finally
+        {
+            manager.Free();
+            breaches.Free();
+        }
     }
 
     private PvPvEMatchDirector CreateMatchDirector(
