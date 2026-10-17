@@ -16,12 +16,14 @@ public partial class PlayerProgressStoreTestRunner : Node
     {
         GD.Print("=== PLAYER PROGRESS STORE TESTS ===");
         RunTest("TryDeserialize rejects invalid JSON", TestInvalidJson);
+        RunTest("Save authentication verifies HMAC and supports legacy data", TestSaveAuthenticator);
         RunTest("TryDeserialize accepts valid JSON", TestValidJson);
         RunTest("TryDeserialize rejects negative RunCount", TestNegativeRunCount);
         RunTest("TryDeserialize rejects negative Act One counts", TestNegativeActOneCounts);
         RunTest("TryDeserialize rejects out-of-range SystemGlitchLevel", TestGlitchOutOfRange);
         RunTest("Legacy Core profile migrates without changing meaning", TestLegacyCoreProfileMigration);
         RunTest("PlayerProgressStore saves and loads", TestStoreRoundtrip);
+        RunTest("Failed load cannot overwrite corrupt progress", TestFailedLoadDoesNotOverwriteSave);
         RunTest("Progress writes are atomic and recover from a backup", TestAtomicRecovery);
         GD.Print($"=== RESULT: {_passed} passed / {_failed} failed ===");
         GetTree().Quit(_failed == 0 ? 0 : 1);
@@ -101,6 +103,11 @@ public partial class PlayerProgressStoreTestRunner : Node
             store.CurrentProgress.JinetesDefeated = 2;
             store.CurrentProgress.TotalKarma = -4.5f;
             Assert(store.Save(), "Save failed.");
+            string storedSave = ReadSaveFile();
+            Assert(SaveAuthenticator.TryExtractPayload(
+                storedSave, out _, out bool isAuthenticated, out string error),
+                $"Saved progress HMAC could not be verified: {error}");
+            Assert(isAuthenticated, "Progress save did not contain an HMAC.");
             Assert(store.Load(), "Load failed.");
             Assert(store.CurrentProgress.RunCount == 3, "RunCount did not persist.");
             Assert(store.CurrentProgress.SystemGlitchLevel == 25, "SystemGlitchLevel did not persist.");
@@ -112,6 +119,45 @@ public partial class PlayerProgressStoreTestRunner : Node
         {
             store.Free();
             RestoreSaveFile(hadPreviousSave, previousSave);
+        }
+    }
+
+    private void TestFailedLoadDoesNotOverwriteSave()
+    {
+        string[] paths = { SavePath, $"{SavePath}.bak", $"{SavePath}.swap" };
+        string?[] previousContents = new string?[paths.Length];
+        for (int index = 0; index < paths.Length; index++)
+        {
+            if (FileAccess.FileExists(paths[index]))
+                previousContents[index] = ReadText(paths[index]);
+        }
+
+        const string invalidPrimary = "{ invalid primary";
+        const string invalidBackup = "{ invalid backup";
+        try
+        {
+            WriteText(SavePath, invalidPrimary);
+            WriteText($"{SavePath}.bak", invalidBackup);
+            if (FileAccess.FileExists($"{SavePath}.swap"))
+                DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath($"{SavePath}.swap"));
+
+            PlayerProgressStore store = new();
+            AddChild(store);
+            try
+            {
+                Assert(!store.Load(), "Load succeeded despite all save candidates being invalid.");
+                Assert(!store.Save(), "Save succeeded after load failure.");
+                Assert(ReadText(SavePath) == invalidPrimary, "Failed load overwrote the corrupt primary save.");
+                Assert(ReadText($"{SavePath}.bak") == invalidBackup, "Failed load overwrote the corrupt backup.");
+            }
+            finally
+            {
+                store.Free();
+            }
+        }
+        finally
+        {
+            RestoreFiles(paths, previousContents);
         }
     }
 
@@ -143,6 +189,7 @@ public partial class PlayerProgressStoreTestRunner : Node
                 "Recovery did not restore the last valid progress backup.");
             Assert(FileAccess.FileExists(path), "Recovery did not restore a primary save.");
         }
+
         finally
         {
             foreach (string sidecar in sidecars)
@@ -151,6 +198,25 @@ public partial class PlayerProgressStoreTestRunner : Node
                     DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(sidecar));
             }
         }
+    }
+
+    private static void TestSaveAuthenticator()
+    {
+        const string json = "{\"runCount\":1,\"systemGlitchLevel\":0}";
+        string authenticated = SaveAuthenticator.AppendHmac(json);
+        Assert(SaveAuthenticator.TryExtractPayload(
+            authenticated, out string payload, out bool isAuthenticated, out string error),
+            $"Valid HMAC was rejected: {error}");
+        Assert(isAuthenticated && payload == json, "Authenticated payload was not extracted.");
+
+        string tampered = authenticated.Replace("\"runCount\":1", "\"runCount\":2", StringComparison.Ordinal);
+        Assert(!SaveAuthenticator.TryExtractPayload(
+            tampered, out _, out _, out _), "Tampered HMAC was accepted.");
+
+        Assert(SaveAuthenticator.TryExtractPayload(
+            json, out string legacyPayload, out bool legacyAuthenticated, out error),
+            $"Legacy save was rejected: {error}");
+        Assert(!legacyAuthenticated && legacyPayload == json, "Legacy save was not identified.");
     }
 
     private static void WriteText(string path, string value)
@@ -167,13 +233,34 @@ public partial class PlayerProgressStoreTestRunner : Node
 
     private static string ReadSaveFile()
     {
-        using FileAccess? file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Read);
+        return ReadText(SavePath);
+    }
+
+    private static string ReadText(string path)
+    {
+        using FileAccess? file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
         if (file is null)
         {
-            throw new InvalidOperationException($"Could not read existing test save: {FileAccess.GetOpenError()}.");
+            throw new InvalidOperationException($"Could not read '{path}': {FileAccess.GetOpenError()}.");
         }
 
         return file.GetAsText();
+    }
+
+    private static void RestoreFiles(string[] paths, string?[] previousContents)
+    {
+        for (int index = 0; index < paths.Length; index++)
+        {
+            if (previousContents[index] is string contents)
+            {
+                WriteText(paths[index], contents);
+            }
+            else if (FileAccess.FileExists(paths[index]) &&
+                DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(paths[index])) != Error.Ok)
+            {
+                throw new InvalidOperationException($"Could not remove temporary test file '{paths[index]}'.");
+            }
+        }
     }
 
     private static void RestoreSaveFile(bool hadPreviousSave, string previousSave)

@@ -64,7 +64,7 @@ public partial class SaveManager : Node
 			CurrentData.LastSavedTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 			CurrentData.Checksum = SaveChecksum.Compute(CurrentData);
 
-			string json = JsonSerializer.Serialize(CurrentData, JsonOptions);
+			string json = SaveAuthenticator.AppendHmac(JsonSerializer.Serialize(CurrentData, JsonOptions));
 			if (!TryWriteAtomically(GetSavePath(slot), json, out string writeError))
 			{
 				return FailSave(slot, writeError);
@@ -120,7 +120,8 @@ public partial class SaveManager : Node
 				}
 
 				if (migrated &&
-					!TryWriteAtomically(savePath, JsonSerializer.Serialize(loaded, JsonOptions),
+					!TryWriteAtomically(savePath,
+						SaveAuthenticator.AppendHmac(JsonSerializer.Serialize(loaded, JsonOptions)),
 						out string migrationWriteError))
 				{
 					CurrentData = loaded!;
@@ -317,9 +318,20 @@ public partial class SaveManager : Node
 	{
 		loaded = null;
 		migrated = false;
-		if (!TryReadText(path, out string json, out reason))
+		if (!TryReadText(path, out string storedContent, out reason))
 			return false;
 
+		if (!SaveAuthenticator.TryExtractPayload(
+				storedContent,
+				out string json,
+				out bool isAuthenticated,
+				out reason))
+		{
+			reason = $"hmac_invalid:{reason}";
+			return false;
+		}
+
+		migrated = !isAuthenticated;
 		try
 		{
 			loaded = JsonSerializer.Deserialize<GameSaveData>(json, JsonOptions);

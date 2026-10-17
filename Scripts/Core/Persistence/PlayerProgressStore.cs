@@ -13,6 +13,8 @@ public partial class PlayerProgressStore : Node
     private const string BackupPath = SavePath + ".bak";
     private const string SwapPath = SavePath + ".swap";
 
+    private bool _loadFailed;
+
     public PlayerProgressData CurrentProgress { get; private set; } = new();
 
     public override void _Ready()
@@ -22,10 +24,16 @@ public partial class PlayerProgressStore : Node
 
     public bool Save()
     {
+        if (_loadFailed)
+        {
+            ReportError("[PlayerProgressStore] Save blocked because loading failed; the previous save is preserved.");
+            return false;
+        }
+
         try
         {
             string json = CurrentProgress.Serialize();
-            if (!TryWriteAtomically(SavePath, json, out string error))
+            if (!TryWriteAtomically(SavePath, SaveAuthenticator.AppendHmac(json), out string error))
             {
                 ReportError($"[PlayerProgressStore] Save failed: {error}");
                 return false;
@@ -48,6 +56,7 @@ public partial class PlayerProgressStore : Node
             !FileAccess.FileExists(SwapPath))
         {
             CurrentProgress = new PlayerProgressData();
+            _loadFailed = false;
             GD.Print("[PlayerProgressStore] No previous save; using default progress.");
             return true;
         }
@@ -59,10 +68,12 @@ public partial class PlayerProgressStore : Node
             {
                 ReportError($"[PlayerProgressStore] Load failed: {error}");
                 CurrentProgress = new PlayerProgressData();
+                _loadFailed = true;
                 return false;
             }
 
             CurrentProgress = progress;
+            _loadFailed = false;
             GD.Print("[PlayerProgressStore] Progress loaded.");
             return true;
         }
@@ -70,6 +81,7 @@ public partial class PlayerProgressStore : Node
         {
             ReportError($"[PlayerProgressStore] Load failed: {exception.Message}");
             CurrentProgress = new PlayerProgressData();
+            _loadFailed = true;
             return false;
         }
     }
@@ -180,8 +192,16 @@ public partial class PlayerProgressStore : Node
             return false;
         }
 
-        DeserializationResult<PlayerProgressData> result =
-            PlayerProgressData.TryDeserialize(file.GetAsText());
+        if (!SaveAuthenticator.TryExtractPayload(
+                file.GetAsText(),
+                out string json,
+                out _,
+                out error))
+        {
+            return false;
+        }
+
+        DeserializationResult<PlayerProgressData> result = PlayerProgressData.TryDeserialize(json);
         if (!result.Success || result.Data is null)
         {
             error = result.ErrorMessage ?? "No progress data returned.";

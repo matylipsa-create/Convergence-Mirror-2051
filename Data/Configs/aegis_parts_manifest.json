@@ -1,0 +1,51 @@
+{
+  "parts": [
+    {
+      "id": "nightmare_ghost_tread",
+      "name": "Piernas de Nightmare",
+      "slot": "legs",
+      "set": "Exodia",
+      "stats": {
+        "speed_bonus": 0.20,
+        "parry_window_bonus": 0.15
+      }
+    },
+    {
+      "id": "breeders_swarm_missiles",
+      "name": "Hombros de Breeders",
+      "slot": "shoulders",
+      "set": "Exodia",
+      "stats": {
+        "lifesteal_bonus": 0.15
+      }
+    },
+    {
+      "id": "reaper_delight_scythe",
+      "name": "Brazos de Reaper",
+      "slot": "arms",
+      "set": "Exodia",
+      "stats": {
+        "melee_damage_bonus": 0.30
+      }
+    },
+    {
+      "id": "reverso_void_rift",
+      "name": "Núcleo de Reverso",
+      "slot": "core",
+      "set": "Exodia",
+      "stats": {
+        "damage_reflect_bonus": 0.30
+      }
+    },
+    {
+      "id": "dark_aeon_nexus_core",
+      "name": "Pechera de Dark Aeon",
+      "slot": "chest",
+      "set": "Exodia",
+      "stats": {
+        "global_damage_bonus": 0.50,
+        "energy_cost_reduction": 1.0
+      }
+    }
+  ]
+}

@@ -46,6 +46,8 @@ public partial class SaveDataTestRunner : Node
 		GD.Print($"user:// data directory: {OS.GetUserDataDir()}");
 		await RunTest("Round-trip save/load", TestRoundTrip);
 		await YieldOneFrame();
+		await RunTest("Save HMAC tampering is rejected", TestHmacTampering);
+		await YieldOneFrame();
 		await RunTest("Legacy migration and unsupported schema backup", TestSchemaMigrationAndBackup);
 		await YieldOneFrame();
 		await RunTest("Checksum mismatch is backed up", TestChecksumBackup);
@@ -87,6 +89,33 @@ public partial class SaveDataTestRunner : Node
 		Assert(_save.CurrentData.PlayerName == "Test Operator", "Player name did not round-trip.");
 		Assert(_save.CurrentData.UnlockedBiomes.Contains("Brazil_Coast"), "Biome did not round-trip.");
 		_save.DeleteSlot(slot);
+	}
+
+	private async Task TestHmacTampering()
+	{
+		int slot = Slot(12);
+		_save.DeleteSlot(slot);
+		_save.ResetInMemory();
+		_save.CurrentData.TotalCurrency = 456;
+		Assert(await _save.SaveGameAsync(slot), "Authenticated save failed.");
+
+		string savePath = $"user://savegame_slot_{slot}.json";
+		string storedContent = ReadTextFile(savePath);
+		Assert(SaveAuthenticator.TryExtractPayload(
+			storedContent, out string json, out bool isAuthenticated, out string error),
+			$"Saved HMAC could not be verified: {error}");
+		Assert(isAuthenticated, "Save did not contain an HMAC.");
+
+		GameSaveData? data = JsonSerializer.Deserialize<GameSaveData>(json, TestJsonOptions);
+		GameSaveData validData = data ?? throw new InvalidOperationException("Save payload could not be deserialized.");
+		validData.TotalCurrency++;
+		validData.Checksum = SaveChecksum.Compute(validData);
+		string tamperedJson = JsonSerializer.Serialize(validData, TestJsonOptions);
+		WriteRawSaveFile(slot, $"{tamperedJson}\n#HMAC:{SaveAuthenticator.ComputeHmac(json)}");
+
+		Assert(!await _save.LoadGameAsync(slot), "Tampered save loaded successfully.");
+		Assert(!_save.SlotExists(slot), "Tampered save remained in the active slot.");
+		RemoveCorruptBackup(slot);
 	}
 
 	private async Task TestSchemaMigrationAndBackup()
@@ -225,7 +254,11 @@ public partial class SaveDataTestRunner : Node
 			throw new InvalidOperationException("Previous save backup could not be opened.");
 		}
 
-		GameSaveData? previous = JsonSerializer.Deserialize<GameSaveData>(backup.GetAsText(), TestJsonOptions);
+		Assert(SaveAuthenticator.TryExtractPayload(
+			backup.GetAsText(), out string backupJson, out bool isAuthenticated, out string error),
+			$"Backup HMAC could not be verified: {error}");
+		Assert(isAuthenticated, "Backup did not contain an HMAC.");
+		GameSaveData? previous = JsonSerializer.Deserialize<GameSaveData>(backupJson, TestJsonOptions);
 		Assert(previous is not null && previous.TotalCurrency == 100,
 			"Backup did not preserve the previous save contents.");
 		_save.DeleteSlot(slot);
