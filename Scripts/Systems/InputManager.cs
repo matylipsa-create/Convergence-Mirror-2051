@@ -5,6 +5,7 @@ namespace Sinerys.Systems
 	public partial class InputManager : Node
 	{
 		[Signal] public delegate void TacticalCommandIssuedEventHandler(string command);
+		[Signal] public delegate void AegisUnleashedRequestedEventHandler();
 
 		private const float GestureMinDistance = 50f;
 		private Vector2 _touchStart;
@@ -12,6 +13,9 @@ namespace Sinerys.Systems
 
 		public override void _Input(InputEvent @event)
 		{
+			if (@event.IsActionPressed("aegis_unleashed"))
+				EmitSignal(SignalName.AegisUnleashedRequested);
+
 			if (@event is InputEventScreenTouch touch)
 			{
 				if (touch.Pressed)
