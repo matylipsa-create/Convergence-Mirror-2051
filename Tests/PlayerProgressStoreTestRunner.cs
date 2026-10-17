@@ -19,7 +19,9 @@ public partial class PlayerProgressStoreTestRunner : Node
         RunTest("TryDeserialize accepts valid JSON", TestValidJson);
         RunTest("TryDeserialize rejects negative RunCount", TestNegativeRunCount);
         RunTest("TryDeserialize rejects out-of-range SystemGlitchLevel", TestGlitchOutOfRange);
+        RunTest("Legacy Core profile migrates without changing meaning", TestLegacyCoreProfileMigration);
         RunTest("PlayerProgressStore saves and loads", TestStoreRoundtrip);
+        RunTest("Progress writes are atomic and recover from a backup", TestAtomicRecovery);
         GD.Print($"=== RESULT: {_passed} passed / {_failed} failed ===");
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
@@ -52,6 +54,18 @@ public partial class PlayerProgressStoreTestRunner : Node
         Assert(!result.Success, "Out-of-range SystemGlitchLevel was accepted.");
     }
 
+    private static void TestLegacyCoreProfileMigration()
+    {
+        DeserializationResult<PlayerProgressData> result =
+            PlayerProgressData.TryDeserialize(
+                "{\"runCount\":1,\"systemGlitchLevel\":0,\"mutagenType\":\"aegisAiOverclock\"}");
+        Assert(result.Success, $"Legacy progress was rejected: {result.ErrorMessage}");
+        Assert(result.Data is not null &&
+            result.Data.MutagenType == MutagenType.AegisAiOverclock &&
+            result.Data.CoreMutagenProfile == MutagenType.AegisAiOverclock,
+            "Legacy AegisAiOverclock profile did not migrate consistently.");
+    }
+
     private void TestStoreRoundtrip()
     {
         bool hadPreviousSave = FileAccess.FileExists(SavePath);
@@ -72,6 +86,56 @@ public partial class PlayerProgressStoreTestRunner : Node
             store.Free();
             RestoreSaveFile(hadPreviousSave, previousSave);
         }
+    }
+
+    private static void TestAtomicRecovery()
+    {
+        string path = $"user://progress_recovery_{OS.GetProcessId()}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.json";
+        string[] sidecars =
+        {
+            path, $"{path}.bak", $"{path}.bak.tmp", $"{path}.tmp",
+            $"{path}.swap", $"{path}.recovery.tmp"
+        };
+
+        try
+        {
+            PlayerProgressData oldProgress = new() { RunCount = 4, SystemGlitchLevel = 12 };
+            PlayerProgressData newProgress = new() { RunCount = 5, SystemGlitchLevel = 34 };
+            Assert(
+                PlayerProgressStore.TryWriteAtomically(path, oldProgress.Serialize(), out string firstError),
+                $"Initial atomic write failed: {firstError}");
+            Assert(
+                PlayerProgressStore.TryWriteAtomically(path, newProgress.Serialize(), out string secondError),
+                $"Replacement atomic write failed: {secondError}");
+
+            WriteText(path, "{ invalid primary");
+            Assert(
+                PlayerProgressStore.TryLoadRecoverable(path, out PlayerProgressData? recovered, out string loadError),
+                $"Backup recovery failed: {loadError}");
+            Assert(recovered is not null && recovered.RunCount == 4,
+                "Recovery did not restore the last valid progress backup.");
+            Assert(FileAccess.FileExists(path), "Recovery did not restore a primary save.");
+        }
+        finally
+        {
+            foreach (string sidecar in sidecars)
+            {
+                if (FileAccess.FileExists(sidecar))
+                    DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(sidecar));
+            }
+        }
+    }
+
+    private static void WriteText(string path, string value)
+    {
+        using FileAccess? file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        if (file is null)
+            throw new InvalidOperationException($"Could not write '{path}': {FileAccess.GetOpenError()}.");
+
+        file.StoreString(value);
+        file.Flush();
+        if (file.GetError() != Error.Ok)
+            throw new InvalidOperationException($"Could not flush '{path}': {file.GetError()}.");
     }
 
     private static string ReadSaveFile()
