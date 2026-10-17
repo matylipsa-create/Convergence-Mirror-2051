@@ -2,13 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ConquerOfDarkness.Equipment;
 
 namespace ConquerOfDarkness.Data;
 
 public enum MutagenType
 {
     BiologicalPilotMirror,
-    AegisAiOverclock
+    AegisAiOverclock,
+    NightmareMutagen,
+    BreedersMutagen,
+    ReaperMutagen,
+    ReversoMutagen,
+    OmniosMutagen
 }
 
 public sealed class PlayerProgressData
@@ -24,7 +30,10 @@ public sealed class PlayerProgressData
     public int RunCount { get; set; }
     public int SystemGlitchLevel { get; set; }
     public MutagenType MutagenType { get; set; } = MutagenType.BiologicalPilotMirror;
+    public MutagenType CoreMutagenProfile { get; set; } = MutagenType.BiologicalPilotMirror;
+    public AegisArchetype AegisArchetype { get; set; } = AegisArchetype.Exodia;
     public List<string> UnlockedAegisModules { get; set; } = new();
+    public Dictionary<AegisCustomizationSlot, string> EquippedAegisPieces { get; set; } = new();
     public Dictionary<string, int> ParadoxEchoes { get; set; } = new(StringComparer.Ordinal);
 
     public string Serialize()
@@ -48,6 +57,9 @@ public sealed class PlayerProgressData
                 return DeserializationResult<PlayerProgressData>.Fail(
                     "Progress JSON did not contain a player progress object.");
             }
+
+            if (!HasProperty(json, nameof(CoreMutagenProfile)))
+                progress.CoreMutagenProfile = progress.MutagenType;
 
             progress.Validate();
             return DeserializationResult<PlayerProgressData>.Ok(progress);
@@ -93,9 +105,21 @@ public sealed class PlayerProgressData
             throw new ArgumentOutOfRangeException(nameof(MutagenType), "Mutagen type is not recognized.");
         }
 
-        if (UnlockedAegisModules is null)
+        if (!Enum.IsDefined(CoreMutagenProfile))
         {
-            throw new ArgumentException("Unlocked Aegis modules cannot be null.", nameof(UnlockedAegisModules));
+            throw new ArgumentOutOfRangeException(
+                nameof(CoreMutagenProfile),
+                "Core mutagen profile is not recognized.");
+        }
+
+        if (!Enum.IsDefined(AegisArchetype))
+        {
+            throw new ArgumentOutOfRangeException(nameof(AegisArchetype), "A.E.G.I.S. archetype is not recognized.");
+        }
+
+        if (UnlockedAegisModules is null || EquippedAegisPieces is null)
+        {
+            throw new ArgumentException("A.E.G.I.S. loadout data cannot be null.");
         }
 
         var uniqueModules = new HashSet<string>(StringComparer.Ordinal);
@@ -106,6 +130,16 @@ public sealed class PlayerProgressData
                 throw new ArgumentException(
                     "Unlocked Aegis module identifiers must be unique and non-empty.",
                     nameof(UnlockedAegisModules));
+            }
+        }
+
+        foreach (KeyValuePair<AegisCustomizationSlot, string> piece in EquippedAegisPieces)
+        {
+            if (!Enum.IsDefined(piece.Key) || string.IsNullOrWhiteSpace(piece.Value))
+            {
+                throw new ArgumentException(
+                    "Equipped A.E.G.I.S. pieces must have valid slots and non-empty identifiers.",
+                    nameof(EquippedAegisPieces));
             }
         }
 
@@ -123,6 +157,18 @@ public sealed class PlayerProgressData
                     nameof(ParadoxEchoes));
             }
         }
+    }
+
+    private static bool HasProperty(string json, string propertyName)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        foreach (JsonProperty property in document.RootElement.EnumerateObject())
+        {
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
 }
