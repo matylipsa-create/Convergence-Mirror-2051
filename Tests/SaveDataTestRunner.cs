@@ -50,6 +50,10 @@ public partial class SaveDataTestRunner : Node
 		await YieldOneFrame();
 		await RunTest("Checksum mismatch is backed up", TestChecksumBackup);
 		await YieldOneFrame();
+		await RunTest("Corrupt primary recovers from the valid backup", TestBackupRecovery);
+		await YieldOneFrame();
+		await RunTest("Recovery skips corrupt backup and uses valid swap", TestSwapRecovery);
+		await YieldOneFrame();
 		await RunTest("Bonus stage progress persists", TestBonusStagePersistence);
 		await YieldOneFrame();
 		await RunTest("Slot locks are isolated by slot", TestSlotLocks);
@@ -118,6 +122,46 @@ public partial class SaveDataTestRunner : Node
 		WriteSaveFile(slot, corrupted);
 		Assert(!await _save.LoadGameAsync(slot), "Save with an invalid checksum loaded.");
 		Assert(!_save.SlotExists(slot), "Corrupt save remained in the active slot.");
+		RemoveCorruptBackup(slot);
+	}
+
+	private async Task TestBackupRecovery()
+	{
+		int slot = Slot(10);
+		_save.DeleteSlot(slot);
+		_save.ResetInMemory();
+		_save.CurrentData.TotalCurrency = 321;
+		Assert(await _save.SaveGameAsync(slot), "Source save failed.");
+		string savePath = $"user://savegame_slot_{slot}.json";
+		string validJson = ReadTextFile(savePath);
+		WriteRawSaveFile(slot, "{ malformed-primary");
+		WriteTextFile($"{savePath}.bak", validJson);
+
+		_save.ResetInMemory();
+		Assert(await _save.LoadGameAsync(slot), "Valid backup was not recovered.");
+		Assert(_save.CurrentData.TotalCurrency == 321, "Recovered currency did not match the backup.");
+		Assert(_save.SlotExists(slot), "Recovered save was not restored to the primary path.");
+		_save.DeleteSlot(slot);
+		RemoveCorruptBackup(slot);
+	}
+
+	private async Task TestSwapRecovery()
+	{
+		int slot = Slot(11);
+		_save.DeleteSlot(slot);
+		_save.ResetInMemory();
+		_save.CurrentData.TotalCurrency = 654;
+		Assert(await _save.SaveGameAsync(slot), "Source save failed.");
+		string savePath = $"user://savegame_slot_{slot}.json";
+		string validJson = ReadTextFile(savePath);
+		WriteRawSaveFile(slot, "{ malformed-primary");
+		WriteTextFile($"{savePath}.bak", "{ malformed-backup");
+		WriteTextFile($"{savePath}.swap", validJson);
+
+		_save.ResetInMemory();
+		Assert(await _save.LoadGameAsync(slot), "Valid swap was not recovered.");
+		Assert(_save.CurrentData.TotalCurrency == 654, "Recovered currency did not match the swap.");
+		_save.DeleteSlot(slot);
 		RemoveCorruptBackup(slot);
 	}
 
@@ -196,6 +240,11 @@ public partial class SaveDataTestRunner : Node
 		Assert(await _save.SaveGameAsync(slot), "Save before delete failed.");
 		Assert(_save.DeleteSlot(slot), "DeleteSlot returned false for an existing slot.");
 		Assert(!_save.SlotExists(slot), "Deleted slot still exists.");
+
+		string backupPath = $"user://savegame_slot_{slot}.json.bak";
+		WriteTextFile(backupPath, "{}");
+		Assert(_save.DeleteSlot(slot), "Backup-only slot was not deleted.");
+		Assert(!FileAccess.FileExists(backupPath), "Backup-only save file remained after deletion.");
 	}
 
 	private static int Slot(int offset)
@@ -210,11 +259,23 @@ public partial class SaveDataTestRunner : Node
 
 	private static void WriteRawSaveFile(int slot, string json)
 	{
-		string path = $"user://savegame_slot_{slot}.json";
+		WriteTextFile($"user://savegame_slot_{slot}.json", json);
+	}
+
+	private static string ReadTextFile(string path)
+	{
+		using FileAccess? file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+		if (file is null)
+			throw new InvalidOperationException($"Could not read test save {path}.");
+		return file.GetAsText();
+	}
+
+	private static void WriteTextFile(string path, string json)
+	{
 		using FileAccess? file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
 		if (file is null)
 		{
-			throw new InvalidOperationException($"Could not create test save {path}.");
+			throw new InvalidOperationException($"Could not create test save {path}: {FileAccess.GetOpenError()}.");
 		}
 
 		file.StoreString(json);
