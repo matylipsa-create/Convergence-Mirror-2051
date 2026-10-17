@@ -73,6 +73,18 @@ namespace Sinerys.Vision.Core
     {
         public static JSONSyncManager? Instance { get; private set; }
 
+        private static readonly JsonSerializerOptions CampaignReadOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
+        private static readonly JsonSerializerOptions CampaignWriteOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true
+        };
+
         private string _jsonPath = "res://Data/Json/campaign.json";
         private string _configPath = "res://Data/Configs/";
 
@@ -101,8 +113,7 @@ namespace Sinerys.Vision.Core
             string jsonText = fileAccess.GetAsText();
             fileAccess.Close();
 
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            Campaign = JsonSerializer.Deserialize<CampaignJSON>(jsonText, options) ?? new CampaignJSON();
+            Campaign = JsonSerializer.Deserialize<CampaignJSON>(jsonText, CampaignReadOptions) ?? new CampaignJSON();
 
             foreach (var m in Campaign.Missions)
             {
@@ -208,13 +219,7 @@ namespace Sinerys.Vision.Core
 
         public void SaveCampaign()
         {
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                WriteIndented = true
-            };
-            string jsonText = JsonSerializer.Serialize(Campaign, options);
+            string jsonText = JsonSerializer.Serialize(Campaign, CampaignWriteOptions);
             var fa = FileAccess.Open(_jsonPath, FileAccess.ModeFlags.Write);
             if (fa != null)
             {
