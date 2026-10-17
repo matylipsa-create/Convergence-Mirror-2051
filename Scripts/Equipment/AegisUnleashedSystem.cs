@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using ConquerOfDarkness.Core;
 
 namespace ConquerOfDarkness.Equipment;
 
@@ -87,6 +88,7 @@ public partial class AegisUnleashedSystem : Node
         ActiveMode = mode;
         ActiveTimeRemaining = DurationSeconds;
         EmitSignal(SignalName.StateChanged, (int)mode, true, ActiveTimeRemaining);
+        EventBus.Instance.EmitGambitExecuted($"UnleashedActivated_{mode}");
         return true;
     }
 

@@ -70,6 +70,7 @@ public partial class HordeModeController : Node3D
     private Label? _statusLabel;
     private SwarmDensityManager? _swarmDensity;
     private BreachDirectorAI? _breachDirector;
+    private UberHordeScalingSystem? _uberHordeScaling;
     private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
     private Button? _squadOrderButton;
@@ -151,6 +152,8 @@ public partial class HordeModeController : Node3D
         _breachDirector.Configure(breachRules);
         _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
         AddChild(_breachDirector);
+        _uberHordeScaling = new UberHordeScalingSystem { Name = "UberHordeScalingSystem" };
+        AddChild(_uberHordeScaling);
         _enemiesRoot = new Node3D { Name = "Enemies" };
         AddChild(_enemiesRoot);
         BuildHordeHud();
@@ -285,8 +288,7 @@ public partial class HordeModeController : Node3D
 
         CurrentWave++;
         RefreshBreachDirective();
-        _waveEnemyCount = Mathf.CeilToInt(
-            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
+        _waveEnemyCount = CalculateWaveEnemyCount();
         _pendingEnemies = _waveEnemyCount;
         _spawnedInWave = 0;
         _waveBossDefeated = false;
@@ -740,13 +742,23 @@ public partial class HordeModeController : Node3D
         if (!IsWaveInProgress || _spawnedInWave == 0)
             return;
 
-        int updatedWaveCount = Mathf.CeilToInt(
-            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
+        int updatedWaveCount = CalculateWaveEnemyCount();
         bool spawnTargetIncreased = updatedWaveCount > _waveEnemyCount;
         _waveEnemyCount = Math.Max(_spawnedInWave, updatedWaveCount);
         _pendingEnemies = Math.Max(0, _waveEnemyCount - _spawnedInWave);
         if (spawnTargetIncreased && _pendingEnemies > 0)
             CallDeferred(nameof(SpawnWithinBudget));
+    }
+
+    private int CalculateWaveEnemyCount()
+    {
+        UberHordeScalingSystem scaling = _uberHordeScaling
+            ?? throw new InvalidOperationException("Uber horde scaling is not initialized.");
+        scaling.CurrentWave = CurrentWave;
+        return Mathf.CeilToInt(
+            GetEnemyCountForWave(CurrentWave) *
+            _currentDirective.SpawnPressureMultiplier *
+            scaling.GetAggressivenessMultiplier());
     }
 
     private void RecordLeaderDefeat()

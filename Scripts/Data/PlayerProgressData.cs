@@ -29,6 +29,9 @@ public sealed class PlayerProgressData
 
     public int RunCount { get; set; }
     public int SystemGlitchLevel { get; set; }
+    public int BreachesContained { get; set; }
+    public int JinetesDefeated { get; set; }
+    public float TotalKarma { get; set; }
     public MutagenType MutagenType { get; set; } = MutagenType.BiologicalPilotMirror;
     public MutagenType CoreMutagenProfile { get; set; } = MutagenType.BiologicalPilotMirror;
     public AegisArchetype AegisArchetype { get; set; } = AegisArchetype.Exodia;
@@ -92,6 +95,13 @@ public sealed class PlayerProgressData
         {
             throw new ArgumentOutOfRangeException(nameof(RunCount), "Run count cannot be negative.");
         }
+
+        if (BreachesContained < 0)
+            throw new ArgumentOutOfRangeException(nameof(BreachesContained), "Contained breach count cannot be negative.");
+        if (JinetesDefeated < 0)
+            throw new ArgumentOutOfRangeException(nameof(JinetesDefeated), "Defeated Jinete count cannot be negative.");
+        if (!float.IsFinite(TotalKarma))
+            throw new ArgumentOutOfRangeException(nameof(TotalKarma), "Total karma must be finite.");
 
         if (SystemGlitchLevel is < 0 or > 100)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Core;
 using Sinerys.Visuals;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Systems;
@@ -23,6 +24,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         FirstPerson,
         Shoulder,
         Isometric
+    }
+
+    private void EmitPlayerHealthStat()
+    {
+        EventBus.Instance.EmitStatChanged("PlayerHealth", _health / Mathf.Max(1.0f, MaxHealth));
     }
 
     [Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
@@ -175,6 +181,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         float previousHealth = _health;
         _health = Mathf.Min(Mathf.Max(1.0f, MaxHealth), _health + amount);
+        EmitPlayerHealthStat();
         return _health - previousHealth;
     }
 
@@ -229,6 +236,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
         RefreshDnaStats();
         _health = MaxHealth;
+        EmitPlayerHealthStat();
         _dualWield = GetNodeOrNull<DualWieldController>("DualWieldController");
         _inputBuffer = new InputBuffer();
         AddChild(_inputBuffer);
@@ -504,6 +512,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         else
             _health = Mathf.Min(_health, MaxHealth);
 
+        EmitPlayerHealthStat();
         _appliedVitalityRank = vitalityRank;
         _permanentDamageMultiplier = global.GetPermanentDamageMultiplier();
         _permanentMoveSpeedMultiplier = global.GetPermanentMoveSpeedMultiplier();
@@ -606,6 +615,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
 
         _health = Mathf.Max(0.0f, _health - amount);
+        EmitPlayerHealthStat();
         EmitSignal(SignalName.DamageTaken, amount, _health);
         if (_health <= 0.0f)
         {
@@ -640,6 +650,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
 
         _health = Mathf.Max(0.0f, _health - finalDamage);
+        EmitPlayerHealthStat();
         EmitSignal(SignalName.DamageTaken, finalDamage, _health);
         if (_health <= 0.0f)
         {

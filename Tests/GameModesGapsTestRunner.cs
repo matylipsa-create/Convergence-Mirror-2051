@@ -31,6 +31,7 @@ public partial class GameModesGapsTestRunner : Node
         RunTest("Horde Jinete special wave", TestHorde_JineteWave);
         RunTest("Horde Ommnios special wave", TestHorde_OmmniosWave);
         RunTest("Horde miniboss interval and exclusions", TestHorde_MiniBossWaves);
+        RunTest("Uber horde scaling follows wave milestones", TestUberHordeScaling);
         RunTest("A.E.G.I.S. catalog defines seven complete sets", TestAegisCatalog);
         RunTest("A.E.G.I.S. Unleashed enforces duration and cooldown", TestAegisUnleashed);
         RunTest("Zone assessment clamps valid inputs and rejects invalid values", TestZoneAssessment);
@@ -244,6 +245,27 @@ public partial class GameModesGapsTestRunner : Node
         Assert(
             !HordeModeExtensions.TryGetSpecialWaveEvent(11, out _),
             "A non-milestone wave must not emit a special event.");
+    }
+
+    private static void TestUberHordeScaling()
+    {
+        UberHordeScalingSystem scaling = new();
+
+        scaling.CurrentWave = 49;
+        Assert(Mathf.IsEqualApprox(scaling.GetAggressivenessMultiplier(), 1.0f),
+            "Aggressiveness must not increase before wave 50.");
+
+        scaling.CurrentWave = 50;
+        Assert(Mathf.IsEqualApprox(scaling.GetAggressivenessMultiplier(), 1.015f),
+            "Wave 50 must apply one 1.5% scaling step.");
+
+        scaling.CurrentWave = 200;
+        Assert(scaling.IsUberJineteWave(), "Wave 200 must be an Uber Jinete milestone.");
+        Assert(!scaling.IsUberOmmniosWave(), "Omnios must not be active before wave 1000.");
+
+        scaling.CurrentWave = HordeModeController.MaximumWave;
+        Assert(scaling.IsUberJineteWave(), "Wave 1000 must retain the Jinete milestone classification.");
+        Assert(scaling.IsUberOmmniosWave(), "Wave 1000 must activate the Uber Omnios condition.");
     }
 
     private void TestAegisCatalog()

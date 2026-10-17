@@ -18,6 +18,7 @@ public partial class PlayerProgressStoreTestRunner : Node
         RunTest("TryDeserialize rejects invalid JSON", TestInvalidJson);
         RunTest("TryDeserialize accepts valid JSON", TestValidJson);
         RunTest("TryDeserialize rejects negative RunCount", TestNegativeRunCount);
+        RunTest("TryDeserialize rejects negative Act One counts", TestNegativeActOneCounts);
         RunTest("TryDeserialize rejects out-of-range SystemGlitchLevel", TestGlitchOutOfRange);
         RunTest("Legacy Core profile migrates without changing meaning", TestLegacyCoreProfileMigration);
         RunTest("PlayerProgressStore saves and loads", TestStoreRoundtrip);
@@ -34,10 +35,22 @@ public partial class PlayerProgressStoreTestRunner : Node
 
     private static void TestValidJson()
     {
-        PlayerProgressData source = new() { RunCount = 5, SystemGlitchLevel = 42 };
+        PlayerProgressData source = new()
+        {
+            RunCount = 5,
+            SystemGlitchLevel = 42,
+            BreachesContained = 7,
+            JinetesDefeated = 3,
+            TotalKarma = -12.5f
+        };
         DeserializationResult<PlayerProgressData> result = PlayerProgressData.TryDeserialize(source.Serialize());
         Assert(result.Success, $"Valid JSON was rejected: {result.ErrorMessage}");
         Assert(result.Data is not null && result.Data.RunCount == 5, "RunCount did not round-trip.");
+        Assert(result.Data is not null &&
+            result.Data.BreachesContained == source.BreachesContained &&
+            result.Data.JinetesDefeated == source.JinetesDefeated &&
+            result.Data.TotalKarma == source.TotalKarma,
+            "Act One progress did not round-trip.");
     }
 
     private static void TestNegativeRunCount()
@@ -52,6 +65,14 @@ public partial class PlayerProgressStoreTestRunner : Node
         DeserializationResult<PlayerProgressData> result =
             PlayerProgressData.TryDeserialize("{\"runCount\":0,\"systemGlitchLevel\":200}");
         Assert(!result.Success, "Out-of-range SystemGlitchLevel was accepted.");
+    }
+
+    private static void TestNegativeActOneCounts()
+    {
+        DeserializationResult<PlayerProgressData> result =
+            PlayerProgressData.TryDeserialize(
+                "{\"runCount\":0,\"systemGlitchLevel\":0,\"breachesContained\":-1}");
+        Assert(!result.Success, "Negative Act One breach count was accepted.");
     }
 
     private static void TestLegacyCoreProfileMigration()
@@ -76,10 +97,16 @@ public partial class PlayerProgressStoreTestRunner : Node
             AddChild(store);
             store.CurrentProgress.RunCount = 3;
             store.CurrentProgress.SystemGlitchLevel = 25;
+            store.CurrentProgress.BreachesContained = 6;
+            store.CurrentProgress.JinetesDefeated = 2;
+            store.CurrentProgress.TotalKarma = -4.5f;
             Assert(store.Save(), "Save failed.");
             Assert(store.Load(), "Load failed.");
             Assert(store.CurrentProgress.RunCount == 3, "RunCount did not persist.");
             Assert(store.CurrentProgress.SystemGlitchLevel == 25, "SystemGlitchLevel did not persist.");
+            Assert(store.CurrentProgress.BreachesContained == 6, "Contained breach count did not persist.");
+            Assert(store.CurrentProgress.JinetesDefeated == 2, "Defeated Jinete count did not persist.");
+            Assert(store.CurrentProgress.TotalKarma == -4.5f, "Total karma did not persist.");
         }
         finally
         {

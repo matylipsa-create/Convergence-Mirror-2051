@@ -68,6 +68,7 @@ public static class HordeModeExtensions
         }
 
         eventBus.EmitHordeBossSpawned(wave, eventId);
+        eventBus.EmitGambitExecuted(eventId);
         return true;
     }
 }

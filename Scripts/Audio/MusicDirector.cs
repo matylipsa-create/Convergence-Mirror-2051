@@ -138,6 +138,8 @@ public partial class MusicDirector : Node
             "mutagen_speed" => MusicMood.Pursuit,
             "mutagen_perception" => MusicMood.Inferno,
             "mutagen_anomaly" => MusicMood.LastEmber,
+            "jinete_spawn" => MusicMood.Inferno,
+            "unleashed_activated" => MusicMood.Combat,
             _ => null
         };
 
