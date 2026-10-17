@@ -13,7 +13,7 @@ public partial class NetworkHardeningTestRunner : Node
 	{
 		RunTest("NaN vectors and quaternions are rejected", TestNaNValues);
 		RunTest("Infinite vectors and quaternions are rejected", TestInfiniteValues);
-		RunTest("Host capacity is limited to 16 clients", TestSixteenClientCapacity);
+		RunTest("Host capacity is 16 total participants", TestSixteenParticipantCapacity);
 		RunTest("Disconnect cleanup permits a host retry", TestReconnectAfterCleanup);
 		RunTest("50 corrupt RPCs in 10 seconds cross the rejection threshold", TestCorruptRpcThreshold);
 
@@ -37,11 +37,13 @@ public partial class NetworkHardeningTestRunner : Node
 		Assert(!NetworkValueValidation.IsFinite(quaternion), "Infinite quaternion was accepted.");
 	}
 
-	private void TestSixteenClientCapacity()
+	private void TestSixteenParticipantCapacity()
 	{
 		Assert(
-			P2PNetworkManager.HostMaximumClients == 16,
-			$"Host capacity must be 16, got {P2PNetworkManager.HostMaximumClients}.");
+			P2PNetworkManager.MaximumParticipants == 16 &&
+			P2PNetworkManager.HostMaximumClients == 15,
+			$"Expected 16 total participants and 15 remote slots, got " +
+			$"{P2PNetworkManager.MaximumParticipants} and {P2PNetworkManager.HostMaximumClients}.");
 
 		_manager = new P2PNetworkManager();
 		AddChild(_manager);
