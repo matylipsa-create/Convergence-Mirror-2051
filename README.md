@@ -3,158 +3,113 @@
 > "No somos máquinas. Somos evolución."
 
 <p align="center">
-  <img src="Arts/StoreImages/logo.png" alt="Convergence Mirror 2051 logo" width="900" />
+  <img src="Arts/StoreImages/logo.png" alt="Convergence: Mirror 2051 logo" width="980" />
 </p>
 
-<div align="center">
-  <img src="Arts/StoreImages/icon.png" alt="Convergence Mirror 2051 icon" width="180" />
-</div>
+## 🎯 Pitch Público
 
-Un juego de acción / supervivencia en mundo abierto con una estética de ciencia ficción brutal, mutaciones biomecánicas y supervivencia en una realidad rota. Este proyecto está construido en Godot 4.7 con C# y .NET 8, con foco en una arquitectura modular, orquestación, progresión y una experiencia de combate de alto impacto.
+Un ARPG de mechas que fusiona la velocidad de Titanfall, el peso de Hawken y el terror de Left 4 Dead. Pilota un AEGIS de 6 metros, cierra la brecha temporal y sobrevive al Velo mientras la realidad se desmorona a tu alrededor.
 
-## 📖 Lore
+## ✨ Features
 
-El 4 de julio de 2051, el motor FQuantum de la SS Aluvión explota en Ginebra y abre una brecha temporal. El jugador es un Operador atrapado en la paradoja de 1500 años, forzado a sobrevivir entre mutaciones biomecánicas, ecos distorsionados, colapsos dimensionales y enemigos que parecen desafiarlos desde el futuro y el pasado al mismo tiempo.
+- ⚔️ **Combate Híbrido:** Souls-like Parry + Devil May Cry combos, ritmo agresivo y lectura de ataque.
+- 🤖 **Evolución de Mechas:** 14 chasis AEGIS desde Prime hasta Unleashed y Omni.
+- 🌌 **Terror Cósmico:** hordas adaptativas por tiempo, oscuridad dinámica y enemigos que interfieren tu HUD.
+- 🧠 **Syneris AI:** un cerebro neuronal que lee tus acciones y ajusta la dificultad y la presión del mundo.
+- 🌐 **Multijugador P2P:** coliseo, clanes, reputación (Saints / Sinners / Conquerors) y loot mítico.
 
-Este proyecto toma inspiración de los grandes pilares del género: movilidad de Titanfall, peso de mecha en Hawken / Front Mission, respuesta de Souls-like, flujo y estilo de Devil May Cry, tensión espacial de Left 4 Dead y la lógica de extracción / progresión de un shooter moderno.
+## 🧭 El ADN del juego
 
-## 🎮 Gameplay loop
+Convergence: Mirror 2051 es un proyecto de acción y supervivencia con identidad propia: mezcla movilidad vertical, peso de mecha, combate táctico, horror ambiental y progresión de campaña. El jugador vive una paradoja temporal en un planeta fragmentado por brechas dimensionales, mutaciones biomecánicas y enemigos nacidos de la corrupción del Velo.
 
-- Exploración táctica y supervivencia en mapas de ruptura.
-- Combate con movimiento vertical, evasión y presión sostenida.
-- Mutaciones que cambian el estilo de juego y la resistencia.
-- Hordas, eventos de crisis y entornos dinámicos.
-- Progresión de campaña, recompensas permanentes y repetición de partidas.
-- Modo de arena y sistemas de horda con lógica ligada al estado del mundo.
+### Gameplay Loop
 
-## 🧩 Arquitectura del proyecto
+- **Exploración de brecha:** despliegue táctico, rutas peligrosas y zonas con alteración del tiempo.
+- **Combate de alta presión:** parry, evasión, daño por sincronía y flujo de combate.
+- **Mutación y evolución:** activación de poderes, cambios de estilo y potenciación de chasis.
+- **Supervivencia y amenaza:** hordas, eventos caóticos y progresión en ambientes hostiles.
+- **Campaña y progresión:** decisiones, riesgo, recompensas permanentes y crecimiento del Operador.
 
-El repositorio ya está pensado para una arquitectura de orquestación, no solo para un prototipo estático. La lógica principal está organizado con una separación clara entre:
+## 🖼️ Screenshots / Key Moments
 
-- Orquestador central (`Scripts/Core/Orchestrator.cs`)
-- Director de campaña (`Scripts/Core/CampaignDirector.cs`)
-- Carga de subsistemas (`Scripts/Core/SubsystemLoader.cs`)
-- Estado y transición (`Scripts/Core/SubsystemStateManager.cs`, `Scripts/Core/SubsystemTransitionManager.cs`)
-- Persistencia (`Scripts/Core/Persistence/SaveManager.cs`)
-- Eventos globales (`Scripts/Core/EventBus.cs`)
-- Sistema de progreso / mutantes (`Scripts/Progression/MutagenSystem.cs`)
-- Lógica de IA y gambits (`Scripts/AI`)
-- Modos de juego (`Scripts/Modes`)
-
-### Mi opinión sobre el Orquestador
-
-Sí, el Orquestador debería ser el centro de coordinación, pero no debe hacer todo. La mejor estructura es esta:
-
-- `Orchestrator` = coordina estados globales, transiciones, dependencias, flujo del juego.
-- `EventBus` = desacopla sistemas y evita acoplamiento directo.
-- `SubsystemLoader` / `SubsystemStateManager` = control real de carga / descarga / activación.
-- `CampaignDirector` = lógica de campaña y contenido.
-- Sistemas específicos = IA, audio, mutaciones, arte, física, networking.
-
-En otras palabras: Orquestador sí, pero no como una "god object". Si se deja demasiado pesado, termina mezclando responsabilidades y se vuelve difícil de mantener.
-
-## 🖼️ Showcase visual
-
-La base visual del repositorio ya incluye recursos reutilizables para presentar el juego en GitHub y en pitch decks. A continuación una selección de activos disponibles en el proyecto:
+Próximamente: Gameplay Footage
 
 <p align="center">
-  <img src="Assets/godotnaut_0.png" alt="Godot character asset" width="420" />
-  <img src="PlayerCharacter/HUD/crosshair.png" alt="Crosshair asset" width="120" />
+  <img src="Arts/StoreImages/icon.png" alt="Convergence: Mirror 2051 icon" width="200" />
+  <img src="Assets/godotnaut_0.png" alt="Concept art / gameplay placeholder" width="420" />
 </p>
 
-> Nota: El repositorio no tiene actualmente una carpeta llamada `Assets/References`. La referencia visual real y usable está distribuida en `Arts/StoreImages`, `Assets/Art`, `Assets`, y recursos del proyecto. Eso es más robusto para una presentación pública que depender de una carpeta inexistente.
+> El proyecto ya incluye activos visuales reutilizables para presentación pública, branding y contenido de showcase.
 
-## 🚀 Estado del proyecto
+## 🧱 Arquitectura del Proyecto
 
-- Fase: prototipo / pre-alpha funcional
-- Motor: Godot 4.7
-- Lenguaje principal: C#
-- .NET: 8
-- Renderer: GL Compatibility
-- Enfoque: modularidad, jugabilidad, progresión y escalabilidad técnica
+El juego está pensado como una base modular y escalable, orientada a mantenimiento, testing y crecimiento del contenido.
 
-## 🛠️ Cómo ejecutar
+### Sistema central
 
-1. Clonar el repositorio.
-2. Abrir el proyecto con Godot 4.7 (Mono).
-3. Instalar .NET 8 SDK.
-4. Cargar la escena principal o el nivel de combate desde `Scenes`.
+- `Scripts/Core/Orchestrator.cs` — orquestación global del flujo de juego.
+- `Scripts/Core/CampaignDirector.cs` — lógica de campaña y progresión.
+- `Scripts/Core/EventBus.cs` — comunicación desacoplada entre sistemas.
+- `Scripts/Core/SubsystemLoader.cs` — carga activa de módulos.
+- `Scripts/Core/SubsystemStateManager.cs` — gestión de estado de subprocesos y sistemas.
+- `Scripts/Core/SubsystemTransitionManager.cs` — transición entre estados funcionales.
+- `Scripts/Core/Persistence/SaveManager.cs` — persistencia del progreso.
 
-### Escenas relevantes
+### Sistemas complementarios
 
-- `Scenes/UI/MainMenu.tscn`
-- `Scenes/Levels/CombatLevel.tscn`
-- `Scenes/Campaign/CampaignLandingZone.tscn`
-- `Scenes/World/Main.tscn`
+- `Scripts/AI` — IA, memory, squad logic y gambits.
+- `Scripts/Combat` — daño, armas, feedback visual y combate.
+- `Scripts/Progression` — mutaciones, ventajas y evolución del jugador.
+- `Scripts/Modes` — Horde, PvPvE, campaña y arquetipos de modo.
+- `Scripts/Visuals` — estilo visual, shaders, cámaras y performance.
+- `Scripts/World` — biomas, mutadores regionales y entorno dimensional.
 
-## 🧠 Recomendaciones para mejorar el repo
+## 🛠️ Stack Técnico
 
-### 1) Mejorar la identidad visual del README
+- **Motor:** Godot 4.7.2
+- **Lenguaje principal:** C#
+- **SDK:** .NET 8
+- **Formato principal:** Godot Mono / .NET runtime
+- **Proyecto base:** `ConquerOfDarkness.csproj`
 
-- Mantener el estilo épico y cinematográfico.
-- Añadir más imágenes reales del juego y menos texto denso.
-- Usar un hero banner con una captura, art card o logo en portada.
+## 📁 Estructura de carpetas
 
-### 2) Definir una ruta clara de arte
+```text
+Convergence-Mirror-2051/
+├── Arts/
+├── Assets/
+├── Content/
+├── Data/
+├── Map/
+├── PlayerCharacter/
+├── Resources/
+├── Scenes/
+├── Scripts/
+├── Shaders/
+├── Tests/
+├── ConquerOfDarkness.csproj
+├── ConquerOfDarkness.sln
+├── project.godot
+├── README.md
+├── GETTING_STARTED.md
+├── ARCHITECTURE.md
+└── SYNERIS_ARCHITECTURE.md
+```
 
-- `Arts/StoreImages` = branding y presentación
-- `Assets/Art` = arte conceptual / producción
-- `Resources` / `Data` = contenido y balance
-- `Scenes` / `Scripts` = runtime y gameplay
+## 🚀 Estado actual
 
-### 3) Separar lo que es pitch de lo que es producto
+- **Fase:** Pre-Alpha / prototipo jugable
+- **Enfoque:** gameplay, modularidad y escalabilidad técnica
+- **Objetivo:** convertir la base del juego en una experiencia de alto impacto visual y de juego
 
-Hay que mantener dos capas:
+## ✅ Resumen
 
-- una capa pública, elegante y accesible para GitHub / publisher
-- otra capa técnica y de arquitectura para desarrollo
+Convergence: Mirror 2051 ya tiene una base sólida, con identidad visual, narrativa, estructura técnica y un enfoque de juego claro. Lo que más le falta para lucir como un proyecto de nivel Steam / Publisher es una presentación más limpia, visualmente poderosa y con un branding más consistente.
 
-### 4) Dejar el Orquestador fuerte, pero limpio
-
-Recomendación concreta:
-
-- mantener `Orchestrator` como nodo controlador del ciclo global
-- mover mucho comportamiento a sistemas especializados
-- usar `EventBus` para comunicaciones, no lógicas ocultas
-
-## 📌 Qué haría yo en este repo
-
-Si yo tuviera que llevarlo al siguiente nivel, haría esto:
-
-1. Preparar una portada de GitHub con logo + art card.
-2. Añadir una sección de "Screenshots / key moments" con imágenes reales del juego.
-3. Reforzar la narrativa con una cartela de lore y una pequeña guía de gameplay.
-4. Mantener el Orquestador central, pero con responsabilidades muy acotadas.
-5. Dejar la carpeta de referencias visuales más ordenada para futuras entregas (art, key art, UI, promos).
-
-## 📎 Resumen
-
-`CONVERGENCE: MIRROR 2051` ya tiene una base sólida: identidad estética, sistemas técnicos, narrativa, gameplay y estructura modular. Lo que más le falta para venderse bien en GitHub es una presentación visual más fuerte y un README que combine narrativa + claridad técnica + atractivo comercial.
-
-El proyecto tiene potencial para lucir muy bien si se logra:
-
-- una portada narrativa
-- más arte público
-- mejor estructura de documentación
-- un Orchestrador con responsabilidad clara y no excesiva
+Este README apunta a eso: comunicar el proyecto con claridad, mostrar su tono épico y dejar la parte técnica ordenada para quienes entran al repositorio.
 
 ---
 
-Hecho para dejar el repositorio más presentable, más legible y más listo para compartir.
-
-## ✅ Reporte final
-
-- Archivos tocados: `README.md`
-- Líneas cambiadas: reemplazo completo del contenido del README
-- Pruebas ejecutadas: no se ejecutaron pruebas, porque es un cambio de documentación únicamente
-- Resultado: OK (solo documentación)
-- Bloqueos: ninguno; se usaron activos reales existentes del repositorio
-
-Si quieres, en el siguiente paso puedo hacer una segunda pasada aún más "AAA pitch" con:
-
-- versión más cinematográfica
-- versión más técnica
-- versión para Steam / itch.io / publisher
-- versión con badges, screenshots y un banner premium
-
-Y si querés, también puedo dejarte una versión totalmente lista para `README.md` con estilo de juego triple-A, sin perder la base real del proyecto.
+## REPORTAR
+- ¿README actualizado con estilo Steam? [SÍ]
+- ¿Banner y Features agregados? [SÍ]
