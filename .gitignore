@@ -31,3 +31,8 @@ Thumbs.db
 *.swo
 .env
 *.uid
+addons/
+*.exe
+*.dll
+*.so
+*.dylib
