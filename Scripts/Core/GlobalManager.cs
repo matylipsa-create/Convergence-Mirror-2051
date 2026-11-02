@@ -35,7 +35,11 @@ namespace Sinerys.Vision.Core
     {
         private static GlobalManager? _instance;
         private const int BasePlayerMaxHealth = 100;
+        private const int CoopScalingPlayerCap = 4;
+        private const string ShootingGalleryScenePath = "res://Scenes/Modes/ShootingGallery.tscn";
+        private const string MainMenuScenePath = "res://Scenes/UI/MainMenu.tscn";
         private int _appliedGlobalVitalityRank;
+        private string? _galleryReturnScenePath;
         public static GlobalManager Instance =>
             _instance ?? throw new System.InvalidOperationException("GlobalManager is not initialized.");
 
@@ -51,6 +55,10 @@ namespace Sinerys.Vision.Core
         public int PlayerHealth { get; set; } = 100;
         public int PlayerMaxHealth { get; set; } = 100;
         public int CampaignDifficulty { get; set; } = 1;
+        public float WorldAggressionLevel =>
+            Mathf.Clamp(Orchestrator.Instance?.Campaign?.EnemyAggression ?? 0.5f, 0.1f, 1.0f);
+        public int PlayerCount => CalculatePlayerCount(Multiplayer.GetPeers().Length);
+        public float CoopDamageMultiplier => CalculateCoopDamageMultiplier(PlayerCount);
         public string LastMissionResultJson { get; private set; } = string.Empty;
         public string HordeProgressJson { get; private set; } = GamePayloadJson.Serialize(new HordeProgressPayload());
         public string PermanentBossRewardsJson { get; private set; } =
@@ -300,10 +308,60 @@ namespace Sinerys.Vision.Core
 
         public override void _Input(InputEvent @event)
         {
+            if (@event is InputEventKey { Pressed: true, Echo: false } &&
+                @event.IsActionPressed("open_gallery"))
+            {
+                ToggleShootingGallery();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (@event.IsActionPressed("pause") && CurrentState == GameState.Combat)
                 SetState(GameState.Paused);
             else if (@event.IsActionPressed("pause") && CurrentState == GameState.Paused)
                 SetState(GameState.Combat);
+        }
+
+        public static int CalculatePlayerCount(int connectedPeerCount)
+        {
+            if (connectedPeerCount < 0)
+                throw new ArgumentOutOfRangeException(nameof(connectedPeerCount));
+            return connectedPeerCount + 1;
+        }
+
+        public static float CalculateCoopDamageMultiplier(int playerCount)
+        {
+            if (playerCount < 1)
+                throw new ArgumentOutOfRangeException(nameof(playerCount));
+            return 1.0f + (Math.Min(playerCount, CoopScalingPlayerCap) - 1) * 0.5f;
+        }
+
+        public float GetAggressionForEnemy(string enemyId)
+        {
+            if (string.IsNullOrWhiteSpace(enemyId))
+                throw new ArgumentException("Enemy ID cannot be empty.", nameof(enemyId));
+            return WorldAggressionLevel;
+        }
+
+        public bool ShouldUseAoE() => PlayerCount >= 3 || WorldAggressionLevel > 0.7f;
+
+        private void ToggleShootingGallery()
+        {
+            string currentScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
+            if (currentScenePath == ShootingGalleryScenePath)
+            {
+                string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
+                _galleryReturnScenePath = null;
+                GD.Print($"[GlobalManager] Returning from shooting gallery to {returnPath}.");
+                SceneTransitionManager.Instance.TransitionTo(returnPath);
+                return;
+            }
+
+            _galleryReturnScenePath = string.IsNullOrWhiteSpace(currentScenePath)
+                ? MainMenuScenePath
+                : currentScenePath;
+            GD.Print("[GlobalManager] Opening shooting gallery.");
+            SceneTransitionManager.Instance.TransitionTo(ShootingGalleryScenePath);
         }
 
         private void LoadHordeProgress()
