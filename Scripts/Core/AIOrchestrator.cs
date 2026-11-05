@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using ConquerOfDarkness;
+using Godot;
+
+namespace Convergence.Core;
+
+public partial class AIOrchestrator : Node
+{
+    private readonly List<ISynapseAgent> _agents = new();
+
+    public static AIOrchestrator? Instance { get; private set; }
+    public GlobalTelemetry Telemetry { get; } = new();
+
+    public override void _EnterTree()
+    {
+        if (Instance is not null && Instance != this)
+        {
+            throw new InvalidOperationException("Only one AIOrchestrator may exist.");
+        }
+
+        Instance = this;
+    }
+
+    public override void _Ready()
+    {
+        GD.Print("[AIOrchestrator] Bus central inicializado.");
+    }
+
+    public void RegisterAgent(ISynapseAgent agent)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        if (_agents.Contains(agent))
+        {
+            return;
+        }
+
+        agent.InitializeSynapse();
+        _agents.Add(agent);
+        GD.Print($"[AIOrchestrator] Agente registrado: {agent.AgentName}");
+    }
+
+    public void UnregisterAgent(ISynapseAgent agent)
+    {
+        if (_agents.Remove(agent))
+        {
+            agent.ShutdownSynapse();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        Telemetry.CurrentTensionLevel = Mathf.Clamp(
+            Orchestrator.Instance?.CrisisTension ?? 0.0f,
+            0.0f,
+            1.0f);
+
+        foreach (ISynapseAgent agent in _agents)
+        {
+            if (agent.IsActive)
+            {
+                agent.SynapseProcess(delta, Telemetry);
+            }
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        for (int index = _agents.Count - 1; index >= 0; index--)
+        {
+            _agents[index].ShutdownSynapse();
+        }
+
+        _agents.Clear();
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+}

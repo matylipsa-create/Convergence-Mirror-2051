@@ -4,6 +4,7 @@ using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
+using Convergence.Core;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Pooling;
@@ -16,9 +17,12 @@ public partial class HordeModeController : Node3D
     public const int MaximumWave = 1000;
     public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 4;
+    public const float MaximumDynamicSpawnMultiplier = 2.5f;
     private const float NearbyHordeRadius = 32.0f;
     private const float NearbyHordeRadiusSquared = NearbyHordeRadius * NearbyHordeRadius;
     private const int MaximumRetainedEnemiesPerType = 12;
+    private const int MaximumWaveEnemyCount = 3000;
+    private const float MaximumSpawnMultiplier = 2.5f;
     private const float LodRefreshInterval = 0.25f;
     private const int LeaderWaveInterval = 10;
     private const int PermanentBossInterval = 100;
@@ -85,6 +89,8 @@ public partial class HordeModeController : Node3D
     private int _squadRole;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
+    private float _dynamicSpawnMultiplier = 1.0f;
+    private int _dynamicMaximumConcurrentEnemies = MaximumConcurrentEnemies;
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -112,6 +118,8 @@ public partial class HordeModeController : Node3D
 
     public int CurrentWave { get; private set; }
     public int CurrentWaveEnemyCount => _waveEnemyCount;
+    public float DynamicSpawnMultiplier => _dynamicSpawnMultiplier;
+    public int DynamicMaximumConcurrentEnemies => _dynamicMaximumConcurrentEnemies;
     public int PendingEnemyCount => _pendingEnemies;
     public int ActiveEnemyCount => _activeEnemies.Count;
     public int ActiveHordeCount => _swarmDensity?.ActiveHordeCount ?? 0;
@@ -199,6 +207,7 @@ public partial class HordeModeController : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        UpdateSynapseTelemetry();
         _directorRefreshTimer += (float)delta;
         if (_directorRefreshTimer >= LodRefreshInterval)
         {
@@ -208,7 +217,7 @@ public partial class HordeModeController : Node3D
 
         if (_spawningEnabled &&
             _pendingEnemies > 0 &&
-            _activeEnemies.Count < MaximumConcurrentEnemies)
+            _activeEnemies.Count < _dynamicMaximumConcurrentEnemies)
         {
             SpawnWithinBudget();
         }
@@ -250,11 +259,28 @@ public partial class HordeModeController : Node3D
         }
     }
 
+    public void SetDynamicSpawnMultiplier(float multiplier)
+    {
+        if (!float.IsFinite(multiplier))
+            throw new ArgumentOutOfRangeException(nameof(multiplier));
+
+        _dynamicSpawnMultiplier = Mathf.Clamp(multiplier, 1.0f, MaximumDynamicSpawnMultiplier);
+        UpdateWaveSpawnTarget();
+    }
+
+    public void SetDynamicMaximumConcurrentEnemies(int maximumEnemies)
+    {
+        if (maximumEnemies < 1 || maximumEnemies > MaximumConcurrentEnemies)
+            throw new ArgumentOutOfRangeException(nameof(maximumEnemies));
+
+        _dynamicMaximumConcurrentEnemies = maximumEnemies;
+    }
+
     public static int GetEnemyCountForWave(int wave)
     {
         if (wave <= 0 || wave > MaximumWave)
             throw new ArgumentOutOfRangeException(nameof(wave));
-        return Math.Min(3000, 80 + wave * 8);
+        return Math.Min(MaximumWaveEnemyCount, 80 + wave * 8);
     }
 
     public static int GetDifficultyForWave(int wave)
@@ -285,8 +311,7 @@ public partial class HordeModeController : Node3D
 
         CurrentWave++;
         RefreshBreachDirective();
-        _waveEnemyCount = Mathf.CeilToInt(
-            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
+        _waveEnemyCount = CalculateWaveEnemyCount();
         _pendingEnemies = _waveEnemyCount;
         _spawnedInWave = 0;
         _waveBossDefeated = false;
@@ -597,7 +622,7 @@ public partial class HordeModeController : Node3D
         int spawnBudget = MaximumSpawnsPerFrame;
         int spawnedThisCall = 0;
         while (_pendingEnemies > 0 &&
-            _activeEnemies.Count < MaximumConcurrentEnemies &&
+            _activeEnemies.Count < _dynamicMaximumConcurrentEnemies &&
             spawnBudget-- > 0)
         {
             string enemyId = GetEnemyIdForSpawn(_spawnedInWave);
@@ -740,13 +765,45 @@ public partial class HordeModeController : Node3D
         if (!IsWaveInProgress || _spawnedInWave == 0)
             return;
 
-        int updatedWaveCount = Mathf.CeilToInt(
-            GetEnemyCountForWave(CurrentWave) * _currentDirective.SpawnPressureMultiplier);
+        UpdateWaveSpawnTarget();
+    }
+
+    private int CalculateWaveEnemyCount()
+    {
+        return Math.Min(
+            MaximumWaveEnemyCount,
+            Mathf.CeilToInt(
+                GetEnemyCountForWave(CurrentWave) *
+                _currentDirective.SpawnPressureMultiplier *
+                _dynamicSpawnMultiplier));
+    }
+
+    private void UpdateWaveSpawnTarget()
+    {
+        if (!IsWaveInProgress)
+            return;
+
+        int updatedWaveCount = CalculateWaveEnemyCount();
         bool spawnTargetIncreased = updatedWaveCount > _waveEnemyCount;
         _waveEnemyCount = Math.Max(_spawnedInWave, updatedWaveCount);
         _pendingEnemies = Math.Max(0, _waveEnemyCount - _spawnedInWave);
         if (spawnTargetIncreased && _pendingEnemies > 0)
             CallDeferred(nameof(SpawnWithinBudget));
+    }
+
+    private void UpdateSynapseTelemetry()
+    {
+        AIOrchestrator? orchestrator = AIOrchestrator.Instance;
+        if (orchestrator is null)
+            return;
+
+        GlobalTelemetry telemetry = orchestrator.Telemetry;
+        telemetry.ActiveEnemies = _activeEnemies.Count;
+        telemetry.PlayerHealthPercentage = _player is PlayerController player &&
+            GodotObject.IsInstanceValid(player) &&
+            player.MaxHealth > 0.0f
+                ? Mathf.Clamp(player.Health / player.MaxHealth, 0.0f, 1.0f)
+                : 0.0f;
     }
 
     private void RecordLeaderDefeat()
@@ -1067,7 +1124,7 @@ public partial class HordeModeController : Node3D
         int nextWave = Math.Min(CurrentWave + 1, MaximumWave);
         _statusLabel.Text =
             $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count} " +
-            $"(H {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60} nearby, {_activeEnemies.Count}/{MaximumConcurrentEnemies} total; " +
+            $"(H {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60} nearby, {_activeEnemies.Count}/{_dynamicMaximumConcurrentEnemies} total; " +
             $"E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
             $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
         if (_nextWaveButton is not null)
