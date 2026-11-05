@@ -28,6 +28,19 @@ public partial class AIOrchestrator : Node
         var jsonAgent = new JsonSynapseAgent { Name = "JsonSynapseAgent" };
         AddChild(jsonAgent);
         RegisterAgent(jsonAgent);
+
+        var artbinder = new ArtbinderSynapseAgent { Name = "ArtbinderSynapseAgent" };
+        AddChild(artbinder);
+        RegisterAgent(artbinder);
+
+        var voiceBinder = new VoiceBinderAgent { Name = "VoiceBinderAgent" };
+        AddChild(voiceBinder);
+        RegisterAgent(voiceBinder);
+
+        var restAgent = new RestProtocolAgent { Name = "RestProtocolAgent" };
+        AddChild(restAgent);
+        RegisterAgent(restAgent);
+
         GD.Print("[AIOrchestrator] Bus central inicializado.");
     }
 
