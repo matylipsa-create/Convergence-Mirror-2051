@@ -125,6 +125,18 @@ public sealed class WorldStateLedger
         return true;
     }
 
+    public bool RecordBreachContainment(string breachId)
+    {
+        if (string.IsNullOrWhiteSpace(breachId))
+            throw new ArgumentException("Breach id cannot be empty.", nameof(breachId));
+        if (ResolvedSubBreaches.Contains(breachId, StringComparer.OrdinalIgnoreCase))
+            return false;
+
+        ActiveBreachesCollapsedCount = checked(ActiveBreachesCollapsedCount + 1);
+        ResolvedSubBreaches.Add(breachId);
+        return true;
+    }
+
     internal WorldStateLedger CreateCopy()
     {
         WorldStateLedger copy = JsonSerializer.Deserialize<WorldStateLedger>(

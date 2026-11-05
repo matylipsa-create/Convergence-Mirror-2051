@@ -42,7 +42,7 @@ public partial class BreachContainmentManager : Node
         ledger.Validate();
         _ledger = ledger;
         _containedBreaches.Clear();
-        foreach (string breachId in ledger.ResolvedBreaches)
+        foreach (string breachId in ledger.ResolvedSubBreaches)
             _containedBreaches.Add(breachId);
     }
 
@@ -96,8 +96,9 @@ public partial class BreachContainmentManager : Node
             }
             catch
             {
-                _ledger.ResolvedBreaches.RemoveAll(
+                _ledger.ResolvedSubBreaches.RemoveAll(
                     id => string.Equals(id, breachId, StringComparison.OrdinalIgnoreCase));
+                _ledger.ActiveBreachesCollapsedCount--;
                 throw;
             }
         }

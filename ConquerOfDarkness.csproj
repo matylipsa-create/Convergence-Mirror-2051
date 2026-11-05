@@ -5,4 +5,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>ConquerOfDarkness</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
 </Project>
