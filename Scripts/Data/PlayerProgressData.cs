@@ -2,13 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ConquerOfDarkness.Equipment;
 
 namespace ConquerOfDarkness.Data;
 
 public enum MutagenType
 {
     BiologicalPilotMirror,
-    AegisAiOverclock
+    AegisAiOverclock,
+    NightmareMutagen,
+    BreedersMutagen,
+    ReaperMutagen,
+    ReversoMutagen,
+    OmniosMutagen
 }
 
 public sealed class PlayerProgressData
@@ -24,7 +30,10 @@ public sealed class PlayerProgressData
     public int RunCount { get; set; }
     public int SystemGlitchLevel { get; set; }
     public MutagenType MutagenType { get; set; } = MutagenType.BiologicalPilotMirror;
+    public MutagenType CoreMutagenProfile { get; set; } = MutagenType.BiologicalPilotMirror;
+    public AegisArchetype AegisArchetype { get; set; } = AegisArchetype.Exodia;
     public List<string> UnlockedAegisModules { get; set; } = new();
+    public Dictionary<AegisCustomizationSlot, string> EquippedAegisPieces { get; set; } = new();
     public Dictionary<string, int> ParadoxEchoes { get; set; } = new(StringComparer.Ordinal);
 
     public string Serialize()
@@ -93,9 +102,36 @@ public sealed class PlayerProgressData
             throw new ArgumentOutOfRangeException(nameof(MutagenType), "Mutagen type is not recognized.");
         }
 
+        if (!Enum.IsDefined(CoreMutagenProfile))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(CoreMutagenProfile),
+                "A.E.G.I.S. core mutagen profile is not recognized.");
+        }
+
+        if (!Enum.IsDefined(AegisArchetype))
+        {
+            throw new ArgumentOutOfRangeException(nameof(AegisArchetype), "A.E.G.I.S. archetype is not recognized.");
+        }
+
         if (UnlockedAegisModules is null)
         {
             throw new ArgumentException("Unlocked Aegis modules cannot be null.", nameof(UnlockedAegisModules));
+        }
+
+        if (EquippedAegisPieces is null)
+        {
+            throw new ArgumentException("Equipped A.E.G.I.S. pieces cannot be null.", nameof(EquippedAegisPieces));
+        }
+
+        foreach (KeyValuePair<AegisCustomizationSlot, string> piece in EquippedAegisPieces)
+        {
+            if (!Enum.IsDefined(piece.Key) || string.IsNullOrWhiteSpace(piece.Value))
+            {
+                throw new ArgumentException(
+                    "Equipped A.E.G.I.S. pieces must have valid slots and identifiers.",
+                    nameof(EquippedAegisPieces));
+            }
         }
 
         var uniqueModules = new HashSet<string>(StringComparer.Ordinal);
