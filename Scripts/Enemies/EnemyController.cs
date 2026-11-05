@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Sinerys.Vision.Core;
 
 namespace ConquerOfDarkness;
 
@@ -157,7 +158,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	{
 		float visibility = WeatherSystem.Instance?.CurrentVisibility ?? 1.0f;
 		float darkness = 1.0f - Mathf.Clamp(visibility, 0.0f, 1.0f);
-		return Mathf.Clamp(BaseAggression * (1.0f + darkness), 0.0f, 2.0f);
+		float worldMultiplier = GlobalManager.Instance.GetAggressionForEnemy(GetEnemyId()) / 0.5f;
+		return Mathf.Clamp(BaseAggression * (1.0f + darkness) * worldMultiplier, 0.0f, 2.0f);
 	}
 
 	public void ApplyDamage(float amount)

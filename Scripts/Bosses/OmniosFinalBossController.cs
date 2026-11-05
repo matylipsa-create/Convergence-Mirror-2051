@@ -2,6 +2,7 @@ using System;
 using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
+using Sinerys.Vision.Core;
 
 namespace ConquerOfDarkness.Bosses;
 
@@ -176,7 +177,7 @@ public partial class OmniosFinalBossController : CharacterBody3D, IDamageReceive
     private void BeginAttack()
     {
         _pendingAttackAct = CurrentAct;
-        float radius = GetAttackRadius(_pendingAttackAct);
+        float radius = GetEffectiveAttackRadius(_pendingAttackAct);
         _windupRemaining = AttackWindupSeconds;
         _attackCooldownRemaining = Mathf.Max(
             0.65f,
@@ -205,9 +206,9 @@ public partial class OmniosFinalBossController : CharacterBody3D, IDamageReceive
         if (targets.Count == 0)
             targets = GetTree().GetNodesInGroup("Aegis");
 
-        float radius = GetAttackRadius(_pendingAttackAct);
+        float radius = GetEffectiveAttackRadius(_pendingAttackAct);
         float radiusSquared = radius * radius;
-        float damage = GetAttackDamage(_pendingAttackAct);
+        float damage = GetAttackDamage(_pendingAttackAct) * GlobalManager.Instance.CoopDamageMultiplier;
         foreach (Node node in targets)
         {
             if (node is not Node3D target || !GodotObject.IsInstanceValid(target) ||
@@ -340,6 +341,12 @@ public partial class OmniosFinalBossController : CharacterBody3D, IDamageReceive
         Act.Four => 40.0f,
         _ => throw new ArgumentOutOfRangeException(nameof(act))
     };
+
+    private static float GetEffectiveAttackRadius(Act act)
+    {
+        float radius = GetAttackRadius(act);
+        return GlobalManager.Instance.ShouldUseAoE() ? radius * 1.25f : radius;
+    }
 
     private static IDamageReceiver? FindDamageReceiver(Node target)
     {
