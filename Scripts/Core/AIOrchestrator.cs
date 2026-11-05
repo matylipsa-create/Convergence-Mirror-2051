@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ConquerOfDarkness;
+using Convergence.Binders;
 using Godot;
 
 namespace Convergence.Core;
@@ -24,6 +25,9 @@ public partial class AIOrchestrator : Node
 
     public override void _Ready()
     {
+        var jsonAgent = new JsonSynapseAgent { Name = "JsonSynapseAgent" };
+        AddChild(jsonAgent);
+        RegisterAgent(jsonAgent);
         GD.Print("[AIOrchestrator] Bus central inicializado.");
     }
 

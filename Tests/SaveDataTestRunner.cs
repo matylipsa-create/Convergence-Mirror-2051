@@ -4,6 +4,8 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Convergence.Binders;
+using Convergence.Core;
 using Sinerys.Core.Persistence;
 
 namespace Sinerys.Tests;
@@ -46,6 +48,8 @@ public partial class SaveDataTestRunner : Node
 		GD.Print($"user:// data directory: {OS.GetUserDataDir()}");
 		await RunTest("Round-trip save/load", TestRoundTrip);
 		await YieldOneFrame();
+		await RunTest("JSON Synapse asynchronous save", TestJsonSynapseSave);
+		await YieldOneFrame();
 		await RunTest("Legacy migration and unsupported schema backup", TestSchemaMigrationAndBackup);
 		await YieldOneFrame();
 		await RunTest("Checksum mismatch is backed up", TestChecksumBackup);
@@ -83,6 +87,34 @@ public partial class SaveDataTestRunner : Node
 		Assert(_save.CurrentData.PlayerName == "Test Operator", "Player name did not round-trip.");
 		Assert(_save.CurrentData.UnlockedBiomes.Contains("Brazil_Coast"), "Biome did not round-trip.");
 		_save.DeleteSlot(slot);
+	}
+
+	private async Task TestJsonSynapseSave()
+	{
+		int slot = Slot(10);
+		JsonSynapseAgent agent = (AIOrchestrator.Instance
+			?? throw new InvalidOperationException("AIOrchestrator autoload was not initialized."))
+			.GetNode<JsonSynapseAgent>("JsonSynapseAgent");
+
+		try
+		{
+			_save.DeleteSlot(slot);
+			_save.ResetInMemory();
+			_save.CurrentData.PlayerName = "Synapse Operator";
+			_save.CurrentData.TotalCurrency = 875;
+
+			Assert(await agent.SaveAsync(slot), "JSON Synapse save failed.");
+			Assert(_save.SlotExists(slot), "JSON Synapse did not create the save slot.");
+			Assert(await _save.LoadGameAsync(slot), "JSON Synapse save could not be loaded.");
+			Assert(_save.CurrentData.PlayerName == "Synapse Operator",
+				"JSON Synapse did not persist the player name.");
+			Assert(_save.CurrentData.TotalCurrency == 875,
+				"JSON Synapse did not persist the currency.");
+		}
+		finally
+		{
+			_save.DeleteSlot(slot);
+		}
 	}
 
 	private async Task TestSchemaMigrationAndBackup()

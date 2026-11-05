@@ -1,10 +1,17 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Sinerys.Vision.Core.Resilience;
+using IOFile = System.IO.File;
+using IOFileMode = System.IO.FileMode;
+using IOFileShare = System.IO.FileShare;
+using IOFileStream = System.IO.FileStream;
+using IOPath = System.IO.Path;
+using IODirectory = System.IO.Directory;
 
 namespace Sinerys.Core.Persistence;
 
@@ -60,21 +67,40 @@ public partial class SaveManager : Node
 				return FailSave(slot, validationError);
 			}
 
-			CurrentData.SchemaVersion = SaveSchema.Current;
-			CurrentData.LastSavedTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-			CurrentData.Checksum = SaveChecksum.Compute(CurrentData);
+			GameSaveData source = CurrentData;
+			GameSaveData snapshot = CloneData(source);
 
-			string json = JsonSerializer.Serialize(CurrentData, JsonOptions);
-			if (!TryWriteAtomically(GetSavePath(slot), json, out string writeError))
+			snapshot.SchemaVersion = SaveSchema.Current;
+			snapshot.LastSavedTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			source.SchemaVersion = snapshot.SchemaVersion;
+			source.LastSavedTimestamp = snapshot.LastSavedTimestamp;
+			if (!_storageCircuitBreaker.CanExecute())
 			{
+				return FailSave(slot, $"circuit_open:{_storageCircuitBreaker.Name}");
+			}
+
+			string savePath = ProjectSettings.GlobalizePath(GetSavePath(slot));
+			(bool written, string writeError, string checksum) = await Task.Run(() =>
+			{
+				snapshot.Checksum = SaveChecksum.Compute(snapshot);
+				string json = JsonSerializer.Serialize(snapshot, JsonOptions);
+				bool success = TryWriteAtomicallyCore(savePath, json, out string reason);
+				return (success, reason, snapshot.Checksum);
+			});
+			source.Checksum = checksum;
+			if (!written)
+			{
+				_storageCircuitBreaker.RecordFailure();
 				return FailSave(slot, writeError);
 			}
 
+			_storageCircuitBreaker.RecordSuccess();
 			EmitSignal(SignalName.GameSaved, slot);
 			return true;
 		}
 		catch (Exception exception)
 		{
+			_storageCircuitBreaker.RecordFailure();
 			return FailSave(slot, exception.Message);
 		}
 		finally
@@ -229,6 +255,26 @@ public partial class SaveManager : Node
 		return slot > 0;
 	}
 
+	private static GameSaveData CloneData(GameSaveData source)
+	{
+		return new GameSaveData
+		{
+			SchemaVersion = source.SchemaVersion,
+			LastSavedTimestamp = source.LastSavedTimestamp,
+			Checksum = source.Checksum,
+			PlayerName = source.PlayerName,
+			CompletedMissions = source.CompletedMissions,
+			UnlockedBiomes = new List<string>(source.UnlockedBiomes),
+			MissionScores = new Dictionary<string, int>(source.MissionScores),
+			TotalCurrency = source.TotalCurrency,
+			PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory),
+			MasterVolume = source.MasterVolume,
+			MantisVisionEnabled = source.MantisVisionEnabled,
+			ReduceMotion = source.ReduceMotion,
+			HapticFeedback = source.HapticFeedback
+		};
+	}
+
 	private static bool IsValidData(GameSaveData data, out string reason)
 	{
 		if (string.IsNullOrWhiteSpace(data.SchemaVersion) ||
@@ -257,7 +303,7 @@ public partial class SaveManager : Node
 
 		try
 		{
-			bool written = TryWriteAtomicallyCore(savePath, json, out reason);
+			bool written = TryWriteAtomicallyCore(ProjectSettings.GlobalizePath(savePath), json, out reason);
 			if (written)
 				_storageCircuitBreaker.RecordSuccess();
 			else
@@ -305,71 +351,90 @@ public partial class SaveManager : Node
 		}
 	}
 
-	private bool TryWriteAtomicallyCore(string savePath, string json, out string reason)
+	private static bool TryWriteAtomicallyCore(string savePath, string json, out string reason)
 	{
 		string temporaryPath = $"{savePath}.tmp";
 		string backupPath = $"{savePath}.bak";
 		string backupTemporaryPath = $"{backupPath}.tmp";
 		string displacedPath = $"{savePath}.swap";
 
-		if (!TryWriteText(temporaryPath, json, out reason))
+		try
 		{
-			return false;
-		}
-
-		bool hadPreviousSave = FileAccess.FileExists(savePath);
-		if (hadPreviousSave)
-		{
-			if (!TryCopyTextFile(savePath, backupTemporaryPath, out reason))
+			string? directory = IOPath.GetDirectoryName(savePath);
+			if (string.IsNullOrEmpty(directory))
 			{
-				TryRemoveFile(temporaryPath);
+				reason = "save_directory_missing";
 				return false;
 			}
 
-			if (!TryRemoveFile(backupPath))
-			{
-				TryRemoveFile(temporaryPath);
-				TryRemoveFile(backupTemporaryPath);
-				reason = "previous_backup_remove_failed";
-				return false;
-			}
+			IODirectory.CreateDirectory(directory);
+			WriteTextToDisk(temporaryPath, json);
 
-			if (!TryRename(backupTemporaryPath, backupPath, out reason))
-			{
-				TryRemoveFile(temporaryPath);
-				TryRemoveFile(backupTemporaryPath);
-				return false;
-			}
-
-			if (!TryRemoveFile(displacedPath) || !TryRename(savePath, displacedPath, out reason))
-			{
-				TryRemoveFile(temporaryPath);
-				if (string.IsNullOrEmpty(reason))
-				{
-					reason = "save_displace_failed";
-				}
-
-				return false;
-			}
-		}
-
-		if (TryRename(temporaryPath, savePath, out reason))
-		{
+			bool hadPreviousSave = IOFile.Exists(savePath);
 			if (hadPreviousSave)
 			{
-				TryRemoveFile(displacedPath);
+				IOFile.Copy(savePath, backupTemporaryPath, overwrite: true);
+				DeleteFileIfPresent(backupPath);
+				IOFile.Move(backupTemporaryPath, backupPath);
+
+				DeleteFileIfPresent(displacedPath);
+				IOFile.Move(savePath, displacedPath);
 			}
 
-			return true;
-		}
+			try
+			{
+				IOFile.Move(temporaryPath, savePath);
+				if (hadPreviousSave)
+				{
+					DeleteFileIfPresent(displacedPath);
+				}
 
-		TryRemoveFile(temporaryPath);
-		if (hadPreviousSave && !TryRename(displacedPath, savePath, out string rollbackError))
+				reason = string.Empty;
+				return true;
+			}
+			catch (Exception moveException)
+			{
+				DeleteFileIfPresent(temporaryPath);
+				string rollbackError = string.Empty;
+				if (hadPreviousSave)
+				{
+					try
+					{
+						IOFile.Move(displacedPath, savePath);
+					}
+					catch (Exception exception)
+					{
+						rollbackError = $"; rollback_failed:{exception.Message}";
+					}
+				}
+
+				reason = $"rename_failed:{savePath}:{moveException.Message}{rollbackError}";
+				return false;
+			}
+		}
+		catch (Exception exception)
 		{
-			reason = $"{reason}; rollback_failed:{rollbackError}";
+			DeleteFileIfPresent(temporaryPath);
+			DeleteFileIfPresent(backupTemporaryPath);
+			reason = $"io_exception:{exception.Message}";
+			return false;
 		}
+	}
 
-		return false;
+	private static void WriteTextToDisk(string path, string text)
+	{
+		byte[] contents = Encoding.UTF8.GetBytes(text);
+		using IOFileStream stream = new(path, IOFileMode.Create, System.IO.FileAccess.Write, IOFileShare.None);
+		stream.Write(contents);
+		stream.Flush(flushToDisk: true);
+	}
+
+	private static void DeleteFileIfPresent(string path)
+	{
+		if (IOFile.Exists(path))
+		{
+			IOFile.Delete(path);
+		}
 	}
 
 	private bool TryWriteText(string path, string text, out string reason)
