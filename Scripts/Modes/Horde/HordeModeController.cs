@@ -6,6 +6,7 @@ using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Convergence.Core;
 using Convergence.Modes.Horde;
+using Convergence.World;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Pooling;
@@ -86,6 +87,7 @@ public partial class HordeModeController : Node3D
     private int _waveEnemyCount;
     private int _nextFront;
     private bool _spawningEnabled;
+    private bool _completionSavePending;
     private bool _waveBossDefeated;
     private bool _pausedForPermanentReward;
     private int _squadOrder;
@@ -311,7 +313,7 @@ public partial class HordeModeController : Node3D
     {
         if (_enemyFactory is null || _enemiesRoot is null)
             throw new InvalidOperationException("Horde mode has not finished initializing.");
-        if (IsWaveInProgress)
+        if (IsWaveInProgress || _completionSavePending)
             return false;
         if (CurrentWave >= MaximumWave)
         {
@@ -711,11 +713,31 @@ public partial class HordeModeController : Node3D
         CallDeferred(nameof(SpawnWithinBudget));
     }
 
-    private void CompleteCurrentWave()
+    private async void CompleteCurrentWave()
     {
-        if (!_spawningEnabled)
+        if (!_spawningEnabled || _completionSavePending)
             return;
+
         _spawningEnabled = false;
+        _completionSavePending = true;
+        int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
+        if (pointsToBank > 0)
+        {
+            bool banked = await SSAlluvionHubController.CreditPersistentWalletAsync(this, pointsToBank);
+            if (banked)
+            {
+                (_lootAndScoring
+                    ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
+                    .MarkPointsBanked(pointsToBank);
+            }
+            else
+            {
+                GD.PushError(
+                    $"[HordeMode] {pointsToBank} puntos siguen pendientes; se reintentará al completar otra oleada.");
+            }
+        }
+
+        _completionSavePending = false;
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == MaximumWave)

@@ -20,6 +20,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     private readonly HashSet<string> _unlockedPassives = new(StringComparer.Ordinal);
     private int _currentScore;
     private int _currentPoints;
+    private int _unbankedPoints;
     private int _killStreak;
     private int _parryCount;
     private int _counterCount;
@@ -34,6 +35,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     public bool IsActive { get; set; } = true;
     public int CurrentScore => _currentScore;
     public int CurrentPoints => _currentPoints;
+    public int UnbankedPoints => _unbankedPoints;
     public int KillStreak => _killStreak;
     public int ParryCount => _parryCount;
     public int CounterCount => _counterCount;
@@ -72,6 +74,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
         ValidateConfiguration();
         _currentScore = 0;
         _currentPoints = 0;
+        _unbankedPoints = 0;
         _killStreak = 0;
         _parryCount = 0;
         _counterCount = 0;
@@ -131,6 +134,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
         int earnedPoints = (int)Math.Min(int.MaxValue, Math.Round(scoreDelta * 0.5));
         _currentScore = SaturatingAdd(_currentScore, scoreDelta);
         _currentPoints = SaturatingAdd(_currentPoints, earnedPoints);
+        _unbankedPoints = SaturatingAdd(_unbankedPoints, earnedPoints);
 
         GD.Print(
             $"[{AgentName}] Kill #{_killStreak} | Combo: x{_comboMultiplier:F1} | " +
@@ -147,6 +151,17 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     public int GetCurrentPoints() => _currentPoints;
     public float GetComboMultiplier() => _comboMultiplier;
     public int GetKillStreak() => _killStreak;
+
+    public void MarkPointsBanked(int amount)
+    {
+        if (amount < 0 || amount > _unbankedPoints)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(amount), "Banked points must be within the unbanked points balance.");
+        }
+
+        _unbankedPoints -= amount;
+    }
 
     public void OnParry()
     {
@@ -292,6 +307,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     private void AwardLootPoints(LootRarity rarity, int points)
     {
         _currentPoints = SaturatingAdd(_currentPoints, points);
+        _unbankedPoints = SaturatingAdd(_unbankedPoints, points);
         EmitSignal(SignalName.ScoreChanged, _currentScore, _currentPoints);
         EmitSignal(SignalName.LootCollected, (int)rarity, points);
         GD.Print($"[{AgentName}] Loot {rarity} recogido: +{points} pts.");
