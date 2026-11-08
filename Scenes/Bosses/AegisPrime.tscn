@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[node name="AegisPrime" type="CharacterBody3D"]
+script = ExtResource("res://Scripts/Bosses/AegisPrimeBossController.cs")
+
+[node name="CollisionShape" type="CollisionShape3D"]
+shape = CapsuleShape3D { Height = 6.0, Radius = 1.5 }
+
+[node name="MeshInstance" type="MeshInstance3D"]
+Mesh = SphereMesh { Radius = 3.0 }
+AlbedoColor = Color("#FF22A6")
+EmissionEnabled = true
+EmissionColor = Color("#FF22A6")
+EmissionEnergyMultiplier = 0.3
+
+[node name="Area3D" type="Area3D"]
+position = Vector3(0, -3.0, 0)
