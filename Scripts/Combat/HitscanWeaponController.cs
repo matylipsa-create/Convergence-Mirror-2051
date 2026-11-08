@@ -5,6 +5,9 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class HitscanWeaponController : WeaponController
 {
+    [Signal]
+    public delegate void HitConfirmedEventHandler(Node3D target, Vector3 position);
+
     [Export(PropertyHint.Layers3DPhysics)]
     public uint CollisionMask { get; set; } = uint.MaxValue;
 
@@ -16,11 +19,17 @@ public partial class HitscanWeaponController : WeaponController
             origin, end, CollisionMask, GetShooterCollisionRids());
         query.CollideWithAreas = true;
 
-        if (GetWorld3D().DirectSpaceState.IntersectRay(query).TryGetValue(
-                "collider", out Variant colliderVariant) &&
+        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.TryGetValue("collider", out Variant colliderVariant) &&
             colliderVariant.AsGodotObject() is Node collider)
         {
             DamageTarget(collider, Damage);
+            Node? target = collider;
+            while (target is not null && target is not Node3D)
+                target = target.GetParent();
+
+            if (target is Node3D hitTarget)
+                EmitSignal(SignalName.HitConfirmed, hitTarget, hit["position"].AsVector3());
         }
 
         NotifyFired(origin, direction);

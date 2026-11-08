@@ -149,6 +149,22 @@
                            "weakness":  "overheated_armor"
                        },
                        {
+                           "id":  "elite_colossus",
+                           "movementProfile": "BRUTE",
+                           "biomes": [
+                               "complejo_cern",
+                               "costa_hundida"
+                           ],
+                           "behavior": "charge",
+                           "damage": 35,
+                           "role": "elite",
+                           "name": "Coloso de asalto",
+                           "health": 5000,
+                           "speed": 2.2,
+                           "weakness": "core",
+                           "modelPath": "res://Scenes/Enemies/EliteColossus.tscn"
+                       },
+                       {
                            "id": "giant_scorpion",
                            "movementProfile": "ABERRANT",
                            "biomes": ["giza_ionizada"],

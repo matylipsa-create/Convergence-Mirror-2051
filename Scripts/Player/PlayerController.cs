@@ -95,6 +95,21 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     [Export(PropertyHint.Range, "0.1,10.0,0.1")]
     public float HarpoonCooldownSeconds { get; set; } = 1.0f;
 
+    [Export(PropertyHint.Range, "1,20,1")]
+    public int HitTriggerHitsRequired { get; set; } = 5;
+
+    [Export(PropertyHint.Range, "1.0,20.0,0.5")]
+    public float HitTriggerDamageMultiplier { get; set; } = 5.0f;
+
+    [Export]
+    public bool HasMagneticBoots { get; set; } = true;
+
+    [Export(PropertyHint.Range, "1.0,30.0,0.5")]
+    public float MagneticStickForce { get; set; } = 10.0f;
+
+    [Export(PropertyHint.Range, "0.1,5.0,0.1")]
+    public float MountedShotRecoil { get; set; } = 0.75f;
+
     [Export]
     public StringName TransformAction { get; set; } = "transform";
 
@@ -125,6 +140,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _standingCameraHeight;
     private WeaponController? _weapon;
     private SymbiosisController? _symbiosisController;
+    private EliteColossus? _mountedElite;
+    private float _hitTriggerCharge;
+    private float _climbProgress;
+    private float _mountRecoil;
+    private Vector3 _mountedRecoilOffset;
     private DualWieldController? _dualWield;
     private float _baseWeaponDamage;
     private float _mutagenDamageMultiplier = 1.0f;
@@ -213,7 +233,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _Ready()
     {
         if (!float.IsFinite(ParryWindowSeconds) || ParryWindowSeconds <= 0.0f ||
-            !float.IsFinite(ParryCounterDamage) || ParryCounterDamage < 0.0f)
+            !float.IsFinite(ParryCounterDamage) || ParryCounterDamage < 0.0f ||
+            HitTriggerHitsRequired <= 0 ||
+            !float.IsFinite(HitTriggerDamageMultiplier) || HitTriggerDamageMultiplier < 1.0f ||
+            !float.IsFinite(MagneticStickForce) || MagneticStickForce <= 0.0f ||
+            !float.IsFinite(MountedShotRecoil) || MountedShotRecoil <= 0.0f)
         {
             throw new InvalidOperationException("Parry window and counter damage settings are invalid.");
         }
@@ -309,6 +333,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _ExitTree()
     {
+        if (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite))
+            _mountedElite.OnPilotDismount(this);
         if (_spectrumVisorActive)
             BreachAnomalyEffects.Instance?.SetSpectrumVisorActive(this, false);
         if (Orchestrator.Instance is { } eventBus && GodotObject.IsInstanceValid(eventBus))
@@ -851,6 +877,22 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
+        if (_mountedElite is not null && @event.IsActionPressed(JumpAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            DismountElite();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_mountedElite is not null && @event.IsActionPressed("interact") &&
+            @event is not InputEventKey { Echo: true })
+        {
+            TryPlantClimbCharge();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.L })
         {
             SetTacticalLidarActive(!_tacticalLidarActive);
@@ -983,10 +1025,41 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _weapon is not null &&
             _inputBuffer?.ConsumeIfPressedRecently("fire") == true)
         {
-            if (_dualWield is not null)
+            if (_mountedElite is not null)
+                FireWhileMounted();
+            else if (_dualWield is not null)
                 _dualWield.FireWeapon(-_camera.GlobalBasis.Z);
             else
                 _weapon.Fire(-_camera.GlobalBasis.Z);
+        }
+
+        if (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite))
+        {
+            _mountRecoil = Mathf.MoveToward(
+                _mountRecoil,
+                0.0f,
+                MagneticStickForce * deltaSeconds * 0.25f);
+            _mountedRecoilOffset = _mountedRecoilOffset.MoveToward(
+                Vector3.Zero,
+                MagneticStickForce * deltaSeconds);
+            float climbInput = Input.GetAxis(MoveBackAction, MoveForwardAction);
+            _climbProgress = Mathf.Clamp(
+                _climbProgress + climbInput * deltaSeconds * 0.2f,
+                0.15f,
+                0.9f);
+            Vector3 attachedPosition = _mountedElite.GetMountPosition(_climbProgress) +
+                _mountedRecoilOffset;
+            float magneticBlend = 1.0f - Mathf.Exp(-MagneticStickForce * deltaSeconds);
+            GlobalPosition = GlobalPosition.Lerp(attachedPosition, magneticBlend);
+            Velocity = Vector3.Zero;
+            MoveAndSlide();
+            if (_mountRecoil >= MagneticStickForce)
+            {
+                GD.Print("[Player] Mounted recoil overcame magnetic boot adhesion.");
+                DismountElite();
+                Velocity = -_camera!.GlobalBasis.Z * MountedShotRecoil;
+            }
+            return;
         }
 
         if (input != _previousInput)
@@ -1086,7 +1159,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         Node? target = hitNode;
         while (target is not null)
         {
-            if (target.IsInGroup("Enemies") && target is IDamageReceiver damageReceiver)
+            if (target is IDamageReceiver damageReceiver &&
+                (target.IsInGroup("Enemies") || target is EliteColossusWeakPoint))
             {
                 receiver = damageReceiver;
                 break;
@@ -1104,6 +1178,120 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         receiver.ApplyDamage(HarpoonDamage);
         Vector3 impactPosition = hit["position"].AsVector3();
         _symbiosisController?.OnHarpoonHit(impactPosition);
+
+        EliteColossus? elite = FindEliteColossus(hitNode);
+        if (elite is not null)
+            TryMountElite(elite);
+    }
+
+    public bool TryMountElite(Node3D elite)
+    {
+        if (!HasMagneticBoots || elite is not EliteColossus colossus || _isDead ||
+            (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite)))
+        {
+            return false;
+        }
+
+        MountElite(colossus);
+        return true;
+    }
+
+    public void MountElite(Node3D elite)
+    {
+        if (!HasMagneticBoots)
+            throw new InvalidOperationException("The player does not have magnetic boots.");
+        if (elite is not EliteColossus colossus)
+            throw new ArgumentException("Only an Elite Colossus can be mounted.", nameof(elite));
+        if (_isDead || (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite)))
+            throw new InvalidOperationException("The player cannot mount another Elite Colossus.");
+
+        colossus.OnPilotMount(this);
+        _mountedElite = colossus;
+        _hitTriggerCharge = 0;
+        _climbProgress = 0.3f;
+        _mountRecoil = 0.0f;
+        _mountedRecoilOffset = Vector3.Zero;
+        GlobalPosition = colossus.GetMountPosition(_climbProgress);
+        GD.Print("[Player] Magnetic boots engaged; attached to the Elite Colossus.");
+    }
+
+    public void FireWhileMounted()
+    {
+        if (_mountedElite is null || !GodotObject.IsInstanceValid(_mountedElite) ||
+            _camera is null || _weapon is null)
+        {
+            return;
+        }
+
+        Vector3 direction = -_camera.GlobalBasis.Z;
+        _weapon.Fire(direction);
+        _hitTriggerCharge += 0.5f;
+        _mountRecoil += MountedShotRecoil;
+        _mountedRecoilOffset += _camera.GlobalBasis.Z * (MountedShotRecoil * 0.2f);
+        GD.Print("[Player] Mounted shot fired; recoil is loading against magnetic adhesion.");
+
+        if (_hitTriggerCharge < HitTriggerHitsRequired)
+            return;
+
+        _hitTriggerCharge = 0.0f;
+        float criticalDamage = _weapon.Damage * HitTriggerDamageMultiplier;
+        _mountedElite.ApplyMountedCriticalDamage(criticalDamage);
+        _symbiosisController?.OnHarpoonHit(_mountedElite.WeakPoint?.GlobalPosition ??
+            _mountedElite.GlobalPosition);
+        GD.Print($"[Player] HIT TRIGGER released for {criticalDamage:0.#} critical damage.");
+    }
+
+    public void OnEliteShakenOff(EliteColossus elite)
+    {
+        if (_mountedElite != elite)
+            return;
+
+        GD.Print("[Player] The Colossus shook the pilot off.");
+        DismountElite();
+        Velocity = Vector3.Up * JumpVelocity;
+    }
+
+    private void TryPlantClimbCharge()
+    {
+        if (_mountedElite is null || !GodotObject.IsInstanceValid(_mountedElite))
+            return;
+
+        float chargeDamage = (_weapon?.Damage ?? 0.0f) * HitTriggerDamageMultiplier;
+        if (chargeDamage <= 0.0f)
+        {
+            GD.PushWarning("[Player] Cannot plant a climb charge without an active weapon.");
+            return;
+        }
+
+        if (!_mountedElite.PlantClimbCharge(chargeDamage))
+            GD.Print("[Player] A climb charge is already armed.");
+    }
+
+    public void DismountElite()
+    {
+        EliteColossus? elite = _mountedElite;
+        _mountedElite = null;
+        _hitTriggerCharge = 0;
+        _mountRecoil = 0.0f;
+        _mountedRecoilOffset = Vector3.Zero;
+        if (elite is not null && GodotObject.IsInstanceValid(elite))
+        {
+            elite.OnPilotDismount(this);
+            GlobalPosition += Vector3.Up * 1.5f;
+            GD.Print("[Player] Magnetic boots disengaged; dismounting.");
+        }
+    }
+
+    private static EliteColossus? FindEliteColossus(Node? node)
+    {
+        while (node is not null)
+        {
+            if (node is EliteColossus elite)
+                return elite;
+            node = node.GetParent();
+        }
+
+        return null;
     }
 
     private HordeLootAndScoringSystem? FindHordeLootSystem()

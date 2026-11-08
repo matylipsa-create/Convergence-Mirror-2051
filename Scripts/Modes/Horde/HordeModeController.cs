@@ -17,6 +17,7 @@ namespace Sinerys.Vision.Modes.Horde;
 public partial class HordeModeController : Node3D
 {
     public const int MaximumWave = 1000;
+    public const int DefaultTotalWaves = 20;
     public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 4;
     public const float MaximumDynamicSpawnMultiplier = 2.5f;
@@ -29,6 +30,7 @@ public partial class HordeModeController : Node3D
     private const int LeaderWaveInterval = 10;
     private const int PermanentBossInterval = 100;
     private const string BossEnemyId = "elite_enforcer";
+    private const string ColossusEnemyId = "elite_colossus";
 
     private static readonly Vector3[] AttackFronts =
     {
@@ -121,6 +123,9 @@ public partial class HordeModeController : Node3D
     [Signal]
     public delegate void PermanentBossRewardGrantedEventHandler(string payloadJson);
 
+    [Export(PropertyHint.Range, "20,1000,1")]
+    public int TotalWaves { get; set; } = DefaultTotalWaves;
+
     public int CurrentWave { get; private set; }
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public float DynamicSpawnMultiplier => _dynamicSpawnMultiplier;
@@ -152,6 +157,10 @@ public partial class HordeModeController : Node3D
 
     public override void _Ready()
     {
+        if (TotalWaves is < DefaultTotalWaves or > MaximumWave)
+            throw new InvalidOperationException(
+                $"{nameof(TotalWaves)} must be between {DefaultTotalWaves} and {MaximumWave}.");
+
         _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
         _progress.Validate();
         _lootAndScoring = new HordeLootAndScoringSystem { Name = "HordeLootAndScoringSystem" };
@@ -315,7 +324,7 @@ public partial class HordeModeController : Node3D
             throw new InvalidOperationException("Horde mode has not finished initializing.");
         if (IsWaveInProgress || _completionSavePending)
             return false;
-        if (CurrentWave >= MaximumWave)
+        if (CurrentWave >= TotalWaves)
         {
             EmitSignal(SignalName.ExtractionOpened);
             return false;
@@ -334,10 +343,11 @@ public partial class HordeModeController : Node3D
         EmitSignal(SignalName.WaveStarted, CurrentWave, _waveEnemyCount, Difficulty);
         EventBus.Instance.EmitHordeWaveStarted(CurrentWave, _waveEnemyCount, Difficulty);
 
-        if (IsLeaderWave(CurrentWave))
+        if (IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves)
         {
-            EmitSignal(SignalName.BossSpawned, CurrentWave, BossEnemyId);
-            EventBus.Instance.EmitHordeBossSpawned(CurrentWave, BossEnemyId);
+            string bossId = CurrentWave == DefaultTotalWaves ? ColossusEnemyId : BossEnemyId;
+            EmitSignal(SignalName.BossSpawned, CurrentWave, bossId);
+            EventBus.Instance.EmitHordeBossSpawned(CurrentWave, bossId);
         }
         UnlockMutagensForWave(CurrentWave);
         SpawnWithinBudget();
@@ -694,7 +704,8 @@ public partial class HordeModeController : Node3D
             EnemyController enemy = _activeEnemies[index];
             if (GodotObject.IsInstanceValid(enemy) && enemy.CurrentHealth <= 0.0f)
             {
-                bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId;
+                bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId ||
+                    (enemy.GetEnemyId() == ColossusEnemyId && CurrentWave == DefaultTotalWaves);
                 Vector3 deathPosition = enemy.GlobalPosition;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
@@ -738,7 +749,7 @@ public partial class HordeModeController : Node3D
         _completionSavePending = false;
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
-        if (CurrentWave == MaximumWave)
+        if (CurrentWave == TotalWaves)
             EmitSignal(SignalName.ExtractionOpened);
         UpdateHordeHud();
     }
@@ -760,14 +771,26 @@ public partial class HordeModeController : Node3D
 
     private string GetEnemyIdForSpawn(int spawnIndex)
     {
+        if (CurrentWave == DefaultTotalWaves)
+            return ColossusEnemyId;
         if (IsLeaderWave(CurrentWave) && spawnIndex == 0)
             return BossEnemyId;
+        int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
+        int eliteCount = GetConfiguredEliteCount(CurrentWave);
+        if (spawnIndex >= baseCount && spawnIndex < baseCount + eliteCount)
+            return ColossusEnemyId;
+        if (spawnIndex >= baseCount + eliteCount)
+            spawnIndex -= baseCount + eliteCount;
         int enemyIndex = (CurrentWave - 1 + spawnIndex) % EnemyRotation.Length;
         return EnemyRotation[enemyIndex];
     }
 
     private EnemyCategory GetEnemyCategory(string enemyId)
     {
+        if (string.Equals(enemyId, ColossusEnemyId, StringComparison.OrdinalIgnoreCase))
+            return CurrentWave == DefaultTotalWaves && TotalWaves == DefaultTotalWaves
+                ? EnemyCategory.Boss
+                : EnemyCategory.Elite;
         if (string.Equals(enemyId, BossEnemyId, StringComparison.OrdinalIgnoreCase))
             return EnemyCategory.Boss;
 
@@ -804,12 +827,41 @@ public partial class HordeModeController : Node3D
 
     private int CalculateWaveEnemyCount()
     {
-        return Math.Min(
-            MaximumWaveEnemyCount,
-            Mathf.CeilToInt(
-                GetEnemyCountForWave(CurrentWave) *
-                _currentDirective.SpawnPressureMultiplier *
-                _dynamicSpawnMultiplier));
+        if (CurrentWave == DefaultTotalWaves)
+            return 1;
+
+        int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
+        int eliteCount = GetConfiguredEliteCount(CurrentWave);
+        int scheduledCount = baseCount + eliteCount;
+        return Math.Min(MaximumWaveEnemyCount, Mathf.CeilToInt(
+            scheduledCount *
+            _currentDirective.SpawnPressureMultiplier *
+            _dynamicSpawnMultiplier));
+    }
+
+    private static int GetConfiguredBaseEnemyCount(int wave)
+    {
+        return wave switch
+        {
+            <= 5 => 50,
+            <= 10 => 50,
+            <= 15 => 80,
+            < DefaultTotalWaves => 120,
+            DefaultTotalWaves => 0,
+            _ => GetEnemyCountForWave(wave)
+        };
+    }
+
+    private static int GetConfiguredEliteCount(int wave)
+    {
+        return wave switch
+        {
+            >= 6 and <= 10 => 1,
+            >= 11 and <= 15 => 2,
+            >= 16 and < DefaultTotalWaves => 3,
+            DefaultTotalWaves => 1,
+            _ => 0
+        };
     }
 
     private void UpdateWaveSpawnTarget()
@@ -996,12 +1048,18 @@ public partial class HordeModeController : Node3D
                 if (!enemy.IsInsideTree())
                     return;
                 enemy.ResetForPool();
+                if (enemy is EliteColossus colossus)
+                    colossus.ResetColossusState();
                 enemy.SetPoolActive(true);
             },
             enemy =>
             {
                 if (enemy.IsInsideTree())
+                {
+                    if (enemy is EliteColossus colossus)
+                        colossus.SetColossusPoolActive(false);
                     enemy.SetPoolActive(false);
+                }
             },
             maxRetained: MaximumRetainedEnemiesPerType);
         _enemyPools.Add(enemyId, pool);
@@ -1155,18 +1213,18 @@ public partial class HordeModeController : Node3D
     {
         if (_statusLabel is null)
             return;
-        int nextWave = Math.Min(CurrentWave + 1, MaximumWave);
+        int nextWave = Math.Min(CurrentWave + 1, TotalWaves);
         _statusLabel.Text =
-            $"HORDE  {CurrentWave}/{MaximumWave}   ACTIVE {_activeEnemies.Count} " +
+            $"HORDE  {CurrentWave}/{TotalWaves}   ACTIVE {_activeEnemies.Count} " +
             $"(H {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60} nearby, {_activeEnemies.Count}/{_dynamicMaximumConcurrentEnemies} total; " +
             $"E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
             $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
         if (_nextWaveButton is not null)
         {
-            _nextWaveButton.Text = CurrentWave >= MaximumWave
+            _nextWaveButton.Text = CurrentWave >= TotalWaves
                 ? "EXTRACTION AVAILABLE"
                 : $"START WAVE {nextWave}  ({_waveEnemyCount} HOSTILES)";
-            _nextWaveButton.Disabled = IsWaveInProgress || CurrentWave >= MaximumWave;
+            _nextWaveButton.Disabled = IsWaveInProgress || CurrentWave >= TotalWaves;
         }
         if (_squadOrderButton is not null)
             _squadOrderButton.Text = _squadOrder == 0 ? "SQUAD ORDER: ADVANCE" : "SQUAD ORDER: RETREAT";
