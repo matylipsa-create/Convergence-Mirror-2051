@@ -5,6 +5,7 @@ using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Convergence.Core;
+using Convergence.Modes.Horde;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Pooling;
@@ -61,6 +62,7 @@ public partial class HordeModeController : Node3D
     };
 
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
+    private readonly GlobalTelemetry _lootTelemetry = new();
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
         new(StringComparer.Ordinal);
     private readonly List<Node3D> _defenses = new();
@@ -71,6 +73,7 @@ public partial class HordeModeController : Node3D
     private SquadController? _squadController;
     private Node3D? _player;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
+    private HordeLootAndScoringSystem? _lootAndScoring;
     private Label? _statusLabel;
     private SwarmDensityManager? _swarmDensity;
     private BreachDirectorAI? _breachDirector;
@@ -149,6 +152,9 @@ public partial class HordeModeController : Node3D
     {
         _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
         _progress.Validate();
+        _lootAndScoring = new HordeLootAndScoringSystem { Name = "HordeLootAndScoringSystem" };
+        AddChild(_lootAndScoring);
+        _lootAndScoring.InitializeSynapse();
         BuildCampGeometry();
         var specializedDataLoader = new SpecializedDataMasterLoader();
         BreachDirectorRulesDto breachRules = specializedDataLoader.LoadBreachDirectorRules();
@@ -179,6 +185,7 @@ public partial class HordeModeController : Node3D
     public override void _ExitTree()
     {
         _spawningEnabled = false;
+        _lootAndScoring?.ShutdownSynapse();
         if (_pausedForPermanentReward)
             GetTree().Paused = false;
         P2PNetworkManager? network = P2PNetworkManager.Instance;
@@ -207,6 +214,9 @@ public partial class HordeModeController : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_lootAndScoring is { IsActive: true } lootAndScoring)
+            lootAndScoring.SynapseProcess(delta, _lootTelemetry);
+
         UpdateSynapseTelemetry();
         _directorRefreshTimer += (float)delta;
         if (_directorRefreshTimer >= LodRefreshInterval)
@@ -683,11 +693,15 @@ public partial class HordeModeController : Node3D
             if (GodotObject.IsInstanceValid(enemy) && enemy.CurrentHealth <= 0.0f)
             {
                 bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId;
+                Vector3 deathPosition = enemy.GlobalPosition;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
                 if (_spawnedCategories.Remove(enemy, out EnemySpawnTracking tracking))
                     _swarmDensity?.UnregisterSpawn(tracking.Category, tracking.IsNearby);
                 enemy.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
+                (_lootAndScoring
+                    ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
+                    .OnEnemyKilled(100, deathPosition);
                 if (leaderDefeated)
                     RecordLeaderDefeat();
                 break;

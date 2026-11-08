@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Convergence.Core;
+using Convergence.Modes.Horde;
 using Godot;
 
 namespace Convergence.Equipment;
@@ -188,26 +189,32 @@ public partial class SkyEyeAnalysisSystem : Node, ISynapseAgent
 
     private void ScanActiveLayers()
     {
+        bool detectedAnyTarget = false;
         foreach (AnalysisLayer layer in _activeLayers)
         {
             switch (layer)
             {
                 case AnalysisLayer.BrokenParts:
-                    AnalyzeGroup(layer, "BrokenParts");
+                    detectedAnyTarget |= AnalyzeGroup(layer, "BrokenParts");
                     break;
                 case AnalysisLayer.Lootable:
-                    AnalyzeGroup(layer, "Lootable");
-                    AnalyzeGroup(layer, "RareLoot");
+                    detectedAnyTarget |= AnalyzeGroup(layer, "Lootable");
+                    detectedAnyTarget |= AnalyzeGroup(layer, "RareLoot");
                     break;
                 case AnalysisLayer.EasterEgg:
-                    AnalyzeGroup(layer, "EasterEgg");
+                    detectedAnyTarget |= AnalyzeGroup(layer, "EasterEgg");
                     break;
                 case AnalysisLayer.WeakPoints:
-                    AnalyzeGroup(layer, "WeakPoints");
+                    detectedAnyTarget |= AnalyzeGroup(layer, "WeakPoints");
                     break;
                 default:
                     throw new InvalidOperationException($"Unsupported Sky-Eye analysis layer: {layer}.");
             }
+        }
+
+        if (detectedAnyTarget)
+        {
+            NotifyHordeScanSuccess();
         }
     }
 
@@ -225,13 +232,17 @@ public partial class SkyEyeAnalysisSystem : Node, ISynapseAgent
             return;
         }
 
-        AnalyzeGroup(layer, group);
+        if (AnalyzeGroup(layer, group))
+        {
+            NotifyHordeScanSuccess();
+        }
     }
 
-    private void AnalyzeGroup(AnalysisLayer layer, string group)
+    private bool AnalyzeGroup(AnalysisLayer layer, string group)
     {
         Vector3 scanOrigin = GetScanOrigin().GlobalPosition;
         float scanRadiusSquared = _scanRadius * _scanRadius;
+        bool detectedAnyTarget = false;
         foreach (Node target in GetTree().GetNodesInGroup(group))
         {
             if (target is not Node3D target3D ||
@@ -242,6 +253,19 @@ public partial class SkyEyeAnalysisSystem : Node, ISynapseAgent
             }
 
             AnalysisTargetDetected?.Invoke(layer, target3D);
+            detectedAnyTarget = true;
+        }
+
+        return detectedAnyTarget;
+    }
+
+    private void NotifyHordeScanSuccess()
+    {
+        if (GetTree().GetFirstNodeInGroup(HordeLootAndScoringSystem.HordeGroupName)
+            is HordeLootAndScoringSystem lootAndScoring &&
+            GodotObject.IsInstanceValid(lootAndScoring))
+        {
+            lootAndScoring.OnDroneScanSuccess();
         }
     }
 
