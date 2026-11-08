@@ -49,6 +49,13 @@ public partial class AIOrchestrator : Node
         AddChild(musicAgent);
         RegisterAgent(musicAgent);
 
+        var reactiveAudio = new Convergence.Audio.ReactiveAudioDirector
+        {
+            Name = "ReactiveAudioDirector"
+        };
+        AddChild(reactiveAudio);
+        RegisterAgent(reactiveAudio);
+
         var horrorDirector = new HorrorDirector { Name = "HorrorDirector" };
         horrorDirector.Configure(musicAgent, artbinder, voiceBinder);
         AddChild(horrorDirector);

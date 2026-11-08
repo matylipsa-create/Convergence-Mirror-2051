@@ -123,6 +123,36 @@ public partial class LootRewardManager : Node
 
     public int GetCurrentPoints() => GetSaveManager().CurrentData.TotalCurrency;
 
+    public async Task<bool> GrantExperienceAsync(int amount)
+    {
+        if (amount < 0)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        if (amount == 0)
+            return true;
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            PlayerProgressionManager progression = PlayerProgressionManager.Instance;
+            PlayerProgressionManager.XpMutation mutation =
+                progression.ApplyRewardExperience(saveManager.CurrentData, amount);
+            if (!await saveManager.SaveGameAsync())
+            {
+                progression.RollbackRewardExperience(saveManager.CurrentData, mutation);
+                GD.PushError("[LootRewardManager] Could not persist progression XP; XP remains ungranted.");
+                return false;
+            }
+
+            progression.NotifyRewardExperienceSaved(mutation);
+            return true;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
     private async Task<bool> DepositRewardAsync(
         string rewardType,
         int points,
@@ -141,10 +171,18 @@ public partial class LootRewardManager : Node
         try
         {
             SaveManager saveManager = GetSaveManager();
+            PlayerProgressionManager? progression = points > 0
+                ? PlayerProgressionManager.Instance
+                : null;
+            PlayerProgressionManager.XpMutation? xpMutation = points > 0
+                ? progression!.ApplyRewardExperience(saveManager.CurrentData, points / 2)
+                : null;
             int previousPoints = saveManager.CurrentData.TotalCurrency;
             long nextPoints = (long)previousPoints + points;
             if (nextPoints > int.MaxValue)
             {
+                if (xpMutation is not null)
+                    progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                 GD.PushError("[LootRewardManager] Reward rejected: persistent currency would overflow.");
                 return false;
             }
@@ -158,6 +196,8 @@ public partial class LootRewardManager : Node
                 long nextLootQuantity = (long)previousLootQuantity + lootQuantity;
                 if (previousLootQuantity < 0 || nextLootQuantity > int.MaxValue)
                 {
+                    if (xpMutation is not null)
+                        progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                     GD.PushError($"[LootRewardManager] Reward rejected: inventory count for '{lootId}' would overflow.");
                     return false;
                 }
@@ -170,6 +210,8 @@ public partial class LootRewardManager : Node
             if (!await saveManager.SaveGameAsync())
             {
                 saveManager.CurrentData.TotalCurrency = previousPoints;
+                if (xpMutation is not null)
+                    progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                 if (inventoryKey is not null)
                 {
                     if (previousLootQuantity == 0)
@@ -183,6 +225,8 @@ public partial class LootRewardManager : Node
             }
 
             EmitSignal(SignalName.RewardGranted, rewardType, points, lootId ?? string.Empty, lootQuantity);
+            if (xpMutation is not null)
+                progression!.NotifyRewardExperienceSaved(xpMutation);
             GD.Print(
                 $"[LootRewardManager] Persisted {rewardType} reward: +{points} points; " +
                 $"total {saveManager.CurrentData.TotalCurrency}.");

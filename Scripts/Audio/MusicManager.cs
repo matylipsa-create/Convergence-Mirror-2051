@@ -147,6 +147,18 @@ public partial class MusicManager : Node
         _horrorIntensity = Mathf.Clamp(value, 0.0f, 1.0f);
     }
 
+    public void SetReactiveTension(float value)
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(nameof(value));
+
+        float pitchScale = Mathf.Lerp(0.98f, 1.04f, Mathf.Clamp(value, 0.0f, 1.0f));
+        SetPitchScale(_ambientPlayer, pitchScale);
+        SetPitchScale(_intensityPlayer, pitchScale);
+        SetPitchScale(_percussionPlayer, pitchScale);
+        SetPitchScale(_distortionPlayer, pitchScale);
+    }
+
     private static void ConfigurePlayer(AudioStreamPlayer player, AudioStream? stream)
     {
         player.Stream = stream;
@@ -171,6 +183,12 @@ public partial class MusicManager : Node
         float volumeDb = Mathf.Lerp(currentVolumeDb, targetVolumeDb, transition);
         player.VolumeDb = volumeDb;
         return volumeDb;
+    }
+
+    private static void SetPitchScale(AudioStreamPlayer? player, float pitchScale)
+    {
+        if (player?.Stream is not null)
+            player.PitchScale = pitchScale;
     }
 
     private static float SmoothThreshold(float threshold, float value)

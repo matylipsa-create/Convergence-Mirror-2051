@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
 using Convergence.Modes.Horde;
+using Convergence.Visuals;
 
 namespace Convergence.Player;
 
@@ -51,6 +52,7 @@ public partial class SymbiosisController : Node
 
     private PlayerController? _playerBody;
     private Node3D? _formVisual;
+    private VoxelAnimator? _voxelAnimator;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
     private ShaderMaterial? _armorMaterial;
@@ -80,6 +82,8 @@ public partial class SymbiosisController : Node
             ?? throw new InvalidOperationException($"Symbiosis player path '{PlayerBodyPath}' is invalid.");
         _formVisual = GetNodeOrNull<Node3D>(FormVisualPath)
             ?? throw new InvalidOperationException($"Symbiosis visual path '{FormVisualPath}' is invalid.");
+        _voxelAnimator = GetNodeOrNull<VoxelAnimator>("../SymbiosisVisual/VoxelAnimator")
+            ?? throw new InvalidOperationException("Symbiosis requires its VoxelAnimator child.");
         _collisionShape = GetNodeOrNull<CollisionShape3D>(CollisionShapePath)
             ?? throw new InvalidOperationException(
                 $"Symbiosis collision path '{CollisionShapePath}' is invalid.");
@@ -159,6 +163,7 @@ public partial class SymbiosisController : Node
             profile.Height * 0.5f,
             _formVisual.Position.Z);
         _formVisual!.Visible = state != FormState.PilotHuman;
+        _voxelAnimator!.SetAnimating(state != FormState.PilotHuman);
 
         Vector3 targetScale = Vector3.One * profile.Scale;
         if (animate)
@@ -229,8 +234,9 @@ public partial class SymbiosisController : Node
         _formVisual!.AddChild(trace);
     }
 
-    private MeshInstance3D CreateMesh(string name, Mesh mesh, Vector3 position, Material material) =>
-        new()
+    private MeshInstance3D CreateMesh(string name, Mesh mesh, Vector3 position, Material material)
+    {
+        var instance = new MeshInstance3D
         {
             Name = name,
             Mesh = mesh,
@@ -238,6 +244,9 @@ public partial class SymbiosisController : Node
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On
         };
+        instance.AddToGroup("PointCloudTargets");
+        return instance;
+    }
 
     private void AnimateHarpoonIntegration(Vector3 worldPosition, int hitNumber)
     {

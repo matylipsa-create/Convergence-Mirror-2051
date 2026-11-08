@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Godot;
 using Sinerys.Vision.Core;
+using Convergence.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -90,6 +91,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	public override void _Ready()
 	{
 		AttackRequested += OnAttackRequested;
+		Destroyed += OnDestroyed;
 		_gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
 		_health = Mathf.Max(1.0f, MaxHealth);
 		GetNodeOrNull<MemoryComponent>("MemoryComponent")?.Bind(this);
@@ -123,6 +125,15 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	public override void _ExitTree()
 	{
 		AttackRequested -= OnAttackRequested;
+		Destroyed -= OnDestroyed;
+	}
+
+	private void OnDestroyed()
+	{
+		GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+			GlobalPosition + Vector3.Up * 0.85f,
+			Vector3.Up,
+			28);
 	}
 
 	public void ApplyImpulse(Vector3 impulse)

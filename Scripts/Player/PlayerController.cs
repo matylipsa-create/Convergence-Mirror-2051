@@ -12,6 +12,7 @@ using Sinerys.Vision.Progression;
 using Sinerys.Vision.Visuals.PointLineSystem;
 using Convergence.Modes.Horde;
 using Convergence.Player;
+using Convergence.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -301,6 +302,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         AddChild(_tacticalLidar);
         _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
         _weapon = _camera?.GetNodeOrNull<WeaponController>("WeaponController");
+        if (_weapon is not null)
+            _weapon.Fired += OnWeaponFired;
+        Died += OnPlayerDied;
         _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
         RefreshPermanentHordeUpgrades();
         if (_dnaProfile is null &&
@@ -334,12 +338,28 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _ExitTree()
     {
+        if (_weapon is not null && GodotObject.IsInstanceValid(_weapon))
+            _weapon.Fired -= OnWeaponFired;
+        Died -= OnPlayerDied;
         if (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite))
             _mountedElite.OnPilotDismount(this);
         if (_spectrumVisorActive)
             BreachAnomalyEffects.Instance?.SetSpectrumVisorActive(this, false);
         if (Orchestrator.Instance is { } eventBus && GodotObject.IsInstanceValid(eventBus))
             eventBus.PermanentBossRewardPublished -= OnPermanentBossRewardPublished;
+    }
+
+    private void OnWeaponFired(Vector3 origin, Vector3 direction)
+    {
+        GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(origin, direction, 4);
+    }
+
+    private void OnPlayerDied()
+    {
+        GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+            GlobalPosition,
+            Vector3.Up,
+            32);
     }
 
     public void SetMutagenDamageMultiplier(float multiplier)

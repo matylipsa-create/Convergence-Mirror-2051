@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Godot;
 
@@ -25,12 +26,26 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     [Export(PropertyHint.Range, "1,100000,1")]
     public int MaximumInstances { get; set; } = DefaultMaximumInstances;
 
+    [Export]
+    public NodePath SourceMeshPath { get; set; } = new();
+
+    [Export]
+    public bool DrawLines { get; set; } = true;
+
+    [Export]
+    public bool HideSourceMesh { get; set; }
+
+    [Export]
+    public Color InkColor { get; set; } = new(0.05f, 0.05f, 0.08f);
+
     public int PointCount => _points.Length;
 
     public override void _Ready()
     {
         ValidateSettings();
         SetupMultiMesh();
+        if (!string.IsNullOrEmpty(SourceMeshPath.ToString()))
+            BuildFromSourceMesh();
         AddToGroup("PointLineRenderers");
     }
 
@@ -161,6 +176,82 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
             var basis = Basis.Identity.Scaled(Vector3.One * point.Size);
             _pointInstances.SetInstanceTransform(index, new Transform3D(basis, point.Position));
             _pointInstances.SetInstanceColor(index, point.Color);
+        }
+    }
+
+    private void BuildFromSourceMesh()
+    {
+        MeshInstance3D source = GetNodeOrNull<MeshInstance3D>(SourceMeshPath)
+            ?? throw new InvalidOperationException(
+                $"PointCloudRenderer source path '{SourceMeshPath}' does not resolve to a MeshInstance3D.");
+        Mesh? mesh = source.Mesh;
+        if (mesh is null)
+            throw new InvalidOperationException($"PointCloudRenderer source '{source.GetPath()}' has no mesh.");
+
+        Vector3[] faces = mesh.GetFaces();
+        if (faces.Length == 0)
+            throw new InvalidOperationException($"PointCloudRenderer source '{source.GetPath()}' has no triangle faces.");
+
+        Transform3D sourceToRenderer = GlobalTransform.AffineInverse() * source.GlobalTransform;
+        var points = new List<PointInstanceData>(Math.Min(MaximumInstances, faces.Length));
+        var pointIndices = new Dictionary<Vector3, int>();
+        var lines = new List<LineInstanceData>(Math.Min(MaximumInstances, faces.Length));
+        var uniqueLines = new HashSet<(int From, int To)>();
+        int faceCount = faces.Length / 3;
+        int faceStride = Math.Max(1, (faceCount + MaximumInstances - 1) / MaximumInstances);
+        float lineThickness = Mathf.Max(0.001f, DefaultPointSize * 0.35f);
+
+        for (int face = 0; face < faceCount; face += faceStride)
+        {
+            int vertex = face * 3;
+            int first = AddPoint(sourceToRenderer * faces[vertex]);
+            int second = AddPoint(sourceToRenderer * faces[vertex + 1]);
+            int third = AddPoint(sourceToRenderer * faces[vertex + 2]);
+
+            if (DrawLines)
+            {
+                AddLine(first, second);
+                AddLine(second, third);
+                AddLine(third, first);
+            }
+        }
+
+        SetPoints(points);
+        if (DrawLines && lines.Count > 0)
+        {
+            var lineRenderer = new LineChainRenderer
+            {
+                Name = "PointCloudLines",
+                DefaultLineThickness = lineThickness,
+                MaximumInstances = MaximumInstances
+            };
+            AddChild(lineRenderer);
+            lineRenderer.SetGeometry(points, lines);
+        }
+
+        if (HideSourceMesh)
+            source.Visible = false;
+
+        int AddPoint(Vector3 position)
+        {
+            if (pointIndices.TryGetValue(position, out int index))
+                return index;
+            if (points.Count >= MaximumInstances)
+                return -1;
+
+            index = points.Count;
+            pointIndices.Add(position, index);
+            points.Add(new PointInstanceData(position, InkColor, DefaultPointSize));
+            return index;
+        }
+
+        void AddLine(int from, int to)
+        {
+            if (from < 0 || to < 0 || from == to || lines.Count >= MaximumInstances)
+                return;
+            (int, int) key = from < to ? (from, to) : (to, from);
+            if (uniqueLines.Add(key))
+                lines.Add(new LineInstanceData(from, to, InkColor, lineThickness));
         }
     }
 

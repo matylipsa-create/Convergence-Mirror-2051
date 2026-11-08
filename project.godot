@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Convergence: Mirror 2051"
-run/main_scene="res://Scenes/UI/MainMenu.tscn"
+run/main_scene="res://Scenes/UI/TitleScreen.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -24,6 +24,7 @@ config/icon="res://icon.svg"
 EventBus="*res://Scripts/Core/EventBus.cs"
 TimeManager="*res://Scripts/Systems/TimeManager.cs"
 SaveManager="*res://Scripts/Core/Persistence/SaveManager.cs"
+PlayerProgressionManager="*res://Scripts/Core/PlayerProgressionManager.cs"
 LootRewardManager="*res://Scripts/Core/LootRewardManager.cs"
 GlobalManager="*res://Scripts/Core/GlobalManager.cs"
 SceneTransitionManager="*res://Scripts/Core/SceneTransitionManager.cs"
@@ -36,6 +37,8 @@ PerformanceMonitor="*res://Scripts/Visuals/PerformanceMonitor.cs"
 BreachAnomalyEffects="*res://Scripts/Systems/BreachAnomalyEffects.cs"
 StyleManager="*res://Scripts/Visuals/StyleManager.cs"
 PixelArtRenderer="*res://Scripts/Visuals/PixelArtRenderer.cs"
+PointCloudManager="*res://Scripts/Visuals/PointCloudManager.cs"
+InkParticleSystem="*res://Scripts/Visuals/InkParticleSystem.cs"
 Weather="*res://Scripts/Systems/WeatherSystem.cs"
 FourthWall="*res://Scripts/Systems/FourthWallSystem.cs"
 MutagenSystem="*res://Scripts/Progression/MutagenSystem.cs"
