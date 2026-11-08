@@ -9,9 +9,10 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 	private const int LowFpsThreshold = 60;
 
 	private float _fpsCheckTimer;
+	private bool _wasTensionHigh;
 
 	public string AgentName => "Artbinder_Synapse";
-	public AgentBias Bias => AgentBias.Performance;
+	public AgentBias Bias => AgentBias.Immersion;
 	public bool IsActive { get; set; } = true;
 	public int CurrentFps { get; private set; }
 
@@ -22,6 +23,13 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 
 	public void SynapseProcess(double delta, GlobalTelemetry telemetry)
 	{
+		bool isTensionHigh = telemetry.CurrentTensionLevel > 0.7f;
+		if (isTensionHigh && !_wasTensionHigh)
+		{
+			GD.Print("[Artbinder] Tensión alta. Trazos de tinta agresivos.");
+		}
+		_wasTensionHigh = isTensionHigh;
+
 		_fpsCheckTimer += (float)delta;
 		if (_fpsCheckTimer < FpsCheckInterval)
 		{

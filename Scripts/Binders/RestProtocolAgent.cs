@@ -11,7 +11,7 @@ public partial class RestProtocolAgent : Node, ISynapseAgent
 	private bool _hasNotified;
 
 	public string AgentName => "Rest_Protocol_Synapse";
-	public AgentBias Bias => AgentBias.Performance;
+	public AgentBias Bias => AgentBias.Caregiver;
 	public bool IsActive { get; set; } = true;
 
 	public void InitializeSynapse()
@@ -25,7 +25,7 @@ public partial class RestProtocolAgent : Node, ISynapseAgent
 		if (_sessionTimeSeconds >= TwoHoursInSeconds && !_hasNotified)
 		{
 			_hasNotified = true;
-			GD.Print($"[{AgentName}] ¡ATENCIÓN! Han pasado 2 horas. Sugerencia: guardá la partida y descansá.");
+			GD.Print($"[{AgentName}] SUSURRO DE AEGIS: 'Portador, tu biología requiere mantenimiento. Descansa.'");
 		}
 	}
 

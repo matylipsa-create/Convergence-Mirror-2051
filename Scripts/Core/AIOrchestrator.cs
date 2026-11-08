@@ -41,6 +41,10 @@ public partial class AIOrchestrator : Node
         AddChild(restAgent);
         RegisterAgent(restAgent);
 
+        var musicAgent = new MusicSfXBinderAgent { Name = "MusicSfXBinderAgent" };
+        AddChild(musicAgent);
+        RegisterAgent(musicAgent);
+
         GD.Print("[AIOrchestrator] Bus central inicializado.");
     }
 

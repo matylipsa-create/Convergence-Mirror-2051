@@ -5,7 +5,8 @@ public enum AgentBias
     Performance,
     Immersion,
     Network,
-    Gameplay
+    Gameplay,
+    Caregiver
 }
 
 public interface ISynapseAgent

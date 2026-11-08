@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Convergence.Core;
 
@@ -6,6 +7,7 @@ namespace Convergence.Binders;
 public partial class VoiceBinderAgent : Node, ISynapseAgent
 {
 	private AudioEffectCapture? _captureEffect;
+	private string _lastReportedConcernedIntent = string.Empty;
 
 	public string AgentName => "Voice_Binder_Synapse";
 	public AgentBias Bias => AgentBias.Immersion;
@@ -40,6 +42,20 @@ public partial class VoiceBinderAgent : Node, ISynapseAgent
 
 	public void SynapseProcess(double delta, GlobalTelemetry telemetry)
 	{
+		string intent = telemetry.LatestVoiceIntent;
+		bool isConcernedIntent =
+			intent.Contains("miedo", StringComparison.OrdinalIgnoreCase) ||
+			intent.Contains("frustración", StringComparison.OrdinalIgnoreCase);
+		if (isConcernedIntent && !string.Equals(
+				intent,
+				_lastReportedConcernedIntent,
+				StringComparison.OrdinalIgnoreCase))
+		{
+			GD.Print("[VoiceBinder] El jugador está frustrado. Reduciendo dificultad.");
+		}
+
+		_lastReportedConcernedIntent = isConcernedIntent ? intent : string.Empty;
+
 		if (_captureEffect is not null && _captureEffect.GetFramesAvailable() > 0)
 		{
 			_captureEffect.ClearBuffer();
