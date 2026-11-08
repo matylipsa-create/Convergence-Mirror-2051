@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://Scripts/Progression/MutagenMutationVisual.cs" id="7"]
 [ext_resource type="Shader" path="res://Shaders/Styles/mutagen_body.gdshader" id="8"]
 [ext_resource type="Script" path="res://Scripts/Player/SymbiosisController.cs" id="9"]
+[ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="10_toon"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -90,3 +91,4 @@ script = ExtResource("9")
 PlayerBodyPath = NodePath("..")
 FormVisualPath = NodePath("../SymbiosisVisual")
 CollisionShapePath = NodePath("../CollisionShape3D")
+ToonMaterial = ExtResource("10_toon")

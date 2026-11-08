@@ -1,0 +1,31 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://Assets/Shaders/ConvergenceToon.gdshader" id="1_toon"]
+[ext_resource type="Shader" path="res://Shaders/Styles/cell_shade_outline.gdshader" id="2_outline"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ToonOutline"]
+shader = ExtResource("2_outline")
+shader_parameter/outline_color = Color(0.018, 0.008, 0.03, 1)
+shader_parameter/outline_width = 0.018
+
+[resource]
+resource_local_to_scene = true
+next_pass = SubResource("ShaderMaterial_ToonOutline")
+shader = ExtResource("1_toon")
+shader_parameter/albedo_color = Color(0.68, 0.72, 0.82, 1)
+shader_parameter/shadow_tint = Color(0.035, 0.018, 0.06, 1)
+shader_parameter/mid_tint = Color(0.68, 0.65, 0.76, 1)
+shader_parameter/highlight_tint = Color(1, 0.96, 0.88, 1)
+shader_parameter/shadow_threshold = 0.28
+shader_parameter/highlight_threshold = 0.72
+shader_parameter/band_softness = 0.015
+shader_parameter/metallic = 0.15
+shader_parameter/roughness = 0.7
+shader_parameter/emission_color = Color(0, 0, 0, 1)
+shader_parameter/emission_energy = 0.0
+shader_parameter/hatching_enabled = true
+shader_parameter/cross_hatching = false
+shader_parameter/hatch_frequency = 36.0
+shader_parameter/hatch_line_width = 0.055
+shader_parameter/hatch_strength = 0.36
+shader_parameter/hatch_color = Color(0.012, 0.006, 0.022, 1)

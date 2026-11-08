@@ -11,7 +11,6 @@ namespace Sinerys.Vision.UI
         private Button _pvpveButton = null!;
         private Button _hubButton = null!;
         private Button _exitButton = null!;
-        private OptionButton _difficultyOption = null!;
 
         public override void _Ready()
         {
@@ -20,7 +19,6 @@ namespace Sinerys.Vision.UI
             _pvpveButton = GetNode<Button>("PvPvEButton");
             _hubButton = GetNode<Button>("ShelterButton");
             _exitButton = GetNode<Button>("ExitButton");
-            _difficultyOption = GetNode<OptionButton>("DifficultyOption");
             _campaignButton.Pressed += OnCampaignPressed;
             _hordeButton.Pressed += OnHordePressed;
             _pvpveButton.Pressed += OnPvPvEPressed;
@@ -57,8 +55,7 @@ namespace Sinerys.Vision.UI
         {
             var payload = new GameModeLaunchPayload
             {
-                Mode = mode,
-                Difficulty = mode == GameModeLaunch.Campaign ? _difficultyOption.Selected + 1 : 1
+                Mode = mode
             };
             payload.Validate();
             GlobalManager.Instance.LaunchFromJson(GamePayloadJson.Serialize(payload));

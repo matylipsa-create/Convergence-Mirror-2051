@@ -1,8 +1,7 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Enemies/EnemyController.cs" id="1"]
-[ext_resource type="Shader" path="res://Shaders/Styles/aegis_cel_shade.gdshader" id="2_cel"]
-[ext_resource type="Shader" path="res://Shaders/Styles/cell_shade_outline.gdshader" id="3_outline"]
+[ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="2_toon"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_enemy"]
 radius = 0.35
@@ -24,20 +23,6 @@ height = 1.6
 radius = 0.08
 height = 0.16
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_enemy_outline"]
-shader = ExtResource("3_outline")
-shader_parameter/outline_color = Color(0.012, 0.004, 0.02, 1)
-shader_parameter/outline_width = 0.018
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_enemy"]
-next_pass = SubResource("ShaderMaterial_enemy_outline")
-shader = ExtResource("2_cel")
-shader_parameter/albedo_color = Color(0.16, 0.13, 0.16, 1)
-shader_parameter/toon_threshold = 0.42
-shader_parameter/toon_softness = 0.008
-shader_parameter/hatching_enabled = true
-shader_parameter/hatch_strength = 0.36
-
 [sub_resource type="StandardMaterial3D" id="Material3D_enemy_eye"]
 shading_mode = 0
 albedo_color = Color(0.95, 0.015, 0.18, 1)
@@ -57,7 +42,7 @@ shape = SubResource("CapsuleShape3D_enemy")
 [node name="VisualPlaceholder" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.85, 0)
 mesh = SubResource("CapsuleMesh_enemy_placeholder")
-material_override = SubResource("ShaderMaterial_enemy")
+material_override = ExtResource("2_toon")
 
 [node name="ThreatEye" type="MeshInstance3D" parent="."]
 position = Vector3(0, 1.25, -0.25)

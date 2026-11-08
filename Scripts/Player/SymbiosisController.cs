@@ -46,12 +46,15 @@ public partial class SymbiosisController : Node
     [Export]
     public NodePath CollisionShapePath { get; set; } = new("../CollisionShape3D");
 
+    [Export]
+    public ShaderMaterial? ToonMaterial { get; set; }
+
     private PlayerController? _playerBody;
     private Node3D? _formVisual;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
-    private StandardMaterial3D? _armorMaterial;
-    private StandardMaterial3D? _inkMaterial;
+    private ShaderMaterial? _armorMaterial;
+    private ShaderMaterial? _inkMaterial;
     private MeshInstance3D? _harpoonCore;
     private readonly List<MeshInstance3D> _harpoonAttachments = new();
     private float _fusionTimeRemaining;
@@ -98,14 +101,15 @@ public partial class SymbiosisController : Node
             _fusionTimeRemaining = Mathf.Max(0.0f, _fusionTimeRemaining - (float)delta);
             float pulse = 0.35f + (Mathf.Sin(_fusionTimeRemaining * 32.0f) + 1.0f) * 0.4f;
             if (_inkMaterial is not null)
-                _inkMaterial.EmissionEnergyMultiplier = pulse;
+                _inkMaterial.SetShaderParameter("emission_energy", pulse);
         }
 
         if (CurrentState != FormState.PilotHuman && _inkMaterial is not null)
         {
             _inkTime += (float)delta;
-            _inkMaterial.EmissionEnergyMultiplier =
-                0.55f + (Mathf.Sin(_inkTime * 2.4f) + 1.0f) * 0.25f;
+            _inkMaterial.SetShaderParameter(
+                "emission_energy",
+                0.55f + (Mathf.Sin(_inkTime * 2.4f) + 1.0f) * 0.25f);
         }
     }
 
@@ -179,21 +183,20 @@ public partial class SymbiosisController : Node
 
     private void BuildFormVisual()
     {
-        _armorMaterial = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.12f, 0.2f, 0.24f),
-            Metallic = 0.82f,
-            Roughness = 0.24f
-        };
-        _inkMaterial = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.025f, 0.035f, 0.055f),
-            Metallic = 0.25f,
-            Roughness = 0.2f,
-            EmissionEnabled = true,
-            Emission = new Color(0.08f, 0.83f, 0.78f),
-            EmissionEnergyMultiplier = 0.7f
-        };
+        ShaderMaterial toonTemplate = ToonMaterial
+            ?? throw new InvalidOperationException("Symbiosis requires a toon material resource.");
+
+        _armorMaterial = (ShaderMaterial)toonTemplate.Duplicate();
+        _armorMaterial.SetShaderParameter("albedo_color", new Color(0.12f, 0.2f, 0.24f));
+        _armorMaterial.SetShaderParameter("metallic", 0.82f);
+        _armorMaterial.SetShaderParameter("roughness", 0.24f);
+
+        _inkMaterial = (ShaderMaterial)toonTemplate.Duplicate();
+        _inkMaterial.SetShaderParameter("albedo_color", new Color(0.025f, 0.035f, 0.055f));
+        _inkMaterial.SetShaderParameter("metallic", 0.25f);
+        _inkMaterial.SetShaderParameter("roughness", 0.2f);
+        _inkMaterial.SetShaderParameter("emission_color", new Color(0.08f, 0.83f, 0.78f));
+        _inkMaterial.SetShaderParameter("emission_energy", 0.7f);
 
         AddArmorPlate("Torso", new Vector3(0.78f, 0.9f, 0.36f), new Vector3(0.0f, 0.0f, 0.0f));
         AddArmorPlate("LeftShoulder", new Vector3(0.42f, 0.35f, 0.42f), new Vector3(-0.55f, 0.42f, 0.0f));
