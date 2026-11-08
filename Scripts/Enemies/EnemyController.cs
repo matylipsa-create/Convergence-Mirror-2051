@@ -417,6 +417,10 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 				continue;
 			}
 
+			if (target is PlayerController parryingPlayer &&
+				parryingPlayer.TryParryIncomingAttack(this))
+				continue;
+
 			float aggression = CalculateAggression();
 			float damageMultiplier = aggression > 1.5f
 				? 1.25f

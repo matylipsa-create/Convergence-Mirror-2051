@@ -10,6 +10,7 @@ using Sinerys.Vision.Combat;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Progression;
 using Sinerys.Vision.Visuals.PointLineSystem;
+using Convergence.Modes.Horde;
 
 namespace ConquerOfDarkness;
 
@@ -76,6 +77,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     [Export]
     public StringName JumpAction { get; set; } = "jump";
 
+    [Export(PropertyHint.Range, "0.05,1.0,0.05")]
+    public float ParryWindowSeconds { get; set; } = 0.3f;
+
+    [Export(PropertyHint.Range, "0.0,10000.0,1.0")]
+    public float ParryCounterDamage { get; set; } = 25.0f;
+
+    [Export]
+    public StringName ParryAction { get; set; } = "parry";
+
     [Export]
     public StringName CrouchAction { get; set; } = "crouch";
 
@@ -122,6 +132,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private EquipmentItem? _equippedHelmet;
     private MoralNodeSystem? _moralNode;
     private bool _friendlyFireVetoActive;
+    private bool _isParrying;
+    private float _parryTimer;
     private float _directorVisualJitter;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
@@ -162,6 +174,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         (_isCrouching ? CrouchSpeedMultiplier : 1.0f);
 
     public bool IsHordeKnockbackImmune => _equippedArmor?.HordeKnockbackImmunity == true;
+    public bool IsParrying => _isParrying;
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
         (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
@@ -180,6 +193,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _Ready()
     {
+        if (!float.IsFinite(ParryWindowSeconds) || ParryWindowSeconds <= 0.0f ||
+            !float.IsFinite(ParryCounterDamage) || ParryCounterDamage < 0.0f)
+        {
+            throw new InvalidOperationException("Parry window and counter damage settings are invalid.");
+        }
+
+        if (!InputMap.HasAction(ParryAction))
+        {
+            throw new InvalidOperationException(
+                $"Player parry input action '{ParryAction}' is not configured in the Input Map.");
+        }
+
         _baseMaxHealth = MaxHealth;
         _jumpActionName = JumpAction.ToString();
         _health = Mathf.Max(1.0f, MaxHealth);
@@ -310,6 +335,37 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     {
         _isFractured = fractured;
         RefreshDnaStats();
+    }
+
+    public void StartParry()
+    {
+        if (_isDead || _isParrying)
+            return;
+
+        _isParrying = true;
+        _parryTimer = ParryWindowSeconds;
+        GD.Print("[Player] Parry iniciado.");
+    }
+
+    public bool TryParryIncomingAttack(EnemyController attacker)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        if (!_isParrying || _isDead || !GodotObject.IsInstanceValid(attacker))
+            return false;
+
+        _isParrying = false;
+        _parryTimer = 0.0f;
+        GD.Print("[Player] ¡PARRY EXITOSO!");
+        FindHordeLootSystem()?.OnParry();
+
+        if (ParryCounterDamage > 0.0f && attacker.CurrentHealth > 0.0f)
+        {
+            attacker.ApplyDamage(ParryCounterDamage);
+            GD.Print("[Player] ¡COUNTER! Daño extra al enemigo.");
+            FindHordeLootSystem()?.OnCounter();
+        }
+
+        return true;
     }
 
     public float CalculateCriticalChance(float baseCriticalChance, bool paranoiaGambitActive) =>
@@ -706,6 +762,14 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(ParryAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            StartParry();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.L })
         {
             SetTacticalLidarActive(!_tacticalLidarActive);
@@ -784,6 +848,17 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
+        if (_isParrying)
+        {
+            _parryTimer -= deltaSeconds;
+            if (_parryTimer <= 0.0f)
+            {
+                _isParrying = false;
+                _parryTimer = 0.0f;
+                GD.Print("[Player] Parry fallido (ventana cerrada).");
+            }
+        }
+
         bool buffsExpired = _activeBuffs.AdvanceTime(deltaSeconds);
         _equippedArmor?.AdvanceTime(deltaSeconds);
         if (!ReferenceEquals(_equippedArmor, _equippedHelmet))
@@ -901,6 +976,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
 
         return nearest;
+    }
+
+    private HordeLootAndScoringSystem? FindHordeLootSystem()
+    {
+        Node? node = GetTree().GetFirstNodeInGroup(HordeLootAndScoringSystem.HordeGroupName);
+        return node is HordeLootAndScoringSystem lootSystem &&
+               GodotObject.IsInstanceValid(lootSystem)
+            ? lootSystem
+            : null;
     }
 
     private bool CanStandUp()
