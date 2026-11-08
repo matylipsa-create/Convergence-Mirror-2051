@@ -1,6 +1,6 @@
 using Godot;
-using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 
 namespace Sinerys.Vision.UI
 {
@@ -9,7 +9,7 @@ namespace Sinerys.Vision.UI
         private Button _campaignButton = null!;
         private Button _hordeButton = null!;
         private Button _pvpveButton = null!;
-        private Button _shelterButton = null!;
+        private Button _hubButton = null!;
         private Button _exitButton = null!;
         private OptionButton _difficultyOption = null!;
 
@@ -18,13 +18,13 @@ namespace Sinerys.Vision.UI
             _campaignButton = GetNode<Button>("CampaignButton");
             _hordeButton = GetNode<Button>("HordeButton");
             _pvpveButton = GetNode<Button>("PvPvEButton");
-            _shelterButton = GetNode<Button>("ShelterButton");
+            _hubButton = GetNode<Button>("ShelterButton");
             _exitButton = GetNode<Button>("ExitButton");
             _difficultyOption = GetNode<OptionButton>("DifficultyOption");
             _campaignButton.Pressed += OnCampaignPressed;
             _hordeButton.Pressed += OnHordePressed;
             _pvpveButton.Pressed += OnPvPvEPressed;
-            _shelterButton.Pressed += OnShelterPressed;
+            _hubButton.Pressed += OnHubPressed;
             _exitButton.Pressed += OnExitPressed;
         }
 
@@ -48,7 +48,7 @@ namespace Sinerys.Vision.UI
             GetTree().Quit();
         }
 
-        private void OnShelterPressed()
+        private void OnHubPressed()
         {
             Launch(GameModeLaunch.Shelter);
         }
