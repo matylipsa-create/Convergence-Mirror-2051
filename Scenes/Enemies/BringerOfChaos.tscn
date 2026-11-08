@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[node name="BringerOfChaos" type="CharacterBody3D"]
+
+[node name="CollisionShape" type="CollisionShape3D"]
+shape = SphereShape3D { Radius = 0.8 }
+
+[node name="MeshInstance" type="MeshInstance3D"]
+Mesh = SphereMesh { Radius = 0.8 }
+AlbedoColor = Color("#6666FF")
+EmissionEnabled = true
+EmissionColor = Color("#6666FF")
+EmissionEnergyMultiplier = 0.3
+
+[node name="Area3D" type="Area3D"]
+position = Vector3(0, 0.5, 0)
+
+[node name="PlayerDetector" type="CollisionShape3D"]
+shape = SphereShape3D { Radius = 3.0 }
