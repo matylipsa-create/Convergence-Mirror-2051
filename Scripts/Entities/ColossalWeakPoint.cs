@@ -28,6 +28,7 @@ public partial class ColossalWeakPoint : Area3D, IDamageReceiver
 
         Health = Mathf.Max(1.0f, Health);
         Monitoring = true;
+        AddToGroup("WeakPoints");
         _boss.RegisterWeakPoint(this);
     }
 
