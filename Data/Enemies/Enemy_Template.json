@@ -1,0 +1,60 @@
+{
+  "file": "Enemy_Template.json",
+  "version": "2051.01",
+  "total": 63,
+  "legend": {
+    "HP": "Hit Points",
+    "WP": "Weakpoint - Magenta #FF22A6 / Cian #00FFFF",
+    "blood": "Roja #FF0033 Humano / Azul #00D2FF Maquina / Verde #00FF88 Brecha",
+    "palette": "02_Cyber_Gothic_Ink_Neon"
+  },
+  "bestiary": {
+    "01_cluster_hive": [
+      {"id":"CH-01","name":"Honeycomb Stalker","hp":120,"wp":"Magenta","blood":"#00FF88","spawn":"Abandoned Buildings","loot":["Coral Plate","Cluster Resin"]},
+      {"id":"CH-02","name":"Coral Bulb Drifter","hp":80,"wp":"Cian","blood":"#00FF88","spawn":"Abandoned Buildings","loot":["Spore","Coral Plate"]},
+      {"id":"CH-03","name":"Cavity Swarm Pod","hp":90,"wp":"Magenta","blood":"#00FF88","spawn":"Abandoned Buildings","loot":["Cluster Resin"]},
+      {"id":"CH-04","name":"Spore Lattice Crawler","hp":110,"wp":"Cian","blood":"#00FF88","spawn":"Abandoned Buildings","loot":["Mycelial Thread"]},
+      {"id":"CH-06","name":"Reefborer Lurker","hp":150,"wp":"Magenta","blood":"#00FF88","spawn":"Dark Caverns","loot":["Coral Plate"]},
+      {"id":"CH-09","name":"Coral Warden Husk","hp":220,"wp":"Cian","blood":"#00FF88","spawn":"Abandoned Buildings","loot":["Coral Plate","Cluster Resin"]},
+      {"id":"CH-01b","name":"Brood Carrier","hp":180,"wp":"Magenta","blood":"#00FF88","spawn":"Hive Nest","loot":["Brood Core"]},
+      {"id":"CH-07b","name":"Hive Warden","hp":420,"wp":"Cian","blood":"#00D2FF","spawn":"Hive Nest","loot":["Hive Plate"]},
+      {"id":"CH-13","name":"Drone Spore","hp":95,"wp":"Magenta","blood":"#00FF88","spawn":"Hive Nest","loot":["Spore Sac"]}
+    ],
+    "02_arachnophobia": [
+      {"id":"AR-01","name":"Giant Spider","hp":900,"wp":"Magenta","blood":"#00FF88","spawn":"Dark Caverns","loot":["Chitin Plate","Silk Web"]},
+      {"id":"AR-02","name":"Jumping Spider","hp":90,"wp":"Cian","blood":"#00FF88","spawn":"Dark Caverns","loot":["Silk Web"]},
+      {"id":"AR-03","name":"Crab Spider","hp":140,"wp":"Magenta","blood":"#FF0033","spawn":"Dark Caverns","loot":["Crab Shell"]},
+      {"id":"AR-04","name":"Hunting Spider","hp":120,"wp":"Cian","blood":"#00FF88","spawn":"Dark Caverns","loot":["Chitin Plate"]},
+      {"id":"AR-05","name":"Web Spinner","hp":100,"wp":"Magenta","blood":"#00FF88","spawn":"Dark Caverns","loot":["Silk Web"]},
+      {"id":"AR-06","name":"Nest Keeper","hp":300,"wp":"Cian","blood":"#00FF88","spawn":"Dark Caverns","loot":["Brood Egg","Chitin"]},
+      {"id":"AR-09","name":"Swarmling","hp":30,"wp":"Magenta","blood":"#00FF88","spawn":"Dark Caverns","loot":["Chitin Dust"]},
+      {"id":"AR-04b","name":"Web Reaper","hp":260,"wp":"Cian","blood":"#FF0033","spawn":"Dark Caverns","loot":["Silk Web","Venom Gland"]},
+      {"id":"AR-09b","name":"Silk Matriarch","hp":520,"wp":"Magenta","blood":"#00D2FF","spawn":"Dark Caverns","loot":["Matriarch Core"]}
+    ],
+    "03_thalassophobia": [
+      {"id":"TA-01","name":"Abyssal Fish Mutant","hp":180,"wp":"Cian","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Abyssal Ink","Scale"]},
+      {"id":"TA-02","name":"Angler Fish Mutant","hp":220,"wp":"Magenta","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Bio-Lure"]},
+      {"id":"TA-03","name":"Giant Squid Mutant","hp":780,"wp":"Cian","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Squid Skin","Luminescent Gland"]},
+      {"id":"TA-04","name":"Bone-Spine Gulper","hp":320,"wp":"Magenta","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Deep Bone"]},
+      {"id":"TA-05","name":"Luminescent Serpent Eel","hp":190,"wp":"Cian","blood":"#00FF88","spawn":"Coastal Flooded","loot":["Luminescent Gland"]},
+      {"id":"TA-07","name":"Phantom Jellyfish Mutant","hp":150,"wp":"Magenta","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Jelly Gel"]},
+      {"id":"TA-08","name":"Trench Maw Worm","hp":400,"wp":"Cian","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Trench Ooze"]},
+      {"id":"TA-11","name":"Void Eel","hp":190,"wp":"Magenta","blood":"#00FF88","spawn":"Coastal Flooded","loot":["Electro-Organ"]},
+      {"id":"TA-19","name":"Deepbrine Lurker","hp":320,"wp":"Cian","blood":"#00D2FF","spawn":"Coastal Flooded","loot":["Brine Silt"]}
+    ],
+    "04_claustrophobia_doll": [
+      {"id":"CD-01","name":"Doll Mutant","hp":110,"wp":"Magenta","blood":"#FF0033","spawn":"Vents / Interiors","loot":["Doll Cloth"]},
+      {"id":"CD-02","name":"Mannequin Mutant","hp":160,"wp":"Cian","blood":"#FF0033","spawn":"Vents / Interiors","loot":["Mannequin Joint"]},
+      {"id":"CD-03","name":"Tunnel Crawler","hp":140,"wp":"Magenta","blood":"#00FF88","spawn":"Vents / Interiors","loot":["Cable Coil"]},
+      {"id":"CD-04","name":"Vent Mutant","hp":120,"wp":"Cian","blood":"#00FF88","spawn":"Vents / Interiors","loot":["Vent Metal"]},
+      {"id":"CD-05","name":"Squeeze Stalker","hp":150,"wp":"Magenta","blood":"#00FF88","spawn":"Vents / Interiors","loot":["Cable Coil"]},
+      {"id":"CD-06","name":"Cable Lurker","hp":130,"wp":"Cian","blood":"#00D2FF","spawn":"Vents / Interiors","loot":["Cable Coil"]},
+      {"id":"CD-08","name":"Jaw Hinge","hp":170,"wp":"Magenta","blood":"#FF0033","spawn":"Vents / Interiors","loot":["Hinge Jaw"]},
+      {"id":"CD-09","name":"Floor Peeper","hp":80,"wp":"Cian","blood":"#FF0033","spawn":"Vents / Interiors","loot":["Doll Cloth"]},
+      {"id":"CD-02b","name":"Porcelain Warden","hp":240,"wp":"Cian","blood":"#FF0033","spawn":"Nursery","loot":["Porcelain Shard"]}
+    ]
+  },
+  "references": [
+    "The supplied prompt references AEGIS-001-027.json but does not include its 27 enemy records."
+  ]
+}

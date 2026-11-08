@@ -1,4 +1,8 @@
 using Godot;
+using System;
+using System.Threading.Tasks;
+using Convergence.Core;
+using Sinerys.Core.Persistence;
 
 namespace Convergence.World
 {
@@ -16,42 +20,32 @@ namespace Convergence.World
     {
         [Export] public HubModule CurrentModule { get; private set; } = HubModule.Shelter;
 
-        private int _currentPoints;
-
         public override void _Ready()
         {
             GD.Print("[SS Alluvion] Hub inicializado. Bienvenido a bordo, Portador.");
         }
 
-        public void AddPoints(int amount)
+        public int GetCurrentPoints()
         {
-            if (amount <= 0)
-            {
-                GD.PushWarning("[SS Alluvion] La cantidad de puntos a agregar debe ser positiva.");
-                return;
-            }
-
-            _currentPoints += amount;
-            GD.Print($"[SS Alluvion] +{amount} puntos. Total: {_currentPoints}");
+            SaveManager saveManager = GetTree().Root.GetNodeOrNull<SaveManager>("SaveManager")
+                ?? throw new InvalidOperationException("SaveManager autoload is unavailable.");
+            return saveManager.CurrentData.TotalCurrency;
         }
 
-        public bool SpendPoints(int amount)
+        public Task<bool> AddPoints(int amount)
         {
             if (amount <= 0)
-            {
-                GD.PushWarning("[SS Alluvion] La cantidad de puntos a gastar debe ser positiva.");
-                return false;
-            }
+                throw new ArgumentOutOfRangeException(nameof(amount));
 
-            if (_currentPoints < amount)
-            {
-                GD.Print("[SS Alluvion] Puntos insuficientes.");
-                return false;
-            }
+            return LootRewardManager.Instance.DepositPointsAsync(amount);
+        }
 
-            _currentPoints -= amount;
-            GD.Print($"[SS Alluvion] -{amount} puntos. Total: {_currentPoints}");
-            return true;
+        public Task<bool> SpendPoints(int amount)
+        {
+            if (amount <= 0)
+                throw new ArgumentOutOfRangeException(nameof(amount));
+
+            return LootRewardManager.Instance.SpendPointsAsync(amount);
         }
 
         public void EnterModule(HubModule module)

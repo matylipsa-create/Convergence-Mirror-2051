@@ -40,13 +40,12 @@ public partial class HordeModeController : Node3D
         new(0.0f, 0.0f, 42.0f)
     };
 
-    private static readonly string[] EnemyRotation =
+    private static readonly string[] CombatArchetypes =
     {
         "predator_basic",
         "spore_crawler",
         "predator_hunter",
-        "rift_stalker",
-        "rift_brute"
+        "rift_stalker"
     };
 
     private static readonly string[] PermanentUpgradeIds =
@@ -68,10 +67,13 @@ public partial class HordeModeController : Node3D
     private readonly GlobalTelemetry _lootTelemetry = new();
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EnemyData> _catalogSpawnProfiles =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Node3D> _defenses = new();
     private readonly Dictionary<EnemyController, EnemySpawnTracking> _spawnedCategories = new();
     private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
+    private string[] _catalogEnemyIds = Array.Empty<string>();
     private Node3D? _enemiesRoot;
     private SquadController? _squadController;
     private Node3D? _player;
@@ -90,6 +92,7 @@ public partial class HordeModeController : Node3D
     private int _nextFront;
     private bool _spawningEnabled;
     private bool _completionSavePending;
+    private bool _runEnded;
     private bool _waveBossDefeated;
     private bool _pausedForPermanentReward;
     private int _squadOrder;
@@ -136,6 +139,17 @@ public partial class HordeModeController : Node3D
     public int ActiveNearbyHordeCount => _swarmDensity?.ActiveNearbyHordeCount ?? 0;
     public int ActiveElitesCount => _swarmDensity?.ActiveElitesCount ?? 0;
     public int ActiveBossCount => _swarmDensity?.ActiveBossCount ?? 0;
+    public string[] ActiveEnemyIds
+    {
+        get
+        {
+            var enemyIds = new string[_activeEnemies.Count];
+            for (int index = 0; index < _activeEnemies.Count; index++)
+                enemyIds[index] = _activeEnemies[index].GetEnemyId();
+            return enemyIds;
+        }
+    }
+
     public BreachDirective CurrentBreachDirective => _currentDirective;
     public int PooledEnemyCount
     {
@@ -199,6 +213,8 @@ public partial class HordeModeController : Node3D
         _lootAndScoring?.ShutdownSynapse();
         if (_pausedForPermanentReward)
             GetTree().Paused = false;
+        if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
+            player.Died -= OnPlayerDied;
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived -= OnModeEventReceived;
@@ -322,7 +338,7 @@ public partial class HordeModeController : Node3D
     {
         if (_enemyFactory is null || _enemiesRoot is null)
             throw new InvalidOperationException("Horde mode has not finished initializing.");
-        if (IsWaveInProgress || _completionSavePending)
+        if (_runEnded || IsWaveInProgress || _completionSavePending)
             return false;
         if (CurrentWave >= TotalWaves)
         {
@@ -734,6 +750,9 @@ public partial class HordeModeController : Node3D
         int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
         LootRewardManager lootRewardManager = LootRewardManager.Instance;
         bool rewardGranted = await lootRewardManager.OnHordeWaveCompleted(CurrentWave, pointsToBank);
+        if (!rewardGranted && _runEnded)
+            rewardGranted = await lootRewardManager.DepositPointsAsync(pointsToBank);
+
         if (rewardGranted && pointsToBank > 0)
         {
             (_lootAndScoring
@@ -749,11 +768,44 @@ public partial class HordeModeController : Node3D
         _completionSavePending = false;
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
-        if (CurrentWave == TotalWaves)
+        if (CurrentWave == TotalWaves && !_runEnded)
         {
             EmitSignal(SignalName.ExtractionOpened);
             AIOrchestrator.Instance?.StateMachine?.StartExtraction();
         }
+        UpdateHordeHud();
+    }
+
+    private async void OnPlayerDied()
+    {
+        if (_runEnded)
+            return;
+
+        _runEnded = true;
+        _spawningEnabled = false;
+        _pendingEnemies = 0;
+        if (_completionSavePending)
+        {
+            UpdateHordeHud();
+            return;
+        }
+
+        _completionSavePending = true;
+        int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
+        bool rewardGranted = await LootRewardManager.Instance.DepositPointsAsync(pointsToBank);
+        if (rewardGranted && pointsToBank > 0)
+        {
+            (_lootAndScoring
+                ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
+                .MarkPointsBanked(pointsToBank);
+        }
+        else if (!rewardGranted)
+        {
+            GD.PushError(
+                $"[HordeMode] Player died; {pointsToBank} earned points could not be saved.");
+        }
+
+        _completionSavePending = false;
         UpdateHordeHud();
     }
 
@@ -784,8 +836,11 @@ public partial class HordeModeController : Node3D
             return ColossusEnemyId;
         if (spawnIndex >= baseCount + eliteCount)
             spawnIndex -= baseCount + eliteCount;
-        int enemyIndex = (CurrentWave - 1 + spawnIndex) % EnemyRotation.Length;
-        return EnemyRotation[enemyIndex];
+        if (_catalogEnemyIds.Length == 0)
+            throw new InvalidOperationException("The Horde enemy template catalog is empty.");
+
+        int enemyIndex = (CurrentWave - 1 + spawnIndex) % _catalogEnemyIds.Length;
+        return _catalogEnemyIds[enemyIndex];
     }
 
     private EnemyCategory GetEnemyCategory(string enemyId)
@@ -797,7 +852,9 @@ public partial class HordeModeController : Node3D
         if (string.Equals(enemyId, BossEnemyId, StringComparison.OrdinalIgnoreCase))
             return EnemyCategory.Boss;
 
-        string role = _enemyFactory?.GetData(enemyId)?.Role ?? string.Empty;
+        string role = _catalogSpawnProfiles.TryGetValue(enemyId, out EnemyData? catalogData)
+            ? catalogData.Role
+            : _enemyFactory?.GetData(enemyId)?.Role ?? string.Empty;
         return role.Contains("elite", StringComparison.OrdinalIgnoreCase)
             ? EnemyCategory.Elite
             : EnemyCategory.Horde;
@@ -1018,7 +1075,7 @@ public partial class HordeModeController : Node3D
 
     private void PrewarmEnemyPools()
     {
-        foreach (string enemyId in EnemyRotation)
+        foreach (string enemyId in CombatArchetypes)
             PrewarmEnemyPool(enemyId, 4);
         PrewarmEnemyPool(BossEnemyId, 8);
     }
@@ -1040,7 +1097,9 @@ public partial class HordeModeController : Node3D
         pool = new ObjectPool<EnemyController>(
             () =>
             {
-                EnemyController enemy = factory.Create(enemyId)
+                EnemyController enemy = (_catalogSpawnProfiles.TryGetValue(enemyId, out EnemyData? catalogData)
+                    ? factory.Create(catalogData)
+                    : factory.Create(enemyId))
                     ?? throw new InvalidOperationException($"EnemyFactory failed to create '{enemyId}'.");
                 AttachPoolReturnHandler(enemy, pool
                     ?? throw new InvalidOperationException("Enemy pool factory ran before initialization."));
@@ -1164,6 +1223,8 @@ public partial class HordeModeController : Node3D
         player.Position = new Vector3(0.0f, 0.0f, 4.0f);
         AddChild(player);
         _player = player;
+        if (player is PlayerController operatorPlayer)
+            operatorPlayer.Died += OnPlayerDied;
 
         _squadController = new SquadController { Name = "HordeSquadController" };
         AddChild(_squadController);
@@ -1227,7 +1288,7 @@ public partial class HordeModeController : Node3D
             _nextWaveButton.Text = CurrentWave >= TotalWaves
                 ? "EXTRACTION AVAILABLE"
                 : $"START WAVE {nextWave}  ({_waveEnemyCount} HOSTILES)";
-            _nextWaveButton.Disabled = IsWaveInProgress || CurrentWave >= TotalWaves;
+            _nextWaveButton.Disabled = _runEnded || IsWaveInProgress || CurrentWave >= TotalWaves;
         }
         if (_squadOrderButton is not null)
             _squadOrderButton.Text = _squadOrder == 0 ? "SQUAD ORDER: ADVANCE" : "SQUAD ORDER: RETREAT";
@@ -1249,10 +1310,81 @@ public partial class HordeModeController : Node3D
 
     private void ValidateEnemyProfiles()
     {
-        foreach (string enemyId in EnemyRotation)
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized.");
+        foreach (string enemyId in CombatArchetypes)
         {
-            if (_enemyFactory?.GetData(enemyId) is null)
+            if (factory.GetData(enemyId) is null)
                 throw new InvalidOperationException($"Horde mode requires enemy profile '{enemyId}'.");
         }
+
+        EnemyCatalogLoader catalog = EnemyCatalogLoader.Instance
+            ?? throw new InvalidOperationException("Horde mode requires the enemy template catalog loader.");
+        var templates = new List<EnemyData>(catalog.GetAllEnemies());
+        templates.Sort((left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.Id, right.Id));
+        if (templates.Count == 0)
+            throw new InvalidOperationException("Horde mode requires at least one enemy template.");
+
+        _catalogSpawnProfiles.Clear();
+        _catalogEnemyIds = new string[templates.Count];
+        for (int index = 0; index < templates.Count; index++)
+        {
+            EnemyData template = templates[index];
+            string archetypeId = GetCombatArchetypeId(template.CatalogCategory);
+            EnemyData archetype = factory.GetData(archetypeId)
+                ?? throw new InvalidOperationException(
+                    $"Enemy template '{template.Id}' requires combat archetype '{archetypeId}'.");
+
+            var spawnProfile = new EnemyData
+            {
+                Id = template.Id,
+                Name = template.Name,
+                Health = template.Health,
+                TemplateHitPoints = template.TemplateHitPoints,
+                Damage = archetype.Damage,
+                Speed = archetype.Speed,
+                MovementProfile = archetype.MovementProfile,
+                Role = archetype.Role,
+                Behavior = archetype.Behavior,
+                Weakness = template.WeakPoint,
+                WeakPoint = template.WeakPoint,
+                Blood = template.Blood,
+                Spawn = template.Spawn,
+                Loot = template.Loot,
+                CatalogCategory = template.CatalogCategory,
+                Biomes = archetype.Biomes,
+                IK = archetype.IK,
+                Drops = new EnemyDrops
+                {
+                    Items = template.Loot,
+                    Scrap = archetype.Drops.Scrap,
+                    Xp = archetype.Drops.Xp
+                },
+                SkinPalette = archetype.SkinPalette,
+                ModelPath = archetype.ModelPath,
+                Attack = archetype.Attack,
+                PackSize = archetype.PackSize,
+                AttackIntervalSeconds = archetype.AttackIntervalSeconds,
+                MinAttackIntervalSeconds = archetype.MinAttackIntervalSeconds,
+                MaxAttackIntervalSeconds = archetype.MaxAttackIntervalSeconds,
+                BurstCount = archetype.BurstCount,
+                BurstIntervalSeconds = archetype.BurstIntervalSeconds
+            };
+
+            _catalogEnemyIds[index] = spawnProfile.Id;
+            _catalogSpawnProfiles.Add(spawnProfile.Id, spawnProfile);
+        }
     }
+
+    private static string GetCombatArchetypeId(string category) =>
+        category switch
+        {
+            "01_cluster_hive" => "spore_crawler",
+            "02_arachnophobia" => "predator_hunter",
+            "03_thalassophobia" => "rift_stalker",
+            "04_claustrophobia_doll" => "predator_basic",
+            _ => throw new InvalidOperationException(
+                $"Enemy template category '{category}' has no Horde combat archetype mapping.")
+        };
 }

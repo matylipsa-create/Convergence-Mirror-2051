@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 using Sinerys.Vision.Core;
 
@@ -152,6 +153,56 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_health = MaxHealth;
 		AttackDamage = data.Damage;
 		MoveSpeed = data.Speed;
+		ApplyTemplateAppearance(data);
+	}
+
+	private void ApplyTemplateAppearance(EnemyData data)
+	{
+		MeshInstance3D? visual = GetNodeOrNull<MeshInstance3D>("VisualPlaceholder");
+		if (visual?.MaterialOverride is ShaderMaterial sourceMaterial &&
+			TryParseHexColor(data.Blood, out Color bloodColor))
+		{
+			var material = (ShaderMaterial)sourceMaterial.Duplicate();
+			material.SetShaderParameter("albedo_color", bloodColor);
+			visual.MaterialOverride = material;
+		}
+
+		MeshInstance3D? weakPoint = GetNodeOrNull<MeshInstance3D>("ThreatEye");
+		if (weakPoint is null)
+			return;
+
+		Color weakPointColor = data.WeakPoint switch
+		{
+			"Magenta" => new Color(1.0f, 0.13f, 0.65f),
+			"Cian" => new Color(0.0f, 1.0f, 1.0f),
+			_ => Colors.Red
+		};
+		var weakPointMaterial = new StandardMaterial3D
+		{
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			AlbedoColor = weakPointColor,
+			EmissionEnabled = true,
+			Emission = weakPointColor,
+			EmissionEnergyMultiplier = 1.8f
+		};
+		weakPoint.SetSurfaceOverrideMaterial(0, weakPointMaterial);
+	}
+
+	private static bool TryParseHexColor(string value, out Color color)
+	{
+		color = Colors.White;
+		if (value.Length != 7 || value[0] != '#')
+			return false;
+
+		if (!byte.TryParse(value.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte red) ||
+			!byte.TryParse(value.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte green) ||
+			!byte.TryParse(value.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte blue))
+		{
+			return false;
+		}
+
+		color = new Color(red / 255.0f, green / 255.0f, blue / 255.0f);
+		return true;
 	}
 
 	public float CalculateAggression()

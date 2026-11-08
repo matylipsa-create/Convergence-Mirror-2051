@@ -26,6 +26,9 @@ public partial class AIOrchestrator : Node
 
     public override void _Ready()
     {
+        var enemyCatalogLoader = new EnemyCatalogLoader { Name = "EnemyCatalogLoader" };
+        AddChild(enemyCatalogLoader);
+
         var jsonAgent = new JsonSynapseAgent { Name = "JsonSynapseAgent" };
         AddChild(jsonAgent);
         RegisterAgent(jsonAgent);

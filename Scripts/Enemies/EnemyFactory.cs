@@ -110,13 +110,29 @@ public sealed class EnemyFactory : IDisposable
             return null;
         }
 
+        return Create(data);
+    }
+
+    public EnemyController? Create(EnemyData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (string.IsNullOrWhiteSpace(data.Id) ||
+            data.Health <= 0 ||
+            data.Damage < 0 ||
+            !float.IsFinite(data.Speed) ||
+            data.Speed <= 0.0f ||
+            string.IsNullOrWhiteSpace(data.ModelPath))
+        {
+            throw new ArgumentException("Enemy profile contains invalid identity, stats, or model path.", nameof(data));
+        }
+
         if (!_sceneCache.TryGetValue(data.ModelPath, out PackedScene? scene))
         {
             scene = ResourceLoader.Load<PackedScene>(data.ModelPath);
             if (scene is null)
             {
                 GD.PushError(
-                    $"[EnemyFactory] Enemy '{enemyId}' scene could not be loaded: '{data.ModelPath}'.");
+                    $"[EnemyFactory] Enemy '{data.Id}' scene could not be loaded: '{data.ModelPath}'.");
                 return null;
             }
 
@@ -128,11 +144,18 @@ public sealed class EnemyFactory : IDisposable
         {
             instance.QueueFree();
             GD.PushError(
-                $"[EnemyFactory] Scene '{data.ModelPath}' for '{enemyId}' must have an EnemyController root.");
+                $"[EnemyFactory] Scene '{data.ModelPath}' for '{data.Id}' must have an EnemyController root.");
             return null;
         }
 
         enemy.Configure(data);
+        enemy.Name = data.Id;
+        if (!string.IsNullOrWhiteSpace(data.Name))
+            enemy.SetMeta("DisplayName", data.Name);
+        if (!string.IsNullOrWhiteSpace(data.Blood))
+            enemy.SetMeta("BloodColor", data.Blood);
+        if (!string.IsNullOrWhiteSpace(data.WeakPoint))
+            enemy.SetMeta("WeakPoint", data.WeakPoint);
         enemy.AddChild(new MemoryComponent { Name = "MemoryComponent" });
         if (!string.IsNullOrWhiteSpace(data.MovementProfile))
         {

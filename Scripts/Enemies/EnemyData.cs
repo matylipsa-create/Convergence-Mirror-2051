@@ -15,6 +15,9 @@ public sealed class EnemyData
     [JsonPropertyName("health")]
     public int Health { get; set; } = 100;
 
+    [JsonPropertyName("hp")]
+    public int? TemplateHitPoints { get; set; }
+
     [JsonPropertyName("damage")]
     public int Damage { get; set; } = 10;
 
@@ -32,6 +35,21 @@ public sealed class EnemyData
 
     [JsonPropertyName("weakness")]
     public string Weakness { get; set; } = string.Empty;
+
+    [JsonPropertyName("wp")]
+    public string WeakPoint { get; set; } = string.Empty;
+
+    [JsonPropertyName("blood")]
+    public string Blood { get; set; } = string.Empty;
+
+    [JsonPropertyName("spawn")]
+    public string Spawn { get; set; } = string.Empty;
+
+    [JsonPropertyName("loot")]
+    public string[] Loot { get; set; } = Array.Empty<string>();
+
+    [JsonIgnore]
+    public string CatalogCategory { get; set; } = string.Empty;
 
     [JsonPropertyName("biomes")]
     public string[] Biomes { get; set; } = Array.Empty<string>();

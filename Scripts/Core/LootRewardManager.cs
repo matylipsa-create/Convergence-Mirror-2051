@@ -86,6 +86,43 @@ public partial class LootRewardManager : Node
         return await DepositRewardAsync("horde_bank", points, lootId: null, lootQuantity: 0);
     }
 
+    public async Task<bool> SpendPointsAsync(int points)
+    {
+        if (points <= 0)
+            throw new ArgumentOutOfRangeException(nameof(points));
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            int previousPoints = saveManager.CurrentData.TotalCurrency;
+            if (previousPoints < points)
+            {
+                GD.Print($"[LootRewardManager] Purchase unavailable: requested {points}, available {previousPoints}.");
+                return false;
+            }
+
+            saveManager.CurrentData.TotalCurrency = previousPoints - points;
+            if (!await saveManager.SaveGameAsync())
+            {
+                saveManager.CurrentData.TotalCurrency = previousPoints;
+                GD.PushError("[LootRewardManager] Could not persist currency spend; purchase was not completed.");
+                return false;
+            }
+
+            GD.Print(
+                $"[LootRewardManager] Persisted currency spend: -{points} points; " +
+                $"total {saveManager.CurrentData.TotalCurrency}.");
+            return true;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public int GetCurrentPoints() => GetSaveManager().CurrentData.TotalCurrency;
+
     private async Task<bool> DepositRewardAsync(
         string rewardType,
         int points,

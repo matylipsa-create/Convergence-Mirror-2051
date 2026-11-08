@@ -46,9 +46,17 @@ public partial class SaveManager : Node
 
 	public GameSaveData CurrentData { get; private set; } = new();
 
-	public override void _Ready()
+	public override async void _Ready()
 	{
 		GD.Print("[SaveManager] Inicializado.");
+		if (!FileAccess.FileExists(GetSavePath(1)))
+		{
+			GD.Print("[SaveManager] No existing save in slot 1; starting with new data.");
+			return;
+		}
+
+		if (await LoadGameAsync(1))
+			GD.Print($"[SaveManager] Loaded slot 1 with {CurrentData.TotalCurrency} points.");
 	}
 
 	public async Task<bool> SaveGameAsync(int slot = 1)
