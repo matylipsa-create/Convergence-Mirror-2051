@@ -11,6 +11,7 @@ using Sinerys.Vision.Core;
 using Sinerys.Vision.Progression;
 using Sinerys.Vision.Visuals.PointLineSystem;
 using Convergence.Modes.Horde;
+using Convergence.Player;
 
 namespace ConquerOfDarkness;
 
@@ -25,7 +26,6 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         Shoulder,
         Isometric
     }
-
     [Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
     public float MoveSpeed { get; set; } = 5.0f;
 
@@ -86,6 +86,21 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     [Export]
     public StringName ParryAction { get; set; } = "parry";
 
+    [Export(PropertyHint.Range, "1.0,100.0,1.0")]
+    public float HarpoonRange { get; set; } = 30.0f;
+
+    [Export(PropertyHint.Range, "0.0,10000.0,1.0")]
+    public float HarpoonDamage { get; set; } = 15.0f;
+
+    [Export(PropertyHint.Range, "0.1,10.0,0.1")]
+    public float HarpoonCooldownSeconds { get; set; } = 1.0f;
+
+    [Export]
+    public StringName TransformAction { get; set; } = "transform";
+
+    [Export]
+    public StringName HarpoonAction { get; set; } = "harpoon";
+
     [Export]
     public StringName CrouchAction { get; set; } = "crouch";
 
@@ -105,8 +120,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private Node3D? _cameraPivot;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
+    private float _baseCapsuleRadius;
+    private float _crouchHeightRatio;
     private float _standingCameraHeight;
     private WeaponController? _weapon;
+    private SymbiosisController? _symbiosisController;
     private DualWieldController? _dualWield;
     private float _baseWeaponDamage;
     private float _mutagenDamageMultiplier = 1.0f;
@@ -139,6 +157,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private Vector2 _previousInput;
     private float _health = 100.0f;
     private float _coyoteTimeRemaining;
+    private float _harpoonCooldownRemaining;
     private bool _isDead;
     private bool _isCrouching;
     private CameraMode _cameraMode = CameraMode.FirstPerson;
@@ -204,6 +223,17 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             throw new InvalidOperationException(
                 $"Player parry input action '{ParryAction}' is not configured in the Input Map.");
         }
+        if (!InputMap.HasAction(TransformAction) || !InputMap.HasAction(HarpoonAction))
+        {
+            throw new InvalidOperationException(
+                $"Player actions '{TransformAction}' and '{HarpoonAction}' must be configured in the Input Map.");
+        }
+        if (!float.IsFinite(HarpoonRange) || HarpoonRange <= 0.0f ||
+            !float.IsFinite(HarpoonDamage) || HarpoonDamage < 0.0f ||
+            !float.IsFinite(HarpoonCooldownSeconds) || HarpoonCooldownSeconds <= 0.0f)
+        {
+            throw new InvalidOperationException("Harpoon range, damage, or cooldown settings are invalid.");
+        }
 
         _baseMaxHealth = MaxHealth;
         _jumpActionName = JumpAction.ToString();
@@ -218,6 +248,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _mutationVisual = GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
+        _symbiosisController = GetNodeOrNull<SymbiosisController>("SymbiosisController")
+            ?? throw new InvalidOperationException("Player requires a SymbiosisController child node.");
         _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
         if (_collisionShape?.Shape is not CapsuleShape3D capsule)
             throw new InvalidOperationException(
@@ -225,8 +257,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         _capsuleShape = (CapsuleShape3D)capsule.Duplicate();
         _collisionShape.Shape = _capsuleShape;
+        _baseCapsuleRadius = _capsuleShape.Radius;
         StandHeight = Mathf.Max(StandHeight, _capsuleShape.Radius * 2.0f);
         CrouchHeight = Mathf.Clamp(CrouchHeight, _capsuleShape.Radius * 2.0f, StandHeight);
+        _crouchHeightRatio = CrouchHeight / StandHeight;
         _capsuleShape.Height = StandHeight;
         _collisionShape.Position = new Vector3(
             _collisionShape.Position.X,
@@ -760,8 +794,55 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         return true;
     }
 
+    public void ApplySymbiosisProfile(float height, float scale)
+    {
+        if (!float.IsFinite(height) || height <= 0.0f ||
+            !float.IsFinite(scale) || scale <= 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), "Symbiosis dimensions must be finite and positive.");
+        }
+        if (_capsuleShape is null || _collisionShape is null)
+            throw new InvalidOperationException("Player collision is not initialized for symbiosis.");
+
+        float radius = _baseCapsuleRadius * scale;
+        if (height < radius * 2.0f)
+            throw new ArgumentOutOfRangeException(nameof(height), "Symbiosis capsule height is smaller than its diameter.");
+
+        StandHeight = height;
+        CrouchHeight = Mathf.Max(radius * 2.0f, height * _crouchHeightRatio);
+        _capsuleShape.Radius = radius;
+        _capsuleShape.Height = _isCrouching ? CrouchHeight : StandHeight;
+        _collisionShape.Position = new Vector3(
+            _collisionShape.Position.X,
+            _capsuleShape.Height * 0.5f,
+            _collisionShape.Position.Z);
+        _standingCameraHeight = height * 0.8f;
+        if (_cameraPivot is not null)
+        {
+            Vector3 pivotPosition = _cameraPivot.Position;
+            pivotPosition.Y = _standingCameraHeight;
+            _cameraPivot.Position = pivotPosition;
+        }
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(TransformAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            _symbiosisController?.ToggleTransformation();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed(HarpoonAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            TryFireHarpoon();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event.IsActionPressed(ParryAction) &&
             @event is not InputEventKey { Echo: true })
         {
@@ -848,6 +929,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
+        _harpoonCooldownRemaining = Mathf.Max(0.0f, _harpoonCooldownRemaining - deltaSeconds);
         if (_isParrying)
         {
             _parryTimer -= deltaSeconds;
@@ -915,7 +997,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
         Vector3 direction = GetMovementDirection(input);
         float acceleration = input == Vector2.Zero ? GroundDeceleration : GroundAcceleration;
-        float movementSpeed = CurrentMovementSpeed;
+        float movementSpeed = CurrentMovementSpeed *
+            (_symbiosisController?.MovementSpeedMultiplier ?? 1.0f);
 
         velocity.X = Mathf.MoveToward(
             velocity.X, direction.X * movementSpeed, acceleration * deltaSeconds);
@@ -976,6 +1059,51 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
 
         return nearest;
+    }
+
+    private void TryFireHarpoon()
+    {
+        if (_isDead || _harpoonCooldownRemaining > 0.0f || _camera is null)
+            return;
+
+        _harpoonCooldownRemaining = HarpoonCooldownSeconds;
+        Vector3 origin = _camera.GlobalPosition;
+        Vector3 direction = -_camera.GlobalBasis.Z;
+        PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
+            origin,
+            origin + direction * HarpoonRange);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        query.CollideWithAreas = true;
+        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (!hit.TryGetValue("collider", out Variant colliderVariant) ||
+            colliderVariant.AsGodotObject() is not Node hitNode)
+        {
+            GD.Print("[Symbiosis] Harpoon missed.");
+            return;
+        }
+
+        IDamageReceiver? receiver = null;
+        Node? target = hitNode;
+        while (target is not null)
+        {
+            if (target.IsInGroup("Enemies") && target is IDamageReceiver damageReceiver)
+            {
+                receiver = damageReceiver;
+                break;
+            }
+
+            target = target.GetParent();
+        }
+
+        if (receiver is null)
+        {
+            GD.Print("[Symbiosis] Harpoon impact did not hit a damageable enemy.");
+            return;
+        }
+
+        receiver.ApplyDamage(HarpoonDamage);
+        Vector3 impactPosition = hit["position"].AsVector3();
+        _symbiosisController?.OnHarpoonHit(impactPosition);
     }
 
     private HordeLootAndScoringSystem? FindHordeLootSystem()
