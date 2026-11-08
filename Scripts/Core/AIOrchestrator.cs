@@ -12,6 +12,7 @@ public partial class AIOrchestrator : Node
 
     public static AIOrchestrator? Instance { get; private set; }
     public GlobalTelemetry Telemetry { get; } = new();
+    public GameStateMachine? StateMachine { get; private set; }
 
     public override void _EnterTree()
     {
@@ -44,6 +45,14 @@ public partial class AIOrchestrator : Node
         var musicAgent = new MusicSfXBinderAgent { Name = "MusicSfXBinderAgent" };
         AddChild(musicAgent);
         RegisterAgent(musicAgent);
+
+        var horrorDirector = new HorrorDirector { Name = "HorrorDirector" };
+        horrorDirector.Configure(musicAgent, artbinder, voiceBinder);
+        AddChild(horrorDirector);
+
+        StateMachine = new GameStateMachine { Name = "GameStateMachine" };
+        StateMachine.Configure(horrorDirector);
+        AddChild(StateMachine);
 
         GD.Print("[AIOrchestrator] Bus central inicializado.");
     }

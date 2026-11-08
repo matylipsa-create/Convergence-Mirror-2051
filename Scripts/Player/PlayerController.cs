@@ -173,6 +173,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private bool _isParrying;
     private float _parryTimer;
     private float _directorVisualJitter;
+    private float _horrorVisualJitter;
     private InputBuffer? _inputBuffer;
     private Vector2 _previousInput;
     private float _health = 100.0f;
@@ -477,6 +478,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             UpdateDnaVisualInstability(stats.VisualInstabilityFactor);
     }
 
+    public void SetHorrorVisualJitter(float jitter)
+    {
+        if (!float.IsFinite(jitter) || jitter is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(jitter));
+        _horrorVisualJitter = jitter;
+        if (_dnaStats is { } stats)
+            UpdateDnaVisualInstability(stats.VisualInstabilityFactor);
+    }
+
     public void ApplyQuantumDamage(float amount) =>
         ApplyDamageOfType(amount, CombatDamageTypes.Quantum);
 
@@ -679,7 +689,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     private void UpdateDnaVisualInstability(float instability)
     {
-        instability = Mathf.Clamp(instability + _directorVisualJitter, 0.0f, 1.0f) *
+        instability = Mathf.Clamp(
+            instability + _directorVisualJitter + _horrorVisualJitter,
+            0.0f,
+            1.0f) *
                       (1.0f - _activeBuffs.HudJitterReduction);
         Color? emissionColor = _populationRendering?.GetEmissionColor();
         for (int index = 0; index < GetChildCount(); index++)

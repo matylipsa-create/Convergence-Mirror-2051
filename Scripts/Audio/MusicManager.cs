@@ -44,6 +44,7 @@ public partial class MusicManager : Node
     private float _combatIntensity;
     private float _bossIntensity;
     private float _modeIntensity;
+    private float _horrorIntensity;
     private float _ambientVolumeDb = -60.0f;
     private float _intensityVolumeDb = -60.0f;
     private float _percussionVolumeDb = -60.0f;
@@ -62,6 +63,7 @@ public partial class MusicManager : Node
         _intensityPlayer = GetNode<AudioStreamPlayer>("IntensityLayer");
         _percussionPlayer = GetNode<AudioStreamPlayer>("PercussionLayer");
         _distortionPlayer = GetNode<AudioStreamPlayer>("DistortionLayer");
+        AddToGroup("MusicManagers");
 
         ConfigurePlayer(_ambientPlayer, AmbientTrack);
         ConfigurePlayer(_intensityPlayer, IntensityTrack);
@@ -83,7 +85,8 @@ public partial class MusicManager : Node
     public override void _Process(double delta)
     {
         float effectiveIntensity = Mathf.Clamp(
-            _tension * 0.75f + _combatIntensity * 0.4f + _modeIntensity + _bossIntensity * 0.2f,
+            _tension * 0.75f + _combatIntensity * 0.4f + _modeIntensity +
+            _bossIntensity * 0.2f + _horrorIntensity * 0.35f,
             0.0f,
             1.0f);
         float transition = 1.0f - Mathf.Exp(-FadeSpeed * (float)delta);
@@ -135,6 +138,13 @@ public partial class MusicManager : Node
     public void SetBossIntensity(float value)
     {
         _bossIntensity = Mathf.Clamp(value, 0.0f, 1.0f);
+    }
+
+    public void SetHorrorIntensity(float value)
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(nameof(value));
+        _horrorIntensity = Mathf.Clamp(value, 0.0f, 1.0f);
     }
 
     private static void ConfigurePlayer(AudioStreamPlayer player, AudioStream? stream)

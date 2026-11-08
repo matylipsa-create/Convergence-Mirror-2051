@@ -750,7 +750,10 @@ public partial class HordeModeController : Node3D
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == TotalWaves)
+        {
             EmitSignal(SignalName.ExtractionOpened);
+            AIOrchestrator.Instance?.StateMachine?.StartExtraction();
+        }
         UpdateHordeHud();
     }
 
