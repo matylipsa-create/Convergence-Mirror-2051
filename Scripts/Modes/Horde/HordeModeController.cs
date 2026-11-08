@@ -721,20 +721,18 @@ public partial class HordeModeController : Node3D
         _spawningEnabled = false;
         _completionSavePending = true;
         int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
-        if (pointsToBank > 0)
+        LootRewardManager lootRewardManager = LootRewardManager.Instance;
+        bool rewardGranted = await lootRewardManager.OnHordeWaveCompleted(CurrentWave, pointsToBank);
+        if (rewardGranted && pointsToBank > 0)
         {
-            bool banked = await SSAlluvionHubController.CreditPersistentWalletAsync(this, pointsToBank);
-            if (banked)
-            {
-                (_lootAndScoring
-                    ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
-                    .MarkPointsBanked(pointsToBank);
-            }
-            else
-            {
-                GD.PushError(
-                    $"[HordeMode] {pointsToBank} puntos siguen pendientes; se reintentará al completar otra oleada.");
-            }
+            (_lootAndScoring
+                ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
+                .MarkPointsBanked(pointsToBank);
+        }
+        else if (!rewardGranted)
+        {
+            GD.PushError(
+                $"[HordeMode] Wave {CurrentWave} reward was not saved; {pointsToBank} earned points remain unbanked.");
         }
 
         _completionSavePending = false;

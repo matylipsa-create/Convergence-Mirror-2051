@@ -1,21 +1,32 @@
 using Godot;
+using System;
+using ConquerOfDarkness;
 using Convergence.Core;
 
 namespace Convergence.Enemies
 {
-    public partial class BringerOfChaosAI : CharacterBody3D
+    public partial class BringerOfChaosAI : CharacterBody3D, IDamageReceiver
     {
         [Export] public float Speed = 6.0f;
         [Export] public float AttackRange = 2.5f;
         [Export] public float Damage = 25.0f;
         [Export] public float AttackCooldown = 1.5f;
+        [Export] public float MaxHealth = 600.0f;
 
         private Node3D? _player;
         private float _attackTimer = 0f;
         private bool _isAttacking = false;
+        private bool _isDefeated;
+
+        public float CurrentHealth { get; private set; }
 
         public override void _Ready()
         {
+            if (!float.IsFinite(MaxHealth) || MaxHealth <= 0.0f)
+                throw new InvalidOperationException("Bringer of Chaos health must be finite and positive.");
+
+            CurrentHealth = MaxHealth;
+            AddToGroup("Enemies");
             // Buscar al jugador en el grupo "Player"
             _player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
             if (_player == null)
@@ -58,6 +69,28 @@ namespace Convergence.Enemies
             GD.Print($"[BringerOfChaos] ¡Ataque METALFLESH! Daño: {Damage}");
             // TODO: Aquí se conectará con el sistema de daño del jugador
             // Ejemplo: _player.TakeDamage(Damage);
+        }
+
+        public void ApplyDamage(float amount)
+        {
+            if (!float.IsFinite(amount) || amount < 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(amount));
+            if (_isDefeated || amount == 0.0f)
+                return;
+
+            CurrentHealth = Mathf.Max(0.0f, CurrentHealth - amount);
+            if (CurrentHealth <= 0.0f)
+                AwardDefeatRewardAsync();
+        }
+
+        private async void AwardDefeatRewardAsync()
+        {
+            if (_isDefeated)
+                return;
+
+            _isDefeated = true;
+            await LootRewardManager.Instance.OnBossDefeated("BringerOfChaos", 300);
+            QueueFree();
         }
     }
 }

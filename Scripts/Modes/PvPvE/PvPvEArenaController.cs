@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
+using Convergence.Core;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Visuals.PointLineSystem;
@@ -50,6 +51,7 @@ public partial class PvPvEArenaController : Node3D
     private int _aliveTeams;
     private int _minibossDefeatCount;
     private bool _minibossActive;
+    private bool _matchRewarded;
 
     [Signal]
     public delegate void TeamAssignedEventHandler(long peerId, int teamIndex, int slotIndex);
@@ -83,6 +85,7 @@ public partial class PvPvEArenaController : Node3D
 
     public override void _Ready()
     {
+        MatchWon += OnMatchWon;
         BuildArena();
         BuildFloorAndBoss();
         BuildPointLineGeometry();
@@ -94,6 +97,7 @@ public partial class PvPvEArenaController : Node3D
 
     public override void _ExitTree()
     {
+        MatchWon -= OnMatchWon;
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
         {
@@ -530,6 +534,27 @@ public partial class PvPvEArenaController : Node3D
     {
         if (_peerTeams.Remove(peerId))
             _squadAggregator?.UnregisterPlayerSquad(peerId);
+    }
+
+    private async void OnMatchWon(int winningTeamIndex)
+    {
+        if (_matchRewarded)
+            return;
+
+        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        long localPeerId = network?.IsNetworkActive == true
+            ? network.Multiplayer.GetUniqueId()
+            : P2PSquadHostAggregator.HostPlayerId;
+        if (!_peerTeams.TryGetValue(localPeerId, out int localTeam))
+        {
+            GD.PushError(
+                $"[PvPvEArena] No local team is registered for peer {localPeerId}; " +
+                "duel reward was not granted.");
+            return;
+        }
+
+        _matchRewarded = true;
+        await LootRewardManager.Instance.OnDuelCompleted(localTeam == winningTeamIndex, 800);
     }
 
     private void RegisterPeer(long peerId)

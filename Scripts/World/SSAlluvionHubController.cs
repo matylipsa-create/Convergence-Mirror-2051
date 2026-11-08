@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Convergence.Core;
 using Sinerys.Vision.World;
 using Sinerys.Core.Persistence;
 
@@ -542,41 +543,10 @@ namespace Convergence.World
         {
             ArgumentNullException.ThrowIfNull(context);
             ValidatePointAmount(amount);
-            if (amount == 0)
-                return true;
+            if (!GodotObject.IsInstanceValid(context))
+                throw new ArgumentException("Context node is no longer valid.", nameof(context));
 
-            await WalletLock.WaitAsync();
-            try
-            {
-                SaveManager? saveManager = context.GetTree().Root.GetNodeOrNull<SaveManager>("SaveManager");
-                if (saveManager is null)
-                {
-                    GD.PushError("[SS Alluvion] The SaveManager autoload is unavailable; Horde points were not deposited.");
-                    return false;
-                }
-
-                int previousPoints = saveManager.CurrentData.TotalCurrency;
-                long updatedPoints = (long)previousPoints + amount;
-                if (updatedPoints > int.MaxValue)
-                {
-                    GD.PushError("[SS Alluvion] Persistent point balance would exceed its supported maximum.");
-                    return false;
-                }
-
-                saveManager.CurrentData.TotalCurrency = (int)updatedPoints;
-                if (!await saveManager.SaveGameAsync())
-                {
-                    saveManager.CurrentData.TotalCurrency = previousPoints;
-                    GD.PushError($"[SS Alluvion] No se pudo depositar {amount} puntos en la cuenta persistente.");
-                    return false;
-                }
-
-                return true;
-            }
-            finally
-            {
-                WalletLock.Release();
-            }
+            return await LootRewardManager.Instance.DepositPointsAsync(amount);
         }
 
         public void EnterModule(HubModule module)

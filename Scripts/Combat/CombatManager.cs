@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Convergence.Core;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Resilience;
@@ -276,7 +277,7 @@ namespace Sinerys.Vision.Combat
             }
         }
 
-        private void FinishMission(bool success)
+        private async void FinishMission(bool success)
         {
             if (_missionResultHandled)
                 return;
@@ -286,6 +287,11 @@ namespace Sinerys.Vision.Combat
             bool hadCampaignFlow = campaign.HasActiveNodeFlow;
             int score = Math.Max(0, GlobalManager.Instance.PlayerScore - _missionStartingScore);
             campaign.CompleteTacticalMission(success, score, 0, CurrentWave);
+            if (success)
+            {
+                string missionId = $"mission_{GlobalManager.Instance.CurrentMissionIndex}";
+                await LootRewardManager.Instance.OnCampaignMissionCompleted(missionId, 500);
+            }
 
             var mission = JSONSyncManager.Instance?.GetMission(GlobalManager.Instance.CurrentMissionIndex);
             if (success && !hadCampaignFlow && mission != null && mission.HasVehicleBonus)

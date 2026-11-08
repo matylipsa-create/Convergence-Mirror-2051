@@ -2,6 +2,7 @@ using System;
 using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
+using Convergence.Core;
 using Sinerys.Vision.Core;
 
 namespace ConquerOfDarkness.Bosses;
@@ -126,10 +127,14 @@ public partial class OmniosFinalBossController : CharacterBody3D, IDamageReceive
                 _telegraphLight.Visible = false;
             EmitSignal(SignalName.Defeated);
             EmitGambit("OmniosDefeated");
+            AwardDefeatRewardAsync();
         }
     }
 
     public void TakeDamage(float amount) => ApplyDamage(amount);
+
+    private async void AwardDefeatRewardAsync() =>
+        await LootRewardManager.Instance.OnBossDefeated("Omnios", 2000);
 
     public bool AdvanceAct()
     {

@@ -1,5 +1,8 @@
 using Godot;
 using System.Collections.Generic;
+using System;
+using System.Threading.Tasks;
+using Convergence.Core;
 
 namespace Convergence.Bosses
 {
@@ -19,6 +22,7 @@ namespace Convergence.Bosses
         // Para invocar al Bringer of Chaos
         [Export] public Godot.PackedScene? BringerOfChaosScene;
         private bool _hasSummoned = false;
+        private bool _isDefeated;
 
         public override void _Ready()
         {
@@ -96,6 +100,11 @@ namespace Convergence.Bosses
 
         public void TakeDamage(float amount)
         {
+            if (!float.IsFinite(amount) || amount < 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(amount));
+            if (_isDefeated || amount == 0.0f)
+                return;
+
             _currentHealth -= amount;
             if (_currentHealth <= 0)
             {
@@ -103,9 +112,14 @@ namespace Convergence.Bosses
             }
         }
 
-        private void Die()
+        private async void Die()
         {
+            if (_isDefeated)
+                return;
+
+            _isDefeated = true;
             GD.Print("[AegisPrime] Derrotado. Has obtenido el Núcleo Prime.");
+            await LootRewardManager.Instance.OnBossDefeated("AegisPrime", 1000);
             // TODO: Otorgar la fase Prime al Aegis del jugador
             QueueFree();
         }
