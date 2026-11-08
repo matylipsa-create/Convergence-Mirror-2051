@@ -1,0 +1,34 @@
+{
+  "mechas": [
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.05.00_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.05.00_PM_(1).jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.07.15_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.10.29_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.11.39_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.13.24_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.14.41_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.15.29_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.20.45_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.22.25_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.23.01_PM.jpg",
+    "res://Assets/References/Mechas/WhatsApp_Image_2026-11-08_at_5.26.34_PM.jpg"
+  ],
+  "enemies": [
+    "res://Assets/References/Enemies/WhatsApp_Image_2026-11-08_at_4.08.04_PM.jpg",
+    "res://Assets/References/Enemies/WhatsApp_Image_2026-11-08_at_4.56.07_PM.jpg",
+    "res://Assets/References/Enemies/WhatsApp_Image_2026-11-08_at_4.56.58_PM.jpg"
+  ],
+  "ui": [
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.31.31_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.34.36_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.37.12_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.39.01_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.44.16_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.50.51_PM.jpg",
+    "res://Assets/References/UI/WhatsApp_Image_2026-11-08_at_5.53.51_PM.jpg"
+  ],
+  "environment": [
+    "res://Assets/References/Environment/WhatsApp_Image_2026-11-08_at_4.59.12_PM.jpg",
+    "res://Assets/References/Environment/WhatsApp_Image_2026-11-08_at_5.00.13_PM.jpg"
+  ]
+}
