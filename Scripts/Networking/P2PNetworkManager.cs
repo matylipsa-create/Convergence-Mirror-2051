@@ -10,6 +10,7 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class P2PNetworkManager : Node
 {
+	// TODO before online launch: add matchmaking/NAT traversal and validate disconnect recovery with production sessions.
 	private const int SnapshotIntervalMs = 50;
 	private const int MaximumCampaignStateBytes = 64 * 1024;
 	private const float MaximumValidatedSpeed = 60.0f;

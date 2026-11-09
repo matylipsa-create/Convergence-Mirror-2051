@@ -1567,6 +1567,7 @@ public partial class HordeModeController : Node3D
         _riskButton.Pressed += OnContinueRiskRun;
         extractionLayout.AddChild(_riskButton);
         layout.AddChild(_extractionPanel);
+        UiNavigation.ConfigureAllButtons(layer, _nextWaveButton);
         UpdateHordeHud();
     }
 

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
+using Convergence.UI;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Data.DTOs;
 using Sinerys.Vision.Campaign;
@@ -37,6 +39,7 @@ public partial class CampaignGraphController : Node3D
     private TacticalRadarMapUI? _tacticalRadar;
     private ArsenalCatalog? _arsenalCatalog;
     private PlayerController? _player;
+    private int _focusedNodeId;
 
     [Signal]
     public delegate void NodeSelectedEventHandler(int nodeId);
@@ -44,10 +47,12 @@ public partial class CampaignGraphController : Node3D
     public int RenderedNodeCount => _nodePositions.Count;
     public int RenderedConnectionCount => _lineRenderer?.LineCount ?? 0;
     public int CurrentSelectedNodeId => _campaignManager?.CurrentNodeId ?? 0;
+    public int FocusedNodeId => _focusedNodeId;
     public DataMasterLoader? MasterData => _dataMaster;
 
     public override void _Ready()
     {
+        UiNavigation.EnsureGamepadNavigationActions();
         _campaignManager = CampaignManager.Instance;
         if (_campaignManager is null)
             throw new InvalidOperationException("Campaign graph requires the existing CampaignManager.");
@@ -63,6 +68,7 @@ public partial class CampaignGraphController : Node3D
             throw new InvalidDataException(
                 "Tactical radar configuration does not match the loaded campaign continent.");
         }
+
         _arsenalCatalog = _specializedData.ArsenalCatalog;
         _pointRenderer = GetNodeOrNull<PointCloudRenderer>(PointRendererPath);
         _lineRenderer = GetNodeOrNull<LineChainRenderer>(LineRendererPath);
@@ -105,6 +111,16 @@ public partial class CampaignGraphController : Node3D
         RefreshGraph();
     }
 
+    public override void _Process(double delta)
+    {
+        if (Input.IsActionJustPressed("ui_left") || Input.IsActionJustPressed("ui_up"))
+            MoveNodeFocus(-1);
+        else if (Input.IsActionJustPressed("ui_right") || Input.IsActionJustPressed("ui_down"))
+            MoveNodeFocus(1);
+        else if (Input.IsActionJustPressed("ui_accept"))
+            SelectNode(_focusedNodeId);
+    }
+
     public override void _ExitTree()
     {
         if (_campaignManager is not null)
@@ -137,10 +153,14 @@ public partial class CampaignGraphController : Node3D
         if (_campaignManager is null || _pointRenderer is null || _lineRenderer is null)
             return;
         if (_campaignManager.Nodes.Count == 0)
-            throw new InvalidDataException("campaign.json did not produce any campaign nodes.");
+            throw new InvalidDataException("The generated boss roster did not produce campaign nodes.");
 
         IReadOnlyList<CampaignNode> nodes = GetCampaignNodes();
-        PointLineData pointLineData = ConvertNodesToPointLineData(nodes);
+        if (!nodes.Any(node => node.Id == _focusedNodeId))
+            _focusedNodeId = nodes.FirstOrDefault(node => node.IsUnlocked && !node.IsCompleted)?.Id
+                ?? nodes[0].Id;
+
+        PointLineData pointLineData = ConvertNodesToPointLineData(nodes, _focusedNodeId);
         _pointRenderer.SetPoints(pointLineData.Points);
         _lineRenderer.SetGeometry(pointLineData.Points, pointLineData.Lines);
         if (_statusLabel is not null)
@@ -152,8 +172,16 @@ public partial class CampaignGraphController : Node3D
                     completedCount++;
             }
 
+            CampaignNode focusedNode = nodes.First(node => node.Id == _focusedNodeId);
+            string availability = focusedNode.IsCompleted
+                ? "COMPLETED"
+                : focusedNode.IsUnlocked ? "READY" : "LOCKED";
             _statusLabel.Text =
-                $"CAMPAIGN  {completedCount}/{nodes.Count} complete\nSelect an unlocked node";
+                $"{focusedNode.Name.ToUpperInvariant()}  [{availability}]\n" +
+                $"BIOME: {focusedNode.BiomeId}\n" +
+                $"MECHANIC PROFILE: {focusedNode.BossMechanic}\n" +
+                $"{completedCount}/{nodes.Count} bosses complete\n" +
+                "Arrows / D-Pad: navigate   Enter / A: select";
         }
         _tacticalRadar?.Refresh(GetOperatorMentalStability());
     }
@@ -204,6 +232,11 @@ public partial class CampaignGraphController : Node3D
     }
 
     public static PointLineData ConvertNodesToPointLineData(IReadOnlyList<CampaignNode> nodes)
+        => ConvertNodesToPointLineData(nodes, -1);
+
+    private static PointLineData ConvertNodesToPointLineData(
+        IReadOnlyList<CampaignNode> nodes,
+        int focusedNodeId)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         if (nodes.Count == 0)
@@ -236,8 +269,14 @@ public partial class CampaignGraphController : Node3D
                 (node.MapPosition.Y - centerY) * MapScale);
             Color color = node.IsCompleted
                 ? CompletedNodeColor
-                : node.IsUnlocked ? ActiveNodeColor : LockedNodeColor;
-            float size = node.IsUnlocked && !node.IsCompleted ? 0.8f : 0.58f;
+                : !node.IsUnlocked
+                    ? LockedNodeColor
+                    : node.Id == focusedNodeId
+                        ? Colors.White
+                        : node.BossColor;
+            float size = node.Id == focusedNodeId
+                ? 1.0f
+                : node.IsUnlocked && !node.IsCompleted ? 0.8f : 0.58f;
 
             pointEntries.Add(new GraphPoint(position, color, size));
             nodeIndices.Add(node.Id, index);
@@ -335,7 +374,25 @@ public partial class CampaignGraphController : Node3D
         }
 
         if (nearestId >= 0)
+        {
+            _focusedNodeId = nearestId;
             SelectNode(nearestId);
+        }
+    }
+
+    private void MoveNodeFocus(int direction)
+    {
+        if (_campaignManager is null || _campaignManager.Nodes.Count == 0)
+            return;
+
+        List<CampaignNode> nodes = GetCampaignNodes().ToList();
+        int currentIndex = nodes.FindIndex(node => node.Id == _focusedNodeId);
+        if (currentIndex < 0)
+            currentIndex = 0;
+
+        int nextIndex = (currentIndex + direction + nodes.Count) % nodes.Count;
+        _focusedNodeId = nodes[nextIndex].Id;
+        RefreshGraph();
     }
 
     private IReadOnlyList<CampaignNode> GetCampaignNodes()

@@ -13,5 +13,9 @@ namespace Sinerys.Vision.Campaign
         [Export] public bool IsUnlocked { get; set; }
         [Export] public bool IsCompleted { get; set; }
         [Export] public string MissionId { get; set; } = string.Empty;
+        [Export] public string BossId { get; set; } = string.Empty;
+        [Export] public string BiomeId { get; set; } = string.Empty;
+        [Export] public string BossMechanic { get; set; } = string.Empty;
+        [Export] public Color BossColor { get; set; } = Colors.White;
     }
 }

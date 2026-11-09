@@ -241,7 +241,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_button")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
-text = "03    DUELO  //  BOT + PvPvE"
+text = "03    DUELO VS BOTS"
 alignment = 0
 
 [node name="ShelterButton" type="Button" parent="."]
@@ -296,6 +296,6 @@ offset_right = 245.0
 offset_bottom = 280.0
 theme_override_colors/font_color = Color(0.29, 0.42, 0.49, 1)
 theme_override_font_sizes/font_size = 10
-text = "ALL SYSTEMS UNSTABLE  //  REALITY STATUS: FRACTURED"
+text = "BOT MATCH AVAILABLE  //  ONLINE PvP: COMING SOON"
 horizontal_alignment = 1
 vertical_alignment = 1

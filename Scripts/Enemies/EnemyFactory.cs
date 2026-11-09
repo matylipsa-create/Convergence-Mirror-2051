@@ -10,6 +10,7 @@ namespace ConquerOfDarkness;
 public sealed class EnemyFactory : IDisposable
 {
     private const string DefaultCatalogPath = "res://Data/Enemies/enemy_types.json";
+    private const string BossCatalogPath = "res://Data/Bosses/boss_roster.json";
     private const int MaximumIkSegments = 10;
     private const int MaximumIkChains = 8;
 
@@ -84,6 +85,61 @@ public sealed class EnemyFactory : IDisposable
                 throw new InvalidDataException($"Enemy catalog contains duplicate id '{data.Id}'.");
         }
 
+        if (!GodotFileAccess.FileExists(BossCatalogPath))
+            throw new FileNotFoundException($"Boss catalog was not found: '{BossCatalogPath}'.");
+
+        BossCatalogDocument? bossDocument;
+        try
+        {
+            bossDocument = JsonSerializer.Deserialize<BossCatalogDocument>(
+                GodotFileAccess.GetFileAsString(BossCatalogPath),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(
+                $"Boss catalog '{BossCatalogPath}' contains invalid JSON.", exception);
+        }
+
+        if (bossDocument?.BossTypes is null || bossDocument.BossTypes.Count != 7)
+            throw new InvalidDataException(
+                $"Boss catalog '{BossCatalogPath}' must contain exactly seven bosses.");
+
+        foreach (BossDefinition boss in bossDocument.BossTypes)
+        {
+            if (string.IsNullOrWhiteSpace(boss.Id) ||
+                string.IsNullOrWhiteSpace(boss.Name) ||
+                boss.Health <= 0 ||
+                boss.Damage < 0 ||
+                !float.IsFinite(boss.Speed) ||
+                boss.Speed <= 0.0f ||
+                string.IsNullOrWhiteSpace(boss.ModelPath) ||
+                !IsValidHexColor(boss.ColorHex))
+            {
+                throw new InvalidDataException(
+                    $"Boss '{boss.Id}' has invalid identity, stats, color, or model path.");
+            }
+
+            var bossEnemy = new EnemyData
+            {
+                Id = boss.Id,
+                Name = boss.Name,
+                Health = boss.Health,
+                Damage = boss.Damage,
+                Speed = boss.Speed,
+                MovementProfile = boss.MovementProfile,
+                Behavior = boss.Behavior,
+                BossMechanic = boss.Mechanic,
+                Weakness = boss.Weakness,
+                WeakPoint = boss.WeakPoint,
+                Blood = boss.ColorHex,
+                ModelPath = boss.ModelPath,
+                Role = "boss"
+            };
+            if (!parsedCatalog.TryAdd(bossEnemy.Id, bossEnemy))
+                throw new InvalidDataException($"Boss catalog contains duplicate id '{bossEnemy.Id}'.");
+        }
+
         foreach ((string id, EnemyData data) in parsedCatalog)
             _catalog.Add(id, data);
 
@@ -91,6 +147,13 @@ public sealed class EnemyFactory : IDisposable
         GD.Print($"[EnemyFactory] Loaded {_catalog.Count} enemy profiles.");
         return _catalog.Count;
     }
+
+    private static bool IsValidHexColor(string value) =>
+        value.Length == 7 &&
+        value[0] == '#' &&
+        byte.TryParse(value.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber, null, out _) &&
+        byte.TryParse(value.AsSpan(3, 2), System.Globalization.NumberStyles.HexNumber, null, out _) &&
+        byte.TryParse(value.AsSpan(5, 2), System.Globalization.NumberStyles.HexNumber, null, out _);
 
     public EnemyData? GetData(string enemyId)
     {
@@ -156,6 +219,8 @@ public sealed class EnemyFactory : IDisposable
             enemy.SetMeta("BloodColor", data.Blood);
         if (!string.IsNullOrWhiteSpace(data.WeakPoint))
             enemy.SetMeta("WeakPoint", data.WeakPoint);
+        if (!string.IsNullOrWhiteSpace(data.BossMechanic))
+            enemy.SetMeta("BossMechanic", data.BossMechanic);
         enemy.AddChild(new MemoryComponent { Name = "MemoryComponent" });
         if (!string.IsNullOrWhiteSpace(data.MovementProfile))
         {
@@ -205,12 +270,15 @@ public sealed class EnemyFactory : IDisposable
     {
         PredatorTier? tier = data.Behavior switch
         {
-            "pack_flank" or "pack_flank_howl" => PredatorTier.Wolf,
-            "ambush" or "ambush_retreat" => data.Id.Equals("tiger", StringComparison.OrdinalIgnoreCase)
-                ? PredatorTier.Tiger
-                : null,
-            "test_patterns" or "test_patterns_burst" => PredatorTier.Raptor,
-            "prioritize_wounded" => PredatorTier.Hyena,
+            "pack_flank" or "pack_flank_howl" or "breeder_swarm" => PredatorTier.Wolf,
+            "ambush" or "ambush_retreat" or "reaper_hunt" or "nigredo_mirror" =>
+                data.Id.Equals("tiger", StringComparison.OrdinalIgnoreCase) ||
+                data.Behavior is "reaper_hunt" or "nigredo_mirror"
+                    ? PredatorTier.Tiger
+                    : null,
+            "test_patterns" or "test_patterns_burst" or "nightmare_burst" or "chaos_burst" =>
+                PredatorTier.Raptor,
+            "prioritize_wounded" or "omnios_gravity" or "aegis_phases" => PredatorTier.Hyena,
             _ => null
         };
 

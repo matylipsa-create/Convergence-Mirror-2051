@@ -1,4 +1,5 @@
 using Godot;
+using Convergence.UI;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 
@@ -24,6 +25,10 @@ namespace Sinerys.Vision.UI
             _pvpveButton.Pressed += OnPvPvEPressed;
             _hubButton.Pressed += OnHubPressed;
             _exitButton.Pressed += OnExitPressed;
+            UiNavigation.Configure(
+                this,
+                new[] { _campaignButton, _hordeButton, _pvpveButton, _hubButton, _exitButton },
+                _campaignButton);
         }
 
         private void OnCampaignPressed()

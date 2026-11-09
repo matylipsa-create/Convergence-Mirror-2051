@@ -11,6 +11,8 @@ public partial class DuelBotController : EnemyController, IDamageReceiver
     private float _fireCooldown = 0.75f;
     private float _parryCooldown = 2.0f;
     private float _parryWindow;
+    private float _dodgeCooldown = 2.5f;
+    private readonly RandomNumberGenerator _dodgeRandom = new();
 
     public override void _Ready()
     {
@@ -32,6 +34,7 @@ public partial class DuelBotController : EnemyController, IDamageReceiver
         base._PhysicsProcess(delta);
         _fireCooldown -= (float)delta;
         _parryCooldown -= (float)delta;
+        _dodgeCooldown -= (float)delta;
         _parryWindow = Mathf.Max(0.0f, _parryWindow - (float)delta);
 
         Node3D? player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
@@ -39,6 +42,17 @@ public partial class DuelBotController : EnemyController, IDamageReceiver
             return;
 
         float distanceSquared = GlobalPosition.DistanceSquaredTo(player.GlobalPosition);
+        if (_dodgeCooldown <= 0.0f && distanceSquared is >= 16.0f and <= 196.0f)
+        {
+            Vector3 toPlayer = (player.GlobalPosition - GlobalPosition).Normalized();
+            Vector3 dodgeDirection = Vector3.Up.Cross(toPlayer).Normalized();
+            if (_dodgeRandom.Randf() < 0.5f)
+                dodgeDirection = -dodgeDirection;
+
+            MoveAndCollide(dodgeDirection * 0.65f);
+            _dodgeCooldown = 3.0f;
+        }
+
         if (_parryCooldown <= 0.0f && distanceSquared <= 100.0f)
         {
             _parryWindow = 0.35f;

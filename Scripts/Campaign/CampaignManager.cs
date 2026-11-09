@@ -1,9 +1,14 @@
 using Godot;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
+using ConquerOfDarkness;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Vehicles;
+using FileAccess = Godot.FileAccess;
 
 namespace Sinerys.Vision.Campaign
 {
@@ -53,102 +58,157 @@ namespace Sinerys.Vision.Campaign
             var syncManager = JSONSyncManager.Instance;
             if (syncManager == null)
             {
-                GD.PrintErr("[CampaignManager] JSONSyncManager is not available.");
-                return;
+                throw new InvalidOperationException("[CampaignManager] JSONSyncManager is not available.");
             }
 
-            var campaign = syncManager.Campaign;
-            if (campaign.Nodes.Count > 0)
+            const string bossRosterPath = "res://Data/Bosses/boss_roster.json";
+            if (!FileAccess.FileExists(bossRosterPath))
+                throw new FileNotFoundException($"Boss roster was not found: '{bossRosterPath}'.");
+
+            BossCatalogDocument roster;
+            try
             {
-                foreach (var nodeData in campaign.Nodes)
+                roster = JsonSerializer.Deserialize<BossCatalogDocument>(
+                    FileAccess.GetFileAsString(bossRosterPath),
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                    ?? throw new InvalidDataException("Boss roster is empty.");
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException($"Boss roster '{bossRosterPath}' contains invalid JSON.", exception);
+            }
+
+            if (roster.SchemaVersion != 1 || roster.BossTypes is null || roster.BossTypes.Count != 7)
+                throw new InvalidDataException("Boss roster must use schema version 1 and contain seven bosses.");
+
+            var campaign = new CampaignJSON
+            {
+                CampaignId = "seven_boss_campaign",
+                CampaignName = "The Seven Bosses",
+                TotalNodes = roster.BossTypes.Count,
+                TotalMissions = roster.BossTypes.Count,
+                StartNodeId = 1,
+                FinalNodeId = roster.BossTypes.Count,
+                Version = "1.0.0"
+            };
+            var bossIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int index = 0; index < roster.BossTypes.Count; index++)
+            {
+                BossDefinition boss = roster.BossTypes[index];
+                if (string.IsNullOrWhiteSpace(boss.Id) ||
+                    !bossIds.Add(boss.Id) ||
+                    string.IsNullOrWhiteSpace(boss.Name) ||
+                    string.IsNullOrWhiteSpace(boss.Arena) ||
+                    string.IsNullOrWhiteSpace(boss.Mechanic) ||
+                    boss.MinionTypes is null || boss.MinionTypes.Length == 0 ||
+                    !IsValidHexColor(boss.ColorHex))
                 {
-                    var mission = nodeData.MissionId == null
-                        ? null
-                        : syncManager.GetMissionByCampaignId(nodeData.MissionId);
-                    var node = new CampaignNode
-                    {
-                        Id = nodeData.Id,
-                        Name = nodeData.Name,
-                        Type = GetNodeType(nodeData.Type, mission),
-                        MapPosition = new Vector2I(nodeData.MapPosition.X, nodeData.MapPosition.Y),
-                        IsUnlocked = nodeData.IsUnlocked,
-                        IsCompleted = nodeData.IsCompleted,
-                        MissionId = nodeData.MissionId ?? ""
-                    };
-
-                    foreach (var connectionId in nodeData.Connections)
-                        node.Connections.Add(connectionId);
-
-                    Nodes[node.Id] = node;
+                    throw new InvalidDataException($"Boss roster entry at index {index} is incomplete or invalid.");
                 }
 
-                foreach (var node in Nodes.Values)
+                int nodeId = index + 1;
+                var mission = new MissionData
                 {
-                    foreach (var connectionId in node.Connections)
-                    {
-                        if (!Nodes.ContainsKey(connectionId))
-                            GD.PushError($"[CampaignManager] Node {node.Id} references missing node {connectionId}.");
-                    }
-                }
+                    Id = index,
+                    MissionId = boss.Id,
+                    Name = boss.Name,
+                    Description = boss.MechanicDescription,
+                    Type = "Boss",
+                    Difficulty = index + 1,
+                    WaveCount = 5,
+                    EnemyTypes = boss.MinionTypes.ToList(),
+                    BossId = boss.Id,
+                    CampaignNode = nodeId.ToString(),
+                    MapX = index * 120,
+                    MapY = index % 2 == 0 ? 0 : 80,
+                    IsUnlocked = index == 0,
+                    BossBiomeId = boss.Arena,
+                    BossMechanic = boss.Mechanic,
+                    BossColor = boss.ColorHex,
+                    BossReferenceImage = boss.ReferenceImage
+                };
+                campaign.Missions.Add(mission);
 
-                return;
+                var nodeData = new CampaignNodeData
+                {
+                    Id = nodeId,
+                    Name = boss.Name,
+                    Type = "Boss",
+                    MapPosition = new CampaignMapPositionData { X = mission.MapX, Y = mission.MapY },
+                    MissionId = boss.Id,
+                    IsUnlocked = index == 0,
+                    BossId = boss.Id,
+                    BiomeId = boss.Arena,
+                    BossMechanic = boss.Mechanic,
+                    BossColor = boss.ColorHex,
+                    ReferenceImage = boss.ReferenceImage
+                };
+                if (index + 1 < roster.BossTypes.Count)
+                    nodeData.Connections.Add(nodeId + 1);
+                campaign.Nodes.Add(nodeData);
+
+                string referencePath = $"res://Assets/References/Bosses/{boss.ReferenceImage}";
+                string referenceStatus = FileAccess.FileExists(referencePath) ? "available" : "not present";
+                GD.Print(
+                    $"[CampaignManager] Boss profile: {boss.Name} / {boss.Arena} / " +
+                    $"reference {referenceStatus}: {boss.ReferenceImage}");
             }
 
-            BuildCampaignMapFromMissions(campaign.Missions);
-        }
-
-        private void BuildCampaignMapFromMissions(IReadOnlyList<MissionData> missions)
-        {
-            if (missions.Count == 0)
+            syncManager.ReplaceWithGeneratedCampaign(campaign);
+            foreach (CampaignNodeData nodeData in campaign.Nodes)
             {
-                GD.PrintErr("[CampaignManager] Campaign has no nodes or missions.");
-                return;
-            }
+                MissionData? mission = syncManager.GetMissionByCampaignId(nodeData.MissionId!);
+                if (mission is null)
+                    throw new InvalidDataException($"Generated node {nodeData.Id} has no matching boss mission.");
 
-            for (var index = 0; index < missions.Count; index++)
-            {
-                var mission = missions[index];
                 var node = new CampaignNode
                 {
-                    Id = mission.Id,
-                    Name = mission.Name,
-                    Type = GetNodeType(mission.Type, mission),
-                    MapPosition = new Vector2I(mission.MapX, mission.MapY),
-                    IsUnlocked = mission.IsUnlocked,
-                    IsCompleted = mission.IsCompleted,
-                    MissionId = string.IsNullOrEmpty(mission.MissionId)
-                        ? mission.Id.ToString()
-                        : mission.MissionId
+                    Id = nodeData.Id,
+                    Name = nodeData.Name,
+                    Type = CampaignNodeType.Boss,
+                    MapPosition = new Vector2I(nodeData.MapPosition.X, nodeData.MapPosition.Y),
+                    IsUnlocked = nodeData.IsUnlocked,
+                    IsCompleted = nodeData.IsCompleted,
+                    MissionId = nodeData.MissionId!,
+                    BossId = nodeData.BossId,
+                    BiomeId = nodeData.BiomeId,
+                    BossMechanic = nodeData.BossMechanic,
+                    BossColor = ParseHexColor(nodeData.BossColor)
                 };
 
-                if (index + 1 < missions.Count)
-                    node.Connections.Add(missions[index + 1].Id);
-
+                foreach (int connectionId in nodeData.Connections)
+                    node.Connections.Add(connectionId);
                 Nodes[node.Id] = node;
+            }
+
+            foreach (CampaignNode node in Nodes.Values)
+            {
+                foreach (int connectionId in node.Connections)
+                {
+                    if (!Nodes.ContainsKey(connectionId))
+                        throw new InvalidDataException(
+                            $"Generated boss node {node.Id} references missing node {connectionId}.");
+                }
             }
         }
 
-        private static CampaignNodeType GetNodeType(string type, MissionData? mission = null)
+        private static bool IsValidHexColor(string value) =>
+            value.Length == 7 &&
+            value[0] == '#' &&
+            byte.TryParse(value.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber, null, out _) &&
+            byte.TryParse(value.AsSpan(3, 2), System.Globalization.NumberStyles.HexNumber, null, out _) &&
+            byte.TryParse(value.AsSpan(5, 2), System.Globalization.NumberStyles.HexNumber, null, out _);
+
+        private static Color ParseHexColor(string value)
         {
-            return type switch
-            {
-                "Start" => CampaignNodeType.Start,
-                "Battle" => CampaignNodeType.Combat,
-                "Boss" => CampaignNodeType.Boss,
-                "Event" => CampaignNodeType.Event,
-                "Shop" => CampaignNodeType.Shop,
-                "Camp" => CampaignNodeType.Camp,
-                "Breach" => CampaignNodeType.Breach,
-                "Bonus" when mission?.VehicleType == "vehicle_interdimensional" => CampaignNodeType.InterdimensionalRun,
-                "Bonus" => CampaignNodeType.VehicleBonus,
-                "boss" => CampaignNodeType.Boss,
-                "vehicle" when mission?.VehicleType == "vehicle_interdimensional" => CampaignNodeType.InterdimensionalRun,
-                "vehicle" => CampaignNodeType.VehicleBonus,
-                "interdimensional_run" => CampaignNodeType.InterdimensionalRun,
-                "story" => CampaignNodeType.Story,
-                "hub" => CampaignNodeType.Hub,
-                _ => CampaignNodeType.Combat
-            };
+            if (!IsValidHexColor(value))
+                throw new InvalidDataException($"Invalid boss color '{value}'.");
+
+            byte red = byte.Parse(value.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber);
+            byte green = byte.Parse(value.AsSpan(3, 2), System.Globalization.NumberStyles.HexNumber);
+            byte blue = byte.Parse(value.AsSpan(5, 2), System.Globalization.NumberStyles.HexNumber);
+            return new Color(red / 255.0f, green / 255.0f, blue / 255.0f);
         }
 
         public CampaignNode? GetNode(int id)

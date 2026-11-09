@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.IO;
 using System.Linq;
+using System;
 using FileAccess = Godot.FileAccess;
 
 namespace Sinerys.Vision.Core
@@ -20,6 +21,10 @@ namespace Sinerys.Vision.Core
         public int WaveCount { get; set; } = 3;
         public List<string> EnemyTypes { get; set; } = new();
         public string BossId { get; set; } = "";
+        public string BossBiomeId { get; set; } = "";
+        public string BossMechanic { get; set; } = "";
+        public string BossColor { get; set; } = "";
+        public string BossReferenceImage { get; set; } = "";
         public bool HasVehicleBonus { get; set; } = false;
         public string VehicleType { get; set; } = "";
         public List<string> UnlockedBy { get; set; } = new();
@@ -61,6 +66,11 @@ namespace Sinerys.Vision.Core
         public bool IsUnlocked { get; set; }
         public bool IsCompleted { get; set; }
         public string? MissionId { get; set; }
+        public string BossId { get; set; } = "";
+        public string BiomeId { get; set; } = "";
+        public string BossMechanic { get; set; } = "";
+        public string BossColor { get; set; } = "";
+        public string ReferenceImage { get; set; } = "";
     }
 
     public class CampaignMapPositionData
@@ -74,7 +84,10 @@ namespace Sinerys.Vision.Core
         public static JSONSyncManager? Instance { get; private set; }
 
         private string _jsonPath = "res://Data/Json/campaign.json";
+        private const string GeneratedCampaignProgressPath = "user://boss_campaign_progress.json";
+        private const string LegacyCampaignProgressPath = "user://campaign_progress.json";
         private string _configPath = "res://Data/Configs/";
+        private bool _generatedCampaignActive;
 
         public CampaignJSON Campaign { get; private set; } = new();
         public Godot.Collections.Dictionary<string, Variant> Configs { get; private set; } = new();
@@ -110,6 +123,49 @@ namespace Sinerys.Vision.Core
                     m.IsUnlocked = true;
             }
 
+            EmitSignal(SignalName.CampaignLoaded, Campaign.Missions.Count);
+        }
+
+        public void ReplaceWithGeneratedCampaign(CampaignJSON campaign)
+        {
+            ArgumentNullException.ThrowIfNull(campaign);
+            if (campaign.TotalNodes != 7 ||
+                campaign.Nodes.Count != 7 ||
+                campaign.Missions.Count != 7 ||
+                string.IsNullOrWhiteSpace(campaign.CampaignId))
+            {
+                throw new InvalidDataException(
+                    "Generated boss campaign must contain exactly seven nodes and missions.");
+            }
+
+            if (FileAccess.FileExists(GeneratedCampaignProgressPath))
+            {
+                string progressJson = FileAccess.GetFileAsString(GeneratedCampaignProgressPath);
+                CampaignJSON savedCampaign;
+                try
+                {
+                    savedCampaign = JsonSerializer.Deserialize<CampaignJSON>(
+                        progressJson,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                        ?? throw new InvalidDataException("Saved boss campaign progress is empty.");
+                }
+                catch (JsonException exception)
+                {
+                    throw new InvalidDataException(
+                        "Saved boss campaign progress contains invalid JSON.", exception);
+                }
+
+                if (string.Equals(
+                        savedCampaign.CampaignId,
+                        campaign.CampaignId,
+                        System.StringComparison.Ordinal))
+                {
+                    RestoreCampaignProgress(campaign, savedCampaign);
+                }
+            }
+
+            Campaign = campaign;
+            _generatedCampaignActive = true;
             EmitSignal(SignalName.CampaignLoaded, Campaign.Missions.Count);
         }
 
@@ -215,12 +271,56 @@ namespace Sinerys.Vision.Core
                 WriteIndented = true
             };
             string jsonText = JsonSerializer.Serialize(Campaign, options);
-            var fa = FileAccess.Open(_jsonPath, FileAccess.ModeFlags.Write);
-            if (fa != null)
+            string savePath = _generatedCampaignActive
+                ? GeneratedCampaignProgressPath
+                : LegacyCampaignProgressPath;
+            FileAccess fa = FileAccess.Open(savePath, FileAccess.ModeFlags.Write)
+                ?? throw new IOException($"Could not save campaign progress to '{savePath}'.");
+            try
             {
                 fa.StoreString(jsonText);
+                fa.Flush();
+            }
+            finally
+            {
                 fa.Close();
-                GD.Print("[JSONSyncManager] Campaign saved.");
+            }
+            GD.Print($"[JSONSyncManager] Campaign saved to '{savePath}'.");
+        }
+
+        private static void RestoreCampaignProgress(CampaignJSON campaign, CampaignJSON savedCampaign)
+        {
+            if (savedCampaign.Nodes.Count != campaign.Nodes.Count ||
+                savedCampaign.Missions.Count != campaign.Missions.Count)
+            {
+                throw new InvalidDataException(
+                    "Saved boss campaign progress does not match the seven-node roster.");
+            }
+
+            foreach (CampaignNodeData node in campaign.Nodes)
+            {
+                CampaignNodeData? savedNode = savedCampaign.Nodes.Find(candidate => candidate.Id == node.Id);
+                if (savedNode is null ||
+                    !string.Equals(savedNode.MissionId, node.MissionId, System.StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException(
+                        $"Saved progress does not match generated boss node {node.Id}.");
+                }
+
+                node.IsCompleted = savedNode.IsCompleted;
+                node.IsUnlocked = savedNode.IsUnlocked;
+            }
+
+            foreach (MissionData mission in campaign.Missions)
+            {
+                MissionData? savedMission = savedCampaign.Missions.Find(candidate =>
+                    string.Equals(candidate.MissionId, mission.MissionId, System.StringComparison.Ordinal));
+                if (savedMission is null)
+                    throw new InvalidDataException(
+                        $"Saved progress is missing boss mission '{mission.MissionId}'.");
+
+                mission.IsCompleted = savedMission.IsCompleted;
+                mission.IsUnlocked = savedMission.IsUnlocked;
             }
         }
 

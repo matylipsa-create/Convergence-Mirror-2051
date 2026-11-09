@@ -41,6 +41,6 @@ MaximumInstances = 128
 [node name="StatusLabel" type="Label" parent="Interface"]
 offset_left = 24.0
 offset_top = 24.0
-offset_right = 480.0
-offset_bottom = 88.0
-theme_override_font_sizes/font_size = 22
+offset_right = 620.0
+offset_bottom = 142.0
+theme_override_font_sizes/font_size = 16

@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Threading.Tasks;
 using Convergence.Core;
+using Convergence.UI;
 using Sinerys.Core.Persistence;
 using Sinerys.Vision.Core;
 
@@ -37,6 +38,7 @@ namespace Convergence.World
                 ?? throw new InvalidOperationException("Hub requires a BreachEventManager child.");
             _breachEventManager.StatusChanged += OnBreachStatusChanged;
             OnBreachStatusChanged(_breachEventManager.StatusText);
+            UiNavigation.ConfigureAllButtons(GetNode<CanvasLayer>("HubInterface"));
             GD.Print("[SS Alluvion] Hub inicializado. Bienvenido a bordo, Portador.");
         }
 
@@ -143,6 +145,7 @@ namespace Convergence.World
                 row.AddChild(acceptButton);
                 _bountyList.AddChild(row);
             }
+            UiNavigation.ConfigureAllButtons(GetNode<CanvasLayer>("HubInterface"));
         }
 
         private async void AcceptBountyAsync(string bountyId)

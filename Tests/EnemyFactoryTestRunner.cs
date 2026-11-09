@@ -9,7 +9,19 @@ public partial class EnemyFactoryTestRunner : Node
     public override void _Ready()
     {
         var factory = new EnemyFactory();
-        Assert(factory.LoadCatalog() == 19, "The factory did not load all 19 enemy profiles.");
+        Assert(factory.LoadCatalog() == 26, "The factory did not load all 19 enemies and seven bosses.");
+        string[] expectedBosses =
+        {
+            "boss_nightmare",
+            "boss_breeder",
+            "boss_reaper",
+            "boss_nigredo",
+            "boss_omnios",
+            "boss_bringer_of_chaos",
+            "boss_aegis_prime"
+        };
+        foreach (string bossId in expectedBosses)
+            Assert(factory.GetData(bossId) is not null, $"Boss profile '{bossId}' was not loaded.");
 
         int createdCount = 0;
         foreach (string enemyId in factory.EnemyIds)
@@ -25,7 +37,13 @@ public partial class EnemyFactoryTestRunner : Node
             created.Free();
             createdCount++;
         }
-        Assert(createdCount == 19, "Not all 19 catalog entries were creatable.");
+        Assert(createdCount == 26, "Not all 26 catalog entries were creatable.");
+
+        EnemyData? nightmareProfile = factory.GetData("boss_nightmare");
+        Assert(nightmareProfile?.BossMechanic == "rapid_area_burst",
+            "Nightmare's mechanic metadata was not loaded from the boss roster.");
+        Assert(nightmareProfile?.Blood == "#A31F3A",
+            "Nightmare's color profile was not loaded from the boss roster.");
 
         EnemyController? scorpion = factory.Create("giant_scorpion");
         Assert(scorpion is not null, "The giant scorpion could not be created.");

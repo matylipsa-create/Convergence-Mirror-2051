@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace ConquerOfDarkness;
@@ -32,6 +33,9 @@ public sealed class EnemyData
 
     [JsonPropertyName("behavior")]
     public string Behavior { get; set; } = "default";
+
+    [JsonPropertyName("bossMechanic")]
+    public string BossMechanic { get; set; } = string.Empty;
 
     [JsonPropertyName("weakness")]
     public string Weakness { get; set; } = string.Empty;
@@ -118,4 +122,69 @@ public sealed class EnemyDrops
 
     [JsonPropertyName("xp")]
     public int Xp { get; set; }
+}
+
+[Serializable]
+public sealed class BossCatalogDocument
+{
+    [JsonPropertyName("schemaVersion")]
+    public int SchemaVersion { get; set; }
+
+    [JsonPropertyName("bossTypes")]
+    public List<BossDefinition> BossTypes { get; set; } = new();
+}
+
+[Serializable]
+public sealed class BossDefinition
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("health")]
+    public int Health { get; set; }
+
+    [JsonPropertyName("damage")]
+    public int Damage { get; set; }
+
+    [JsonPropertyName("speed")]
+    public float Speed { get; set; }
+
+    [JsonPropertyName("movementProfile")]
+    public string MovementProfile { get; set; } = string.Empty;
+
+    [JsonPropertyName("behavior")]
+    public string Behavior { get; set; } = string.Empty;
+
+    [JsonPropertyName("weakness")]
+    public string Weakness { get; set; } = string.Empty;
+
+    [JsonPropertyName("weakPoint")]
+    public string WeakPoint { get; set; } = string.Empty;
+
+    [JsonPropertyName("color")]
+    public string ColorHex { get; set; } = string.Empty;
+
+    [JsonPropertyName("arena")]
+    public string Arena { get; set; } = string.Empty;
+
+    [JsonPropertyName("mechanic")]
+    public string Mechanic { get; set; } = string.Empty;
+
+    [JsonPropertyName("mechanicDescription")]
+    public string MechanicDescription { get; set; } = string.Empty;
+
+    [JsonPropertyName("minionTypes")]
+    public string[] MinionTypes { get; set; } = Array.Empty<string>();
+
+    [JsonPropertyName("phases")]
+    public string[] Phases { get; set; } = Array.Empty<string>();
+
+    [JsonPropertyName("referenceImage")]
+    public string ReferenceImage { get; set; } = string.Empty;
+
+    [JsonPropertyName("modelPath")]
+    public string ModelPath { get; set; } = "res://Scenes/Enemies/Enemy.tscn";
 }
