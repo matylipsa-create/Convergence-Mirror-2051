@@ -58,6 +58,7 @@ public partial class SymbiosisController : Node
     private ShaderMaterial? _armorMaterial;
     private ShaderMaterial? _inkMaterial;
     private MeshInstance3D? _harpoonCore;
+    private Tween? _formTween;
     private readonly List<MeshInstance3D> _harpoonAttachments = new();
     private float _fusionTimeRemaining;
     private float _inkTime;
@@ -94,6 +95,11 @@ public partial class SymbiosisController : Node
             throw new InvalidOperationException("Fusion effect duration must be finite and positive.");
 
         BuildFormVisual();
+        CallDeferred(nameof(InitializeInitialForm));
+    }
+
+    private void InitializeInitialForm()
+    {
         ApplyForm(CurrentState, animate: false);
         GD.Print($"[Symbiosis] Pilot-to-A.E.G.I.S. symbiosis ready. State: {CurrentState}.");
     }
@@ -156,28 +162,54 @@ public partial class SymbiosisController : Node
     private void ApplyForm(FormState state, bool animate)
     {
         FormProfile profile = Profiles[state];
+        Node3D formVisual = _formVisual
+            ?? throw new InvalidOperationException("Symbiosis visual is unavailable.");
+        VoxelAnimator voxelAnimator = _voxelAnimator
+            ?? throw new InvalidOperationException("Symbiosis animator is unavailable.");
         MovementSpeedMultiplier = profile.Speed / Profiles[FormState.PilotHuman].Speed;
         _playerBody!.ApplySymbiosisProfile(profile.Height, profile.Scale);
-        _formVisual!.Position = new Vector3(
-            _formVisual.Position.X,
+        formVisual.Position = new Vector3(
+            formVisual.Position.X,
             profile.Height * 0.5f,
-            _formVisual.Position.Z);
-        _formVisual!.Visible = state != FormState.PilotHuman;
-        _voxelAnimator!.SetAnimating(state != FormState.PilotHuman);
+            formVisual.Position.Z);
+        bool retracting = animate && state == FormState.PilotHuman;
+        formVisual.Visible = state != FormState.PilotHuman || retracting;
+        voxelAnimator.SetAnimating(state != FormState.PilotHuman || retracting);
 
         Vector3 targetScale = Vector3.One * profile.Scale;
         if (animate)
         {
-            _formVisual.Scale = targetScale * 0.08f;
-            Tween fusion = CreateTween();
-            fusion.SetTrans(Tween.TransitionType.Back)
-                .SetEase(Tween.EaseType.Out)
-                .TweenProperty(_formVisual, new NodePath("scale"), targetScale, FusionEffectSeconds);
+            if (_formTween is not null && GodotObject.IsInstanceValid(_formTween))
+                _formTween.Kill();
+
+            if (!retracting)
+                formVisual.Scale = targetScale * 0.08f;
+            _formTween = CreateTween();
+            _formTween.SetTrans(retracting
+                    ? Tween.TransitionType.Cubic
+                    : Tween.TransitionType.Back)
+                .SetEase(retracting ? Tween.EaseType.In : Tween.EaseType.Out)
+                .TweenProperty(
+                    formVisual,
+                    new NodePath("scale"),
+                    retracting ? Vector3.Zero : targetScale,
+                    FusionEffectSeconds);
+            if (retracting)
+            {
+                _formTween.TweenCallback(Callable.From(() =>
+                {
+                    if (CurrentState == FormState.PilotHuman && GodotObject.IsInstanceValid(formVisual))
+                    {
+                        formVisual.Visible = false;
+                        voxelAnimator.SetAnimating(false);
+                    }
+                }));
+            }
             _fusionTimeRemaining = FusionEffectSeconds;
         }
         else
         {
-            _formVisual.Scale = targetScale;
+            formVisual.Scale = targetScale;
         }
 
         ApplyFormVisibility();

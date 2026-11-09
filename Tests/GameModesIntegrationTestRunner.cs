@@ -16,17 +16,36 @@ public partial class GameModesIntegrationTestRunner : Node
         Callable.From(RunTests).CallDeferred();
     }
 
-    private void RunTests()
+    private async void RunTests()
     {
+        const string savePath = "user://savegame_slot_1.json";
+        bool hadSavedGame = Godot.FileAccess.FileExists(savePath);
+        string savedGame = ReadUserFile(savePath, hadSavedGame);
+
         RunTest("Horde manager forwards wave events", TestHordeEvents);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
 
+        await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+        RestoreUserFile(savePath, hadSavedGame, savedGame);
         GD.Print($"Game mode integration tests: {_tests - _failures}/{_tests} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
     private void TestHordeEvents()
     {
+        Assert(HordeModeController.GetEnemyCountForWave(1) == 50 &&
+               HordeModeController.GetEnemyCountForWave(5) == 50 &&
+               HordeModeController.GetEnemyCountForWave(6) == 60 &&
+               HordeModeController.GetEnemyCountForWave(10) == 60 &&
+               HordeModeController.GetEnemyCountForWave(11) == 80 &&
+               HordeModeController.GetEnemyCountForWave(15) == 80 &&
+               HordeModeController.GetEnemyCountForWave(16) == 100 &&
+               HordeModeController.GetEnemyCountForWave(19) == 100 &&
+               HordeModeController.GetEnemyCountForWave(20) == 30 &&
+               HordeModeController.GetEnemyCountForWave(21) == 104 &&
+               HordeModeController.GetEnemyCountForWave(25) == 120,
+            "Horde wave counts do not match the performance-conscious schedule.");
+
         bool hadSavedProgress = Godot.FileAccess.FileExists("user://horde_progress.json");
         string savedProgress = ReadUserFile("user://horde_progress.json", hadSavedProgress);
         EventBus eventBus = EventBus.Instance;
@@ -79,6 +98,10 @@ public partial class GameModesIntegrationTestRunner : Node
                     horde.DynamicSpawnMultiplier));
             Assert(horde.CurrentWaveEnemyCount == expectedUpdatedWaveCount,
                 "Changing the dynamic multiplier did not update the active wave target.");
+
+            horde.SetDynamicSpawnMultiplier(0.8f);
+            Assert(Mathf.IsEqualApprox(horde.DynamicSpawnMultiplier, 0.8f),
+                "FPS Guard could not lower the Horde spawn multiplier below one.");
         }
         finally
         {
@@ -116,6 +139,7 @@ public partial class GameModesIntegrationTestRunner : Node
                 "res://Scenes/Modes/PvPvE/PvPvEArena.tscn")
                 ?? throw new InvalidOperationException("PvPvE arena scene could not be loaded.");
             arena = scene.Instantiate<PvPvEArenaController>();
+            arena.SpawnPracticeBot = false;
             AddChild(arena);
 
             Assert(assignedTeam == 0 && assignedSlot == 0,

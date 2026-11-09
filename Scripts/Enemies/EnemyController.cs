@@ -128,7 +128,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		Destroyed -= OnDestroyed;
 	}
 
-	private void OnDestroyed()
+	protected virtual void OnDestroyed()
 	{
 		GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
 			GlobalPosition + Vector3.Up * 0.85f,
@@ -169,7 +169,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	private void ApplyTemplateAppearance(EnemyData data)
 	{
-		MeshInstance3D? visual = GetNodeOrNull<MeshInstance3D>("VisualPlaceholder");
+		MeshInstance3D? visual = GetNodeOrNull<MeshInstance3D>("EnemyMeshPlaceholder");
 		if (visual?.MaterialOverride is ShaderMaterial sourceMaterial &&
 			TryParseHexColor(data.Blood, out Color bloodColor))
 		{

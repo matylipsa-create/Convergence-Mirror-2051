@@ -9,9 +9,12 @@ public partial class AluvionDirectorAgent : Node, ISynapseAgent
 {
     private const float UpdateInterval = 0.25f;
     private const float TensionThreshold = 0.7f;
+    private const float FpsGuardThreshold = 60.0f;
+    private const float FpsGuardSpawnMultiplier = 0.8f;
     private const float MinimumConcurrentEnemies = 120.0f;
     private HordeModeController? _hordeController;
     private float _currentSpawnMultiplier = 1.0f;
+    private float _fpsGuardMultiplier = 1.0f;
     private float _updateTimer;
 
     public string AgentName => "Aluvion_Director";
@@ -59,7 +62,14 @@ public partial class AluvionDirectorAgent : Node, ISynapseAgent
         float smoothing = Mathf.Clamp((float)delta * 0.5f, 0.0f, 1.0f);
         _currentSpawnMultiplier = Mathf.Lerp(_currentSpawnMultiplier, targetMultiplier, smoothing);
 
-        _hordeController.SetDynamicSpawnMultiplier(_currentSpawnMultiplier);
+        double framesPerSecond = Engine.GetFramesPerSecond();
+        float fpsTarget = framesPerSecond > 0.0 && framesPerSecond < FpsGuardThreshold
+            ? FpsGuardSpawnMultiplier
+            : 1.0f;
+        _fpsGuardMultiplier = Mathf.Lerp(_fpsGuardMultiplier, fpsTarget, smoothing);
+
+        _hordeController.SetDynamicSpawnMultiplier(
+            _currentSpawnMultiplier * _fpsGuardMultiplier);
         float tension = Mathf.Clamp(telemetry.CurrentTensionLevel, 0.0f, 1.0f);
         int enemyLimit = Mathf.RoundToInt(Mathf.Lerp(
             MinimumConcurrentEnemies,

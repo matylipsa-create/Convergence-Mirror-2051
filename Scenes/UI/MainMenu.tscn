@@ -241,7 +241,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_button")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
-text = "03    DUELO  //  PvPvE"
+text = "03    DUELO  //  BOT + PvPvE"
 alignment = 0
 
 [node name="ShelterButton" type="Button" parent="."]

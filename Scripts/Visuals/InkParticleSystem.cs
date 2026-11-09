@@ -12,6 +12,7 @@ public partial class InkParticleSystem : Node3D
         public Vector3 Position;
         public Vector3 Velocity;
         public float RemainingLifetime;
+        public Color Color;
     }
 
     [Export]
@@ -49,20 +50,35 @@ public partial class InkParticleSystem : Node3D
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = InkColor,
+                VertexColorUseAsAlbedo = true,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
             }
         };
         AddChild(renderer);
     }
 
-    public void Emit(Vector3 position, Vector3 direction, int amount)
+    public void Emit(
+        Vector3 position,
+        Vector3 direction,
+        int amount,
+        Color? color = null,
+        bool prioritize = false)
     {
-        if (!IsFinite(position) || !IsFinite(direction) || amount < 0)
+        if (!IsFinite(position) || !IsFinite(direction) || amount < 0 ||
+            (color.HasValue && !IsFinite(color.Value)))
             throw new ArgumentOutOfRangeException(nameof(amount), "Particle emission values are invalid.");
         if (amount == 0 || _mesh is null || direction.LengthSquared() <= 0.000001f)
             return;
 
         Vector3 forward = direction.Normalized();
+        Color particleColor = color ?? InkColor;
+        if (prioritize)
+        {
+            int available = MaxParticles - _particles.Count;
+            int discardCount = Math.Min(_particles.Count, Math.Max(0, amount - available));
+            if (discardCount > 0)
+                _particles.RemoveRange(0, discardCount);
+        }
         int count = Math.Min(amount, MaxParticles - _particles.Count);
         for (int index = 0; index < count; index++)
         {
@@ -76,7 +92,8 @@ public partial class InkParticleSystem : Node3D
             {
                 Position = position,
                 Velocity = velocity,
-                RemainingLifetime = ParticleLifetime * (float)GD.RandRange(0.7, 1.0)
+                RemainingLifetime = ParticleLifetime * (float)GD.RandRange(0.7, 1.0),
+                Color = particleColor
             });
         }
     }
@@ -90,8 +107,6 @@ public partial class InkParticleSystem : Node3D
         if (_particles.Count == 0)
             return;
 
-        _mesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
-        _mesh.SurfaceSetColor(InkColor);
         float frameDelta = (float)delta;
         for (int index = _particles.Count - 1; index >= 0; index--)
         {
@@ -105,9 +120,19 @@ public partial class InkParticleSystem : Node3D
 
             particle.Position += particle.Velocity * frameDelta;
             particle.Velocity += Vector3.Down * (ParticleSpeed * 0.45f * frameDelta);
+            _particles[index] = particle;
+        }
+
+        if (_particles.Count == 0)
+            return;
+
+        _mesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
+        for (int index = _particles.Count - 1; index >= 0; index--)
+        {
+            InkParticle particle = _particles[index];
+            _mesh.SurfaceSetColor(particle.Color);
             _mesh.SurfaceAddVertex(particle.Position);
             _mesh.SurfaceAddVertex(particle.Position - particle.Velocity * TrailLength);
-            _particles[index] = particle;
         }
 
         _mesh.SurfaceEnd();
@@ -115,4 +140,8 @@ public partial class InkParticleSystem : Node3D
 
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private static bool IsFinite(Color value) =>
+        float.IsFinite(value.R) && float.IsFinite(value.G) &&
+        float.IsFinite(value.B) && float.IsFinite(value.A);
 }

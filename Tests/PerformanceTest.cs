@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Godot;
 
@@ -7,53 +8,90 @@ namespace ConquerOfDarkness;
 
 public partial class PerformanceTest : Node
 {
-    private const int EnemyCount = 100;
-    private const int WarmupFrames = 300;
-    private const int MeasurementFrames = 600;
+    private const int EnemyBatchSize = 100;
+    private const int WarmupFramesPerStage = 120;
+    private const double MeasurementSecondsPerStage = 5.0;
     private const double TargetFrameBudgetMilliseconds = 1000.0 / 120.0;
+    private static readonly int[] EnemyStages = { 100, 200, 300 };
 
     [Export]
     public PackedScene? EnemyScene { get; set; }
 
-    private readonly List<double> _frameTimesMilliseconds = new(MeasurementFrames);
-    private readonly List<double> _engineProcessTimesMilliseconds = new(MeasurementFrames);
-    private int _frame;
-    private long _allocatedBytesAtMeasurementStart;
-    private long _managedHeapAtMeasurementStart;
-    private bool _isFinishing;
+    private readonly List<double> _frameTimesMilliseconds = new();
+    private readonly List<double> _engineProcessTimesMilliseconds = new();
+    private bool _benchmarkPassed = true;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         if (EnemyScene is null)
             throw new InvalidOperationException("Performance test requires an enemy scene.");
 
         AddFloor();
         AddTestPlayer();
-        SpawnEnemies();
-        GD.Print($"PERF_TEST_SETUP enemies={EnemyCount} warmup_frames={WarmupFrames} samples={MeasurementFrames}");
+        GD.Print(
+            $"PERF_TEST_SETUP stages={string.Join(",", EnemyStages)} " +
+            $"warmup_frames_per_stage={WarmupFramesPerStage} " +
+            $"measurement_seconds_per_stage={MeasurementSecondsPerStage:F1}");
+
+        try
+        {
+            await RunStressTest();
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"Performance stress test failed: {exception}");
+            GetTree().Quit(1);
+        }
     }
 
-    public override void _Process(double delta)
+    private async Task RunStressTest()
     {
-        if (_isFinishing)
-            return;
+        long allocatedBytesAtMeasurementStart = 0;
+        long managedHeapAtMeasurementStart = 0;
+        int spawnedEnemyCount = 0;
 
-        _frame++;
-        if (_frame <= WarmupFrames)
+        for (int stageIndex = 0; stageIndex < EnemyStages.Length; stageIndex++)
         {
-            if (_frame == WarmupFrames)
+            SpawnEnemies(EnemyBatchSize, spawnedEnemyCount);
+            spawnedEnemyCount += EnemyBatchSize;
+
+            for (int frame = 0; frame < WarmupFramesPerStage; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            if (stageIndex == 0)
             {
-                _allocatedBytesAtMeasurementStart = GC.GetTotalAllocatedBytes(precise: false);
-                _managedHeapAtMeasurementStart = GC.GetTotalMemory(forceFullCollection: false);
+                allocatedBytesAtMeasurementStart = GC.GetTotalAllocatedBytes(precise: false);
+                managedHeapAtMeasurementStart = GC.GetTotalMemory(forceFullCollection: false);
             }
-            return;
+
+            await MeasureAndReportStage(
+                EnemyStages[stageIndex],
+                allocatedBytesAtMeasurementStart,
+                managedHeapAtMeasurementStart);
         }
 
-        _frameTimesMilliseconds.Add(delta * 1000.0);
-        _engineProcessTimesMilliseconds.Add(
-            Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0);
-        if (_frameTimesMilliseconds.Count < MeasurementFrames)
-            return;
+        GetTree().Quit(_benchmarkPassed ? 0 : 1);
+    }
+
+    private async Task MeasureAndReportStage(
+        int enemyCount,
+        long allocatedBytesAtMeasurementStart,
+        long managedHeapAtMeasurementStart)
+    {
+        _frameTimesMilliseconds.Clear();
+        _engineProcessTimesMilliseconds.Clear();
+        var stopwatch = Stopwatch.StartNew();
+        while (stopwatch.Elapsed.TotalSeconds < MeasurementSecondsPerStage)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            _frameTimesMilliseconds.Add(GetProcessDeltaTime() * 1000.0);
+            _engineProcessTimesMilliseconds.Add(
+                Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0);
+        }
+        stopwatch.Stop();
+
+        if (_frameTimesMilliseconds.Count == 0)
+            throw new InvalidOperationException($"No frame samples were captured for {enemyCount} enemies.");
 
         _frameTimesMilliseconds.Sort();
         _engineProcessTimesMilliseconds.Sort();
@@ -62,23 +100,26 @@ public partial class PerformanceTest : Node
         double p95EngineProcessMilliseconds = _engineProcessTimesMilliseconds[percentileIndex];
         long allocatedBytes = Math.Max(
             0,
-            GC.GetTotalAllocatedBytes(precise: false) - _allocatedBytesAtMeasurementStart);
+            GC.GetTotalAllocatedBytes(precise: false) - allocatedBytesAtMeasurementStart);
         long managedHeapBytes = GC.GetTotalMemory(forceFullCollection: false);
-        long managedHeapDeltaBytes = managedHeapBytes - _managedHeapAtMeasurementStart;
+        long managedHeapDeltaBytes = managedHeapBytes - managedHeapAtMeasurementStart;
         bool isHeadless = DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase);
         bool engineProcessBudgetMet = p95EngineProcessMilliseconds < TargetFrameBudgetMilliseconds;
         bool observedFrameBudgetMet = p95ElapsedMilliseconds < TargetFrameBudgetMilliseconds;
-        bool benchmarkPassed = engineProcessBudgetMet && (isHeadless || observedFrameBudgetMet);
+        _benchmarkPassed &= engineProcessBudgetMet && (isHeadless || observedFrameBudgetMet);
         string observedFrameBudgetStatus = isHeadless
             ? "not_measured_headless"
             : observedFrameBudgetMet.ToString();
+        double averageFps = _frameTimesMilliseconds.Count / stopwatch.Elapsed.TotalSeconds;
         double averageEngineProcessMilliseconds = 0.0;
         foreach (double sample in _engineProcessTimesMilliseconds)
             averageEngineProcessMilliseconds += sample;
         averageEngineProcessMilliseconds /= _engineProcessTimesMilliseconds.Count;
 
         GD.Print(
-            $"PERF_TEST_RESULT enemies={EnemyCount} frames={MeasurementFrames} " +
+            $"PERF_TEST_RESULT enemies={enemyCount} samples={_frameTimesMilliseconds.Count} " +
+            $"measurement_seconds={stopwatch.Elapsed.TotalSeconds:F2} " +
+            $"average_fps={averageFps:F1} " +
             $"p95_engine_process_ms={p95EngineProcessMilliseconds:F3} " +
             $"p95_elapsed_ms={p95ElapsedMilliseconds:F3} " +
             $"avg_engine_process_ms={averageEngineProcessMilliseconds:F3} " +
@@ -88,20 +129,9 @@ public partial class PerformanceTest : Node
             $"process_working_set_bytes={System.Environment.WorkingSet} " +
             $"display_driver={DisplayServer.GetName()} " +
             $"frame_budget_ms={TargetFrameBudgetMilliseconds:F3} " +
+            $"fps120TargetMet={(isHeadless ? "not_measured_headless" : (averageFps >= 120.0).ToString())} " +
             $"engine_process_budget_met={engineProcessBudgetMet} " +
             $"observed_frame_budget_met={observedFrameBudgetStatus}");
-
-        _ = FinishBenchmarkAsync(benchmarkPassed ? 0 : 1);
-    }
-
-    private async Task FinishBenchmarkAsync(int exitCode)
-    {
-        _isFinishing = true;
-        foreach (Node child in GetChildren())
-            child.QueueFree();
-
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        GetTree().Quit(exitCode);
     }
 
     private void AddTestPlayer()
@@ -129,13 +159,15 @@ public partial class PerformanceTest : Node
         AddChild(floor);
     }
 
-    private void SpawnEnemies()
+    private void SpawnEnemies(int count, int firstEnemyIndex)
     {
-        for (int index = 0; index < EnemyCount; index++)
+        for (int index = firstEnemyIndex; index < firstEnemyIndex + count; index++)
         {
-            double angle = Math.Tau * index / EnemyCount;
+            double angle = Math.Tau * index / EnemyStages[^1];
             float radius = 8.0f + (index % 5) * 1.5f;
-            var enemy = EnemyScene!.Instantiate<EnemyController>();
+            var enemy = (EnemyScene
+                ?? throw new InvalidOperationException("Performance test enemy scene is unavailable."))
+                .Instantiate<EnemyController>();
             enemy.Position = new Vector3(
                 (float)Math.Cos(angle) * radius,
                 0.0f,

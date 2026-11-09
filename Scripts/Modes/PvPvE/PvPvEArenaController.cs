@@ -74,6 +74,15 @@ public partial class PvPvEArenaController : Node3D
     [Signal]
     public delegate void CoverDestroyedEventHandler(int coverIndex);
 
+    [Export]
+    public bool SpawnPracticeBot { get; set; } = true;
+
+    [Export]
+    public PackedScene? PlayerScene { get; set; }
+
+    [Export]
+    public PackedScene? DuelBotScene { get; set; }
+
     public float BossHealth => _bossHealth;
     public float MaximumBossHealth { get; private set; }
     public int AliveTeamCount => _aliveTeams;
@@ -90,6 +99,7 @@ public partial class PvPvEArenaController : Node3D
         BuildFloorAndBoss();
         BuildPointLineGeometry();
         InitializeTeamAssignments();
+        SpawnOfflineDuelParticipants();
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived += OnModeEventReceived;
@@ -318,6 +328,34 @@ public partial class PvPvEArenaController : Node3D
         };
         _bossMaterial = (StandardMaterial3D)boss.MaterialOverride;
         AddChild(boss);
+    }
+
+    private void SpawnOfflineDuelParticipants()
+    {
+        if (!SpawnPracticeBot || P2PNetworkManager.Instance?.IsNetworkActive == true)
+            return;
+        if (PlayerScene is null || DuelBotScene is null)
+            throw new InvalidOperationException(
+                "Offline duel requires both the player and duel bot scenes.");
+
+        PlayerController player = PlayerScene.Instantiate<PlayerController>();
+        player.Name = "Player";
+        player.Position = new Vector3(0.0f, 0.5f, 12.0f);
+        AddChild(player);
+
+        DuelBotController bot = DuelBotScene.Instantiate<DuelBotController>();
+        bot.Name = "DuelBot";
+        bot.Position = new Vector3(0.0f, 0.5f, -12.0f);
+        AddChild(bot);
+
+        var layer = new CanvasLayer { Name = "DuelPracticeInterface" };
+        AddChild(layer);
+        var label = new Label
+        {
+            Text = "DUEL PRACTICE // Dispara con la mira y usa parry al atacar el bot.",
+            Position = new Vector2(24.0f, 20.0f)
+        };
+        layer.AddChild(label);
     }
 
     private void BuildFloorAndBoss()

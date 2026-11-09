@@ -2,114 +2,57 @@
 
 > "No somos máquinas. Somos evolución."
 
-<p align="center">
-  <img src="Arts/StoreImages/logo.png" alt="Convergence: Mirror 2051 logo" width="980" />
-</p>
+**Estado:** Pre-Alpha; vertical slice de Horda en desarrollo.<br>
+**Motor:** Godot 4.7.2 .NET, C# y .NET 8.<br>
+**Género:** acción y supervivencia de mechas con horror cósmico y progresión de loot.
 
-## 🎯 Pitch Público
+## El juego
 
-Un ARPG de mechas que fusiona la velocidad de Titanfall, el peso de Hawken y el terror de Left 4 Dead. Pilota un AEGIS de 6 metros, cierra la brecha temporal y sobrevive al Velo mientras la realidad se desmorona a tu alrededor.
+Pilota un AEGIS en un mundo fracturado por brechas temporales. Combate, adapta tu build y sobrevive a las amenazas del Velo. El objetivo inmediato del proyecto es convertir el modo Horda en un vertical slice jugable, coherente y medible.
 
-## ✨ Features
+## Sistemas presentes en el repositorio
 
-- ⚔️ **Combate Híbrido:** Souls-like Parry + Devil May Cry combos, ritmo agresivo y lectura de ataque.
-- 🤖 **Evolución de Mechas:** 14 chasis AEGIS desde Prime hasta Unleashed y Omni.
-- 🌌 **Terror Cósmico:** hordas adaptativas por tiempo, oscuridad dinámica y enemigos que interfieren tu HUD.
-- 🧠 **Syneris AI:** un cerebro neuronal que lee tus acciones y ajusta la dificultad y la presión del mundo.
-- 🌐 **Multijugador P2P:** coliseo, clanes, reputación (Saints / Sinners / Conquerors) y loot mítico.
+- **Horda:** 20 oleadas base (50/60/80/100; la 20 termina con 30 hostiles y un Coloso), escuadrón, mutadores, recompensas y una decisión de extracción con cinco oleadas de riesgo.
+- **Rendimiento de Horda:** el director reduce en 20% el objetivo de spawn cuando los FPS medidos caen bajo 60. No garantiza 120 FPS; hace falta medir en el hardware y configuración de lanzamiento.
+- **Hub y progresión:** tablero de tres contratos diarios, acceso al simulador de tiro, XP, crafting y logros.
+- **Duelo de práctica:** el modo PvPvE genera jugador y bot en modo offline; conserva el PvP existente cuando hay una sesión de red activa.
+- **Eventos de Brecha:** un Coloso combatible aparece en el Hub cada 30 minutos; el calendario persiste entre sesiones y la victoria registra una recompensa permanente.
+- **Game feel:** temblor de cámara al disparar y aterrizar, y transformación AEGIS con entrada y retracción animadas.
+- **Visuales:** shaders toon, renderer Point Cloud basado en `MultiMesh` y un renderer procedural tipo Bernini.
+- **Campaña:** hay datos para 20 misiones; los nodos ahora llevan directamente a la zona de despliegue, pero la jugabilidad de principio a fin sigue pendiente de validar.
+- **Red:** existe infraestructura P2P con ENet; no se considera todavía una experiencia lista para lanzamiento.
 
-## 🧭 El ADN del juego
+La presencia de estos sistemas en el código no implica que todo el contenido esté terminado o validado en juego.
 
-Convergence: Mirror 2051 es un proyecto de acción y supervivencia con identidad propia: mezcla movilidad vertical, peso de mecha, combate táctico, horror ambiental y progresión de campaña. El jugador vive una paradoja temporal en un planeta fragmentado por brechas dimensionales, mutaciones biomecánicas y enemigos nacidos de la corrupción del Velo.
+## En desarrollo
 
-### Gameplay Loop
+1. Cerrar y probar un recorrido completo de Horda: preparación, combate, recompensas, extracción y regreso al hub.
+2. Reemplazar los placeholders por modelos, animaciones, escenarios, VFX y audio finales.
+3. Medir rendimiento en hardware objetivo con 100, 200 y 300 enemigos. No se garantiza un objetivo de FPS hasta tener resultados reproducibles.
+4. Completar pruebas de integración, guardado, estabilidad y balance.
+5. Conectar y validar las misiones de campaña si forman parte del alcance de la versión 1.0.
+6. Decidir el alcance del multijugador y completar pruebas de sesiones reales antes de anunciarlo como función de lanzamiento.
 
-- **Exploración de brecha:** despliegue táctico, rutas peligrosas y zonas con alteración del tiempo.
-- **Combate de alta presión:** parry, evasión, daño por sincronía y flujo de combate.
-- **Mutación y evolución:** activación de poderes, cambios de estilo y potenciación de chasis.
-- **Supervivencia y amenaza:** hordas, eventos caóticos y progresión en ambientes hostiles.
-- **Campaña y progresión:** decisiones, riesgo, recompensas permanentes y crecimiento del Operador.
+## Pruebas
 
-## 🖼️ Screenshots / Key Moments
+Abre `Tests/PerformanceTest.tscn` en Godot .NET para medir el estrés de Horda en escalones de 100, 200 y 300 enemigos. Los resultados dependen del equipo, el driver, la resolución y la configuración gráfica; una ejecución headless no representa el rendimiento de la GPU.
 
-Próximamente: Gameplay Footage
+Para medir FPS en una ventana visible, abre `Tests/FpsTestRunner.tscn` y ejecuta la escena con **F6**. El runner muestra y registra los FPS una vez por segundo; usa los botones para cambiar entre 50, 100 y 200 enemigos. Estos valores son mediciones de la máquina que ejecuta Godot, no cifras de rendimiento garantizadas.
 
-<p align="center">
-  <img src="Arts/StoreImages/icon.png" alt="Convergence: Mirror 2051 icon" width="200" />
-  <img src="Assets/godotnaut_0.png" alt="Concept art / gameplay placeholder" width="420" />
-</p>
+Para compilar el proyecto:
 
-> El proyecto ya incluye activos visuales reutilizables para presentación pública, branding y contenido de showcase.
-
-## 🧱 Arquitectura del Proyecto
-
-El juego está pensado como una base modular y escalable, orientada a mantenimiento, testing y crecimiento del contenido.
-
-### Sistema central
-
-- `Scripts/Core/Orchestrator.cs` — orquestación global del flujo de juego.
-- `Scripts/Core/CampaignDirector.cs` — lógica de campaña y progresión.
-- `Scripts/Core/EventBus.cs` — comunicación desacoplada entre sistemas.
-- `Scripts/Core/SubsystemLoader.cs` — carga activa de módulos.
-- `Scripts/Core/SubsystemStateManager.cs` — gestión de estado de subprocesos y sistemas.
-- `Scripts/Core/SubsystemTransitionManager.cs` — transición entre estados funcionales.
-- `Scripts/Core/Persistence/SaveManager.cs` — persistencia del progreso.
-
-### Sistemas complementarios
-
-- `Scripts/AI` — IA, memory, squad logic y gambits.
-- `Scripts/Combat` — daño, armas, feedback visual y combate.
-- `Scripts/Progression` — mutaciones, ventajas y evolución del jugador.
-- `Scripts/Modes` — Horde, PvPvE, campaña y arquetipos de modo.
-- `Scripts/Visuals` — estilo visual, shaders, cámaras y performance.
-- `Scripts/World` — biomas, mutadores regionales y entorno dimensional.
-
-## 🛠️ Stack Técnico
-
-- **Motor:** Godot 4.7.2
-- **Lenguaje principal:** C#
-- **SDK:** .NET 8
-- **Formato principal:** Godot Mono / .NET runtime
-- **Proyecto base:** `ConquerOfDarkness.csproj`
-
-## 📁 Estructura de carpetas
-
-```text
-Convergence-Mirror-2051/
-├── Arts/
-├── Assets/
-├── Content/
-├── Data/
-├── Map/
-├── PlayerCharacter/
-├── Resources/
-├── Scenes/
-├── Scripts/
-├── Shaders/
-├── Tests/
-├── ConquerOfDarkness.csproj
-├── ConquerOfDarkness.sln
-├── project.godot
-├── README.md
-├── GETTING_STARTED.md
-├── ARCHITECTURE.md
-└── SYNERIS_ARCHITECTURE.md
+```powershell
+dotnet build ConquerOfDarkness.csproj --configuration Debug --warnaserror
 ```
 
-## 🚀 Estado actual
+## Stack y estructura
 
-- **Fase:** Pre-Alpha / prototipo jugable
-- **Enfoque:** gameplay, modularidad y escalabilidad técnica
-- **Objetivo:** convertir la base del juego en una experiencia de alto impacto visual y de juego
+- Godot 4.7.2 .NET / C# / .NET 8.
+- `Scenes/`: escenas de juego, modos, mundo, UI y red.
+- `Scripts/`: gameplay, sistemas, progresión, visuales y herramientas.
+- `Data/`: configuración, campaña, enemigos, items y progresión.
+- `Assets/`: recursos de arte, modelos, audio y VFX.
 
-## ✅ Resumen
+## Licencia
 
-Convergence: Mirror 2051 ya tiene una base sólida, con identidad visual, narrativa, estructura técnica y un enfoque de juego claro. Lo que más le falta para lucir como un proyecto de nivel Steam / Publisher es una presentación más limpia, visualmente poderosa y con un branding más consistente.
-
-Este README apunta a eso: comunicar el proyecto con claridad, mostrar su tono épico y dejar la parte técnica ordenada para quienes entran al repositorio.
-
----
-
-## REPORTAR
-- ¿README actualizado con estilo Steam? [SÍ]
-- ¿Banner y Features agregados? [SÍ]
+Este proyecto usa la licencia MIT. Consulta [LICENSE](./LICENSE) para sus términos.

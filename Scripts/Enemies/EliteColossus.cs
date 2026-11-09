@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Convergence.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -26,6 +27,16 @@ public partial class EliteColossus : EnemyController
 
     public Node3D? WeakPoint { get; private set; }
     public bool IsPilotMounted => _mountedPilot is not null;
+
+    protected override void OnDestroyed()
+    {
+        GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+            GlobalPosition + Vector3.Up * Height * 0.5f,
+            Vector3.Up,
+            200,
+            new Color(0.95f, 0.63f, 0.18f),
+            prioritize: true);
+    }
 
     public override void _Ready()
     {

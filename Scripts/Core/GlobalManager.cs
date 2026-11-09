@@ -364,6 +364,8 @@ namespace Sinerys.Vision.Core
             SceneTransitionManager.Instance.TransitionTo(ShootingGalleryScenePath);
         }
 
+        public void OpenShootingGallery() => ToggleShootingGallery();
+
         private void LoadHordeProgress()
         {
             const string path = "user://horde_progress.json";

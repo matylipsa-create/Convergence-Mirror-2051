@@ -36,3 +36,5 @@ addons/
 *.dll
 *.so
 *.dylib
+
+.fake

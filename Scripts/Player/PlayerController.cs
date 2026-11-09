@@ -137,6 +137,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private Node3D? _cameraPivot;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
+    private float _cameraBaseHOffset;
+    private float _cameraBaseVOffset;
+    private float _thirdPersonCameraBaseHOffset;
+    private float _thirdPersonCameraBaseVOffset;
+    private float _tacticalCameraBaseHOffset;
+    private float _tacticalCameraBaseVOffset;
+    private float _cameraShakeRemaining;
+    private float _cameraShakeDuration;
+    private float _cameraShakeIntensity;
+    private float _cameraShakeTime;
     private float _baseCapsuleRadius;
     private float _crouchHeightRatio;
     private float _standingCameraHeight;
@@ -285,6 +295,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _mutationVisual = GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
+        _cameraBaseHOffset = _camera?.HOffset ?? 0.0f;
+        _cameraBaseVOffset = _camera?.VOffset ?? 0.0f;
+        _thirdPersonCameraBaseHOffset = _thirdPersonCamera?.HOffset ?? 0.0f;
+        _thirdPersonCameraBaseVOffset = _thirdPersonCamera?.VOffset ?? 0.0f;
+        _tacticalCameraBaseHOffset = _tacticalCamera?.HOffset ?? 0.0f;
+        _tacticalCameraBaseVOffset = _tacticalCamera?.VOffset ?? 0.0f;
         _symbiosisController = GetNodeOrNull<SymbiosisController>("SymbiosisController")
             ?? throw new InvalidOperationException("Player requires a SymbiosisController child node.");
         _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
@@ -363,6 +379,20 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private void OnWeaponFired(Vector3 origin, Vector3 direction)
     {
         GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(origin, direction, 4);
+        AddCameraShake(0.018f, 0.07f);
+    }
+
+    public void AddCameraShake(float intensity, float duration)
+    {
+        if (!float.IsFinite(intensity) || intensity < 0.0f ||
+            !float.IsFinite(duration) || duration <= 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(intensity), "Camera shake values are invalid.");
+        }
+
+        _cameraShakeIntensity = Mathf.Max(_cameraShakeIntensity, intensity);
+        _cameraShakeDuration = Mathf.Max(_cameraShakeDuration, duration);
+        _cameraShakeRemaining = Mathf.Max(_cameraShakeRemaining, duration);
     }
 
     private void OnPlayerDied()
@@ -1063,6 +1093,53 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
     }
 
+    public override void _Process(double delta)
+    {
+        if (_camera is not null)
+        {
+            _camera.HOffset = _cameraBaseHOffset;
+            _camera.VOffset = _cameraBaseVOffset;
+        }
+        if (_thirdPersonCamera is not null)
+        {
+            _thirdPersonCamera.HOffset = _thirdPersonCameraBaseHOffset;
+            _thirdPersonCamera.VOffset = _thirdPersonCameraBaseVOffset;
+        }
+        if (_tacticalCamera is not null)
+        {
+            _tacticalCamera.HOffset = _tacticalCameraBaseHOffset;
+            _tacticalCamera.VOffset = _tacticalCameraBaseVOffset;
+        }
+
+        Camera3D? camera = _cameraMode switch
+        {
+            CameraMode.FirstPerson => _camera,
+            CameraMode.Shoulder => _thirdPersonCamera,
+            CameraMode.Isometric => _tacticalCamera,
+            _ => null
+        };
+        if (camera is null)
+            return;
+
+        if (_cameraShakeRemaining <= 0.0f)
+        {
+            _cameraShakeIntensity = 0.0f;
+            return;
+        }
+
+        float frameDelta = (float)delta;
+        _cameraShakeTime += frameDelta;
+        _cameraShakeRemaining = Mathf.Max(0.0f, _cameraShakeRemaining - frameDelta);
+        float envelope = _cameraShakeDuration > 0.0f
+            ? _cameraShakeRemaining / _cameraShakeDuration
+            : 0.0f;
+        camera.HOffset +=
+            Mathf.Sin(_cameraShakeTime * 47.0f) * _cameraShakeIntensity * envelope;
+        camera.VOffset +=
+            Mathf.Sin(_cameraShakeTime * 61.0f + 0.8f) *
+            _cameraShakeIntensity * 0.7f * envelope;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
@@ -1173,8 +1250,17 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         velocity.Z = Mathf.MoveToward(
             velocity.Z, direction.Z * movementSpeed, acceleration * deltaSeconds);
 
+        float landingImpactSpeed = velocity.Y;
         Velocity = velocity;
         MoveAndSlide();
+        if (!onFloor && IsOnFloor() && landingImpactSpeed < -1.0f)
+        {
+            AddCameraShake(Mathf.Clamp(-landingImpactSpeed * 0.025f, 0.04f, 0.16f), 0.22f);
+            GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+                GlobalPosition,
+                Vector3.Up,
+                10);
+        }
         if (!_isInsideBreach &&
             _dnaStats is { PassiveRegenerationPerSecond: > 0.0f } dnaStats)
         {

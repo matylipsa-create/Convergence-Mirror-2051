@@ -1,0 +1,66 @@
+using System;
+using Godot;
+using ConquerOfDarkness;
+
+namespace Sinerys.Vision.Modes.PvPvE;
+
+[GlobalClass]
+public partial class DuelBotController : EnemyController, IDamageReceiver
+{
+    private HitscanWeaponController? _weapon;
+    private float _fireCooldown = 0.75f;
+    private float _parryCooldown = 2.0f;
+    private float _parryWindow;
+
+    public override void _Ready()
+    {
+        MoveSpeed = 5.5f;
+        StoppingDistance = 1.8f;
+        AttackRange = 2.6f;
+        AttackDamage = 16.0f;
+        AttackCooldown = 1.4f;
+        MaxHealth = 180.0f;
+        PlayerGroup = "Player";
+        base._Ready();
+        _weapon = GetNodeOrNull<HitscanWeaponController>("Weapon")
+            ?? throw new InvalidOperationException("Duel bot requires its hitscan weapon.");
+        GD.Print("[DuelBot] Entrenamiento listo: el bot dispara, ataca cuerpo a cuerpo y hace parry.");
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        base._PhysicsProcess(delta);
+        _fireCooldown -= (float)delta;
+        _parryCooldown -= (float)delta;
+        _parryWindow = Mathf.Max(0.0f, _parryWindow - (float)delta);
+
+        Node3D? player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+        if (player is null)
+            return;
+
+        float distanceSquared = GlobalPosition.DistanceSquaredTo(player.GlobalPosition);
+        if (_parryCooldown <= 0.0f && distanceSquared <= 100.0f)
+        {
+            _parryWindow = 0.35f;
+            _parryCooldown = 3.0f;
+        }
+
+        if (_fireCooldown > 0.0f || distanceSquared > 900.0f)
+            return;
+
+        Vector3 target = player.GlobalPosition + Vector3.Up * 0.9f;
+        _weapon?.Fire(target - _weapon.GlobalPosition);
+        _fireCooldown = 1.8f;
+    }
+
+    void IDamageReceiver.ApplyDamage(float amount)
+    {
+        if (_parryWindow > 0.0f)
+        {
+            GD.Print("[DuelBot] Parry: el bot bloqueó el disparo.");
+            return;
+        }
+
+        base.ApplyDamage(amount);
+    }
+}

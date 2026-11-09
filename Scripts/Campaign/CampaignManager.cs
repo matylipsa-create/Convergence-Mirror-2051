@@ -256,17 +256,12 @@ namespace Sinerys.Vision.Campaign
                 NodeId = node.Id,
                 MissionIndex = mission.Id,
                 Difficulty = difficulty,
-                Stage = CampaignNodeStage.Bonus
+                Stage = CampaignNodeStage.LandingZone
             };
             flow.Validate();
             ActiveNodeFlowJson = GamePayloadJson.Serialize(flow);
             GlobalManager.Instance.CurrentMissionIndex = mission.Id;
-            VehicleManager vehicleManager = VehicleManager.Instance
-                ?? throw new System.InvalidOperationException("VehicleManager is required for the campaign bonus phase.");
-            vehicleManager.SetReturnToShelterAfterStage(false);
-            vehicleManager.ConfigureNextStageDuration(30.0f);
-            GlobalManager.Instance.StartVehicleBonus();
-            SceneTransitionManager.Instance.TransitionToVehicleBonus();
+            SceneTransitionManager.Instance.TransitionToCampaignLandingZone();
         }
 
         public void CompleteCampaignBonusStage(bool success, int score, int scrap)
