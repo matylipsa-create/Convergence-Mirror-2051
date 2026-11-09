@@ -167,6 +167,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     {
         _parryCount = IncrementCount(_parryCount);
         GD.Print($"[{AgentName}] Parry #{_parryCount}");
+        EmitSignal(SignalName.ScoreChanged, _currentScore, _currentPoints);
         CheckPassiveUnlocks();
     }
 

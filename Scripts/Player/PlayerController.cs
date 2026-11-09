@@ -13,6 +13,7 @@ using Sinerys.Vision.Visuals.PointLineSystem;
 using Convergence.Modes.Horde;
 using Convergence.Player;
 using Convergence.Visuals;
+using Sinerys.Core.Persistence;
 
 namespace ConquerOfDarkness;
 
@@ -150,6 +151,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _baseWeaponDamage;
     private float _mutagenDamageMultiplier = 1.0f;
     private float _mutagenMoveSpeedMultiplier = 1.0f;
+    private float _hordeDamageMultiplier = 1.0f;
+    private float _hordeIncomingDamageMultiplier = 1.0f;
+    private float _hordeGravityMultiplier = 1.0f;
+    private float _craftedDamageMultiplier = 1.0f;
+    private float _craftedMoveSpeedMultiplier = 1.0f;
+    private float _craftedArmorMultiplier = 1.0f;
     private float _permanentDamageMultiplier = 1.0f;
     private float _permanentMoveSpeedMultiplier = 1.0f;
     private float _baseMaxHealth;
@@ -196,6 +203,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public delegate void DiedEventHandler();
 
     [Signal]
+    public delegate void ParrySucceededEventHandler();
+
+    [Signal]
     public delegate void MentalStabilityChangedEventHandler(float stability);
 
     public float Health => _health;
@@ -209,6 +219,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public OperatorStats? DnaStats => _dnaStats;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
+        _craftedMoveSpeedMultiplier *
         _dnaMovementSpeedMultiplier *
         (1.0f + _activeBuffs.MoveSpeedBoost) *
         (_equippedArmor?.MovementSpeedMultiplier ?? 1.0f) *
@@ -377,6 +388,20 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _mutagenMoveSpeedMultiplier = multiplier;
     }
 
+    public void SetHordeMutatorModifiers(
+        float outgoingDamageMultiplier,
+        float incomingDamageMultiplier,
+        float gravityMultiplier)
+    {
+        ValidateMultiplier(outgoingDamageMultiplier, nameof(outgoingDamageMultiplier));
+        ValidateMultiplier(incomingDamageMultiplier, nameof(incomingDamageMultiplier));
+        ValidateMultiplier(gravityMultiplier, nameof(gravityMultiplier));
+        _hordeDamageMultiplier = outgoingDamageMultiplier;
+        _hordeIncomingDamageMultiplier = incomingDamageMultiplier;
+        _hordeGravityMultiplier = gravityMultiplier;
+        UpdateWeaponDamage();
+    }
+
     public void ApplyDnaProfile(DnaProfile dnaProfile)
     {
         ArgumentNullException.ThrowIfNull(dnaProfile);
@@ -438,6 +463,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _parryTimer = 0.0f;
         GD.Print("[Player] ¡PARRY EXITOSO!");
         FindHordeLootSystem()?.OnParry();
+        EmitSignal(SignalName.ParrySucceeded);
 
         if (ParryCounterDamage > 0.0f && attacker.CurrentHealth > 0.0f)
         {
@@ -653,6 +679,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _appliedVitalityRank = vitalityRank;
         _permanentDamageMultiplier = global.GetPermanentDamageMultiplier();
         _permanentMoveSpeedMultiplier = global.GetPermanentMoveSpeedMultiplier();
+        SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
+            ?? throw new InvalidOperationException("Player requires the SaveManager autoload.");
+        Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+        _craftedDamageMultiplier = GetCraftMultiplier(inventory, "damage", 0.20f);
+        _craftedMoveSpeedMultiplier = GetCraftMultiplier(inventory, "speed", 0.10f);
+        int armorRank = GetCraftRank(inventory, "armor");
+        _craftedArmorMultiplier = 1.0f / (1.0f + armorRank * 0.15f);
         UpdateWeaponDamage();
     }
 
@@ -668,7 +701,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private void UpdateWeaponDamage()
     {
         if (_weapon is not null)
-            _weapon.Damage = _baseWeaponDamage * _mutagenDamageMultiplier * _permanentDamageMultiplier;
+        {
+            _weapon.Damage = _baseWeaponDamage *
+                _mutagenDamageMultiplier *
+                _permanentDamageMultiplier *
+                _hordeDamageMultiplier *
+                _craftedDamageMultiplier;
+        }
     }
 
     private void ApplyDnaMitigatedDamage(float amount, float resistance)
@@ -788,6 +827,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
+        finalDamage *= _craftedArmorMultiplier * _hordeIncomingDamageMultiplier;
         _health = Mathf.Max(0.0f, _health - finalDamage);
         EmitSignal(SignalName.DamageTaken, finalDamage, _health);
         if (_health <= 0.0f)
@@ -809,6 +849,28 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _dnaStats?.CriticalChanceWhenFractured ?? 0.0f;
         return _combatStats;
     }
+
+    private static void ValidateMultiplier(float multiplier, string parameterName)
+    {
+        if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
+            throw new ArgumentOutOfRangeException(parameterName);
+    }
+
+    private static int GetCraftRank(Dictionary<string, int> inventory, string recipeId)
+    {
+        if (!inventory.TryGetValue($"craft:{recipeId}", out int rank))
+            return 0;
+        if (rank < 0)
+            throw new InvalidOperationException(
+                $"Crafted upgrade rank for '{recipeId}' cannot be negative.");
+        return rank;
+    }
+
+    private static float GetCraftMultiplier(
+        Dictionary<string, int> inventory,
+        string recipeId,
+        float perRank) =>
+        1.0f + GetCraftRank(inventory, recipeId) * perRank;
 
     public bool TryExecuteGambitAction(GambitAction action)
     {
@@ -1036,7 +1098,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
         else
         {
-            velocity.Y -= _gravity * deltaSeconds;
+            velocity.Y -= _gravity * _hordeGravityMultiplier * deltaSeconds;
             _coyoteTimeRemaining = Mathf.Max(0.0f, _coyoteTimeRemaining - deltaSeconds);
         }
 

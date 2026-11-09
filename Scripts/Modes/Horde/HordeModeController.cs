@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Convergence.Core;
 using Convergence.Modes.Horde;
+using Convergence.UI;
 using Convergence.World;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
@@ -64,6 +67,7 @@ public partial class HordeModeController : Node3D
     };
 
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
+    private readonly SemaphoreSlim _materialGate = new(1, 1);
     private readonly GlobalTelemetry _lootTelemetry = new();
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
         new(StringComparer.Ordinal);
@@ -79,6 +83,8 @@ public partial class HordeModeController : Node3D
     private Node3D? _player;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
+    private HordeScoreboardController? _scoreboard;
+    private HordeMutatorManager? _mutatorManager;
     private Label? _statusLabel;
     private SwarmDensityManager? _swarmDensity;
     private BreachDirectorAI? _breachDirector;
@@ -97,6 +103,10 @@ public partial class HordeModeController : Node3D
     private bool _pausedForPermanentReward;
     private int _squadOrder;
     private int _squadRole;
+    private string _lastKill = "--";
+    private int _pendingScrapMaterial;
+    private int _enemyDefeatsInFlight;
+    private bool _firstBloodHandled;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
     private float _dynamicSpawnMultiplier = 1.0f;
@@ -180,6 +190,11 @@ public partial class HordeModeController : Node3D
         _lootAndScoring = new HordeLootAndScoringSystem { Name = "HordeLootAndScoringSystem" };
         AddChild(_lootAndScoring);
         _lootAndScoring.InitializeSynapse();
+        _lootAndScoring.ScoreChanged += OnScoreChanged;
+        WaveStarted += OnWaveStarted;
+        _mutatorManager = new HordeMutatorManager { Name = "HordeMutatorManager" };
+        AddChild(_mutatorManager);
+        _mutatorManager.RollMutator();
         BuildCampGeometry();
         var specializedDataLoader = new SpecializedDataMasterLoader();
         BreachDirectorRulesDto breachRules = specializedDataLoader.LoadBreachDirectorRules();
@@ -210,11 +225,18 @@ public partial class HordeModeController : Node3D
     public override void _ExitTree()
     {
         _spawningEnabled = false;
+        WaveStarted -= OnWaveStarted;
+        _mutatorManager?.QueueFree();
+        if (_lootAndScoring is not null)
+            _lootAndScoring.ScoreChanged -= OnScoreChanged;
         _lootAndScoring?.ShutdownSynapse();
         if (_pausedForPermanentReward)
             GetTree().Paused = false;
         if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
+        {
             player.Died -= OnPlayerDied;
+            player.ParrySucceeded -= OnPlayerParrySucceeded;
+        }
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived -= OnModeEventReceived;
@@ -706,22 +728,27 @@ public partial class HordeModeController : Node3D
             _spawnedInWave,
             _waveEnemyCount,
             _activeEnemies.Count);
-        if (_pendingEnemies == 0 && _activeEnemies.Count == 0)
+        if (_pendingEnemies == 0 && _activeEnemies.Count == 0 && _enemyDefeatsInFlight == 0)
             CompleteCurrentWave();
     }
 
-    private void OnEnemyDestroyed()
+    private async void OnEnemyDestroyed()
     {
         if (!_spawningEnabled)
             return;
 
-        for (int index = _activeEnemies.Count - 1; index >= 0; index--)
+        _enemyDefeatsInFlight++;
+        try
         {
-            EnemyController enemy = _activeEnemies[index];
-            if (GodotObject.IsInstanceValid(enemy) && enemy.CurrentHealth <= 0.0f)
+            for (int index = _activeEnemies.Count - 1; index >= 0; index--)
             {
+                EnemyController enemy = _activeEnemies[index];
+                if (!GodotObject.IsInstanceValid(enemy) || enemy.CurrentHealth > 0.0f)
+                    continue;
+
                 bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId ||
                     (enemy.GetEnemyId() == ColossusEnemyId && CurrentWave == DefaultTotalWaves);
+                _lastKill = enemy.GetEnemyId();
                 Vector3 deathPosition = enemy.GlobalPosition;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
@@ -731,13 +758,75 @@ public partial class HordeModeController : Node3D
                 (_lootAndScoring
                     ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
                     .OnEnemyKilled(100, deathPosition);
+                _pendingScrapMaterial++;
+                await BountyManager.Instance.RecordKillAsync();
+                if (_pendingScrapMaterial >= 10)
+                {
+                    if (!await FlushPendingScrapAsync(flushPartialStack: false))
+                        GD.PushError("[HordeMode] Scrap material reward could not be saved.");
+                }
+
+                _mutatorManager?.ApplyEnemyDeath(deathPosition, _player as PlayerController);
+                if (!_firstBloodHandled)
+                {
+                    _firstBloodHandled = true;
+                    await AchievementManager.Instance.UnlockAchievementAsync(
+                        "first_blood",
+                        "FIRST BLOOD",
+                        "Eliminated your first hostile.");
+                }
+
                 if (leaderDefeated)
+                {
                     RecordLeaderDefeat();
+                    bool platingGranted =
+                        await LootRewardManager.Instance.AddMaterialAsync("plating", 2);
+                    bool coreGranted =
+                        await LootRewardManager.Instance.AddMaterialAsync("core", 1);
+                    if (!platingGranted || !coreGranted)
+                        GD.PushError("[HordeMode] Boss engineering materials could not be saved.");
+
+                    if (CurrentWave == TotalWaves)
+                    {
+                        await AchievementManager.Instance.UnlockAchievementAsync(
+                            "colossus_slayer",
+                            "COLOSSUS FALLEN",
+                            "Survived the final Horde wave and defeated its Colossus.");
+                    }
+                }
+
                 break;
             }
         }
+        finally
+        {
+            _enemyDefeatsInFlight--;
+            if (_spawningEnabled && _pendingEnemies == 0 && _activeEnemies.Count == 0)
+                CallDeferred(nameof(SpawnWithinBudget));
+        }
+    }
 
-        CallDeferred(nameof(SpawnWithinBudget));
+    private async Task<bool> FlushPendingScrapAsync(bool flushPartialStack)
+    {
+        await _materialGate.WaitAsync();
+        try
+        {
+            int amount = flushPartialStack
+                ? _pendingScrapMaterial
+                : _pendingScrapMaterial / 10 * 10;
+            if (amount == 0)
+                return true;
+
+            if (!await LootRewardManager.Instance.AddMaterialAsync("scrap", amount))
+                return false;
+
+            _pendingScrapMaterial -= amount;
+            return true;
+        }
+        finally
+        {
+            _materialGate.Release();
+        }
     }
 
     private async void CompleteCurrentWave()
@@ -747,6 +836,8 @@ public partial class HordeModeController : Node3D
 
         _spawningEnabled = false;
         _completionSavePending = true;
+        if (!await FlushPendingScrapAsync(flushPartialStack: true))
+            GD.PushError("[HordeMode] Remaining scrap material could not be saved.");
         int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
         LootRewardManager lootRewardManager = LootRewardManager.Instance;
         bool rewardGranted = await lootRewardManager.OnHordeWaveCompleted(CurrentWave, pointsToBank);
@@ -791,6 +882,8 @@ public partial class HordeModeController : Node3D
         }
 
         _completionSavePending = true;
+        if (!await FlushPendingScrapAsync(flushPartialStack: true))
+            GD.PushError("[HordeMode] Remaining scrap material could not be saved after defeat.");
         int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
         bool rewardGranted = await LootRewardManager.Instance.DepositPointsAsync(pointsToBank);
         if (rewardGranted && pointsToBank > 0)
@@ -864,6 +957,23 @@ public partial class HordeModeController : Node3D
     {
         if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
             player.SetDirectorVisualJitter(jitter);
+    }
+
+    private async void OnWaveStarted(int wave, int enemyCount, int difficulty)
+    {
+        await BountyManager.Instance.RecordWaveReachedAsync(wave);
+    }
+
+    private async void OnPlayerParrySucceeded()
+    {
+        await BountyManager.Instance.RecordParryAsync();
+        if (!await AchievementManager.Instance.RecordParryAsync())
+            GD.PushError("[HordeMode] Parry achievement progress could not be saved.");
+    }
+
+    private void OnScoreChanged(int score, int points)
+    {
+        _scoreboard?.UpdateScore(score, _lastKill, _lootAndScoring?.ParryCount ?? 0);
     }
 
     private void RefreshBreachDirective()
@@ -1198,6 +1308,8 @@ public partial class HordeModeController : Node3D
         layout.AddThemeConstantOverride("separation", 6);
         panel.AddChild(layout);
 
+        _scoreboard = new HordeScoreboardController { Name = "ArcadeScoreboard" };
+        layout.AddChild(_scoreboard);
         _statusLabel = new Label();
         layout.AddChild(_statusLabel);
         _nextWaveButton = new Button { Text = "START NEXT WAVE" };
@@ -1224,7 +1336,11 @@ public partial class HordeModeController : Node3D
         AddChild(player);
         _player = player;
         if (player is PlayerController operatorPlayer)
+        {
             operatorPlayer.Died += OnPlayerDied;
+            operatorPlayer.ParrySucceeded += OnPlayerParrySucceeded;
+            _mutatorManager?.ApplyToPlayer(operatorPlayer);
+        }
 
         _squadController = new SquadController { Name = "HordeSquadController" };
         AddChild(_squadController);

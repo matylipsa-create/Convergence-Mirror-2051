@@ -5,6 +5,7 @@ using ConquerOfDarkness.Narrative;
 using ConquerOfDarkness.Social;
 using ConquerOfDarkness.World;
 using Godot;
+using Convergence.UI;
 using Sinerys.Vision.Core.Payloads;
 
 namespace ConquerOfDarkness;
@@ -64,6 +65,7 @@ public partial class Orchestrator : Node
 		}
 
 		BindCampaignSystems(_campaign);
+		AddChild(new CodecController { Name = "CodecController" });
 		_director.Bind(this);
 		_daemon.Bind(_director);
 	}

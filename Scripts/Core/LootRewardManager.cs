@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -153,6 +154,157 @@ public partial class LootRewardManager : Node
         }
     }
 
+    public async Task<bool> GrantBountyExperienceAsync(int amount, string rewardClaimKey)
+    {
+        if (amount < 0 || string.IsNullOrWhiteSpace(rewardClaimKey))
+            throw new ArgumentOutOfRangeException(nameof(amount));
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            if (inventory.TryGetValue(rewardClaimKey, out int claimed) && claimed == 1)
+                return true;
+
+            PlayerProgressionManager progression = PlayerProgressionManager.Instance;
+            PlayerProgressionManager.XpMutation mutation =
+                progression.ApplyRewardExperience(saveManager.CurrentData, amount);
+            inventory[rewardClaimKey] = 1;
+            if (!await saveManager.SaveGameAsync())
+            {
+                progression.RollbackRewardExperience(saveManager.CurrentData, mutation);
+                inventory.Remove(rewardClaimKey);
+                GD.PushError($"[LootRewardManager] Could not persist bounty reward '{rewardClaimKey}'.");
+                return false;
+            }
+
+            progression.NotifyRewardExperienceSaved(mutation);
+            return true;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public async Task<bool> SetInventoryValueAsync(string key, int value)
+    {
+        if (string.IsNullOrWhiteSpace(key) || value < 0)
+            throw new ArgumentOutOfRangeException(nameof(value));
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            bool existed = inventory.TryGetValue(key, out int previous);
+            inventory[key] = value;
+            if (await saveManager.SaveGameAsync())
+                return true;
+
+            if (existed)
+                inventory[key] = previous;
+            else
+                inventory.Remove(key);
+            GD.PushError($"[LootRewardManager] Could not persist inventory value '{key}'.");
+            return false;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public async Task<bool> TryCraftUpgradeAsync(
+        string recipeId,
+        int pointCost,
+        string materialKey,
+        int materialAmount,
+        int maximumRank)
+    {
+        if (string.IsNullOrWhiteSpace(recipeId) || string.IsNullOrWhiteSpace(materialKey) ||
+            pointCost <= 0 || materialAmount <= 0 || maximumRank <= 0)
+        {
+            throw new ArgumentException("Crafting recipe values are invalid.");
+        }
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            int previousPoints = saveManager.CurrentData.TotalCurrency;
+            inventory.TryGetValue(materialKey, out int previousMaterial);
+            string upgradeKey = $"craft:{recipeId}";
+            inventory.TryGetValue(upgradeKey, out int previousRank);
+            if (previousPoints < pointCost || previousMaterial < materialAmount ||
+                previousRank >= maximumRank)
+            {
+                GD.Print($"[LootRewardManager] Craft unavailable: {recipeId}.");
+                return false;
+            }
+
+            saveManager.CurrentData.TotalCurrency = previousPoints - pointCost;
+            inventory[materialKey] = previousMaterial - materialAmount;
+            inventory[upgradeKey] = previousRank + 1;
+            if (await saveManager.SaveGameAsync())
+            {
+                GD.Print($"[LootRewardManager] Crafted {recipeId} rank {previousRank + 1}/{maximumRank}.");
+                return true;
+            }
+
+            saveManager.CurrentData.TotalCurrency = previousPoints;
+            inventory[materialKey] = previousMaterial;
+            inventory[upgradeKey] = previousRank;
+            GD.PushError($"[LootRewardManager] Craft '{recipeId}' failed to save; resources restored.");
+            return false;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public Task<bool> AddMaterialAsync(string materialId, int amount)
+    {
+        if (string.IsNullOrWhiteSpace(materialId) || amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        return AddInventoryAmountAsync($"material:{materialId}", amount);
+    }
+
+    private async Task<bool> AddInventoryAmountAsync(string key, int amount)
+    {
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            inventory.TryGetValue(key, out int previous);
+            long next = (long)previous + amount;
+            if (previous < 0 || next > int.MaxValue)
+            {
+                GD.PushError($"[LootRewardManager] Material award for '{key}' would overflow.");
+                return false;
+            }
+
+            inventory[key] = (int)next;
+            if (await saveManager.SaveGameAsync())
+                return true;
+
+            if (previous == 0)
+                inventory.Remove(key);
+            else
+                inventory[key] = previous;
+            GD.PushError($"[LootRewardManager] Could not persist material award '{key}'.");
+            return false;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
     private async Task<bool> DepositRewardAsync(
         string rewardType,
         int points,
@@ -174,15 +326,15 @@ public partial class LootRewardManager : Node
             PlayerProgressionManager? progression = points > 0
                 ? PlayerProgressionManager.Instance
                 : null;
-            PlayerProgressionManager.XpMutation? xpMutation = points > 0
-                ? progression!.ApplyRewardExperience(saveManager.CurrentData, points / 2)
+            PlayerProgressionManager.XpMutation? xpMutation = progression is not null
+                ? progression.ApplyRewardExperience(saveManager.CurrentData, points / 2)
                 : null;
             int previousPoints = saveManager.CurrentData.TotalCurrency;
             long nextPoints = (long)previousPoints + points;
             if (nextPoints > int.MaxValue)
             {
-                if (xpMutation is not null)
-                    progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
+                if (xpMutation is not null && progression is not null)
+                    progression.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                 GD.PushError("[LootRewardManager] Reward rejected: persistent currency would overflow.");
                 return false;
             }
@@ -196,8 +348,8 @@ public partial class LootRewardManager : Node
                 long nextLootQuantity = (long)previousLootQuantity + lootQuantity;
                 if (previousLootQuantity < 0 || nextLootQuantity > int.MaxValue)
                 {
-                    if (xpMutation is not null)
-                        progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
+                    if (xpMutation is not null && progression is not null)
+                        progression.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                     GD.PushError($"[LootRewardManager] Reward rejected: inventory count for '{lootId}' would overflow.");
                     return false;
                 }
@@ -210,8 +362,8 @@ public partial class LootRewardManager : Node
             if (!await saveManager.SaveGameAsync())
             {
                 saveManager.CurrentData.TotalCurrency = previousPoints;
-                if (xpMutation is not null)
-                    progression!.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
+                if (xpMutation is not null && progression is not null)
+                    progression.RollbackRewardExperience(saveManager.CurrentData, xpMutation);
                 if (inventoryKey is not null)
                 {
                     if (previousLootQuantity == 0)
@@ -225,8 +377,8 @@ public partial class LootRewardManager : Node
             }
 
             EmitSignal(SignalName.RewardGranted, rewardType, points, lootId ?? string.Empty, lootQuantity);
-            if (xpMutation is not null)
-                progression!.NotifyRewardExperienceSaved(xpMutation);
+            if (xpMutation is not null && progression is not null)
+                progression.NotifyRewardExperienceSaved(xpMutation);
             GD.Print(
                 $"[LootRewardManager] Persisted {rewardType} reward: +{points} points; " +
                 $"total {saveManager.CurrentData.TotalCurrency}.");
