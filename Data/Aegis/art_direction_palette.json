@@ -1,0 +1,16 @@
+{
+  "palette": {
+    "base": "#1A1A1E",
+    "ink": "#0A0A0F",
+    "steel_blue": "#2E4A62",
+    "tech_cyan": "#00E5FF",
+    "abyssal_red": "#8B0000",
+    "golden_accent": "#D4AF37"
+  },
+  "hierarchy": {
+    "environment": "base, ink, steel_blue",
+    "player_aegis": "steel_blue, tech_cyan, golden_accent",
+    "enemies": "abyssal_red, ink",
+    "special_moments": "golden_accent"
+  }
+}

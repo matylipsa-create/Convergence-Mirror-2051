@@ -19,6 +19,17 @@ Scripts/
 
 Mantén las fuentes de imagen en `Assets/` y los recursos construidos de Godot (`.tres`, `.tscn`) en `Scenes/` para separar contenido original de su configuración en el motor.
 
+## Ensamblaje AEGIS y paleta
+
+`Scenes/Player/Player.tscn` usa `AegisAssemblyBinder`, un agente de `AIOrchestrator`
+que genera el chasis del jugador una sola vez desde `Data/Aegis/shapes_catalog.json`.
+Los colores se asignan por pieza desde `Data/Aegis/art_direction_palette.json`;
+`Assets/Materials/AegisBase.tres` conserva el shader toon y el contorno del estilo
+existente. Los JSON describen geometría simple para el placeholder jugable, no
+sustituyen modelos riggeados, animaciones ni materiales de producción. Esta
+implementación no garantiza un objetivo de FPS: el rendimiento debe medirse en
+hardware y escenas representativas.
+
 ## Paleta y legibilidad
 
 - Escenario: carbón y gris oscuro, aproximadamente `#1A1A1C`–`#2B2D31`.

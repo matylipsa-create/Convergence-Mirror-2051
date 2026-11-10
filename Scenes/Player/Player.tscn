@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://Scripts/Player/SymbiosisController.cs" id="9"]
 [ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="10_toon"]
 [ext_resource type="Script" path="res://Scripts/Visuals/VoxelAnimator.cs" id="11_voxel"]
-[ext_resource type="Script" path="res://Scripts/Visuals/JsonToonRenderer.cs" id="12_organic_toon"]
+[ext_resource type="Script" path="res://Scripts/Binders/AegisAssemblyBinder.cs" id="12_aegis_assembly"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -42,9 +42,7 @@ material_override = SubResource("ShaderMaterial_mutation_visual")
 
 [node name="PlayerMeshPlaceholder" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)
-scale = Vector3(0.65, 0.72, 1)
-script = ExtResource("12_organic_toon")
-JsonPath = "res://Data/Art/CharacterBlueprint.json"
+script = ExtResource("12_aegis_assembly")
 
 [node name="CameraPivot" type="Node3D" parent="."]
 position = Vector3(0, 1.6, 0)
