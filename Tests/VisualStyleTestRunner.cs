@@ -17,6 +17,32 @@ public partial class VisualStyleTestRunner : Node
         scene.AddChild(mesh);
         AddChild(scene);
 
+        AnaglyphOverlay anaglyph = GetNode<AnaglyphOverlay>("/root/AnaglyphOverlay");
+        bool originalDisable3D = GetViewport().Disable3D;
+        anaglyph._UnhandledInput(new InputEventKey
+        {
+            Keycode = Key.F10,
+            Pressed = true
+        });
+        Assert(anaglyph.IsEnabled, "F10 key-down did not enable the anaglyph overlay.");
+        Assert(GetViewport().Disable3D, "Stereo mode did not disable the redundant main 3D render.");
+        anaglyph._UnhandledInput(new InputEventKey
+        {
+            Keycode = Key.F10,
+            Pressed = true,
+            Echo = true
+        });
+        Assert(anaglyph.IsEnabled, "F10 key repeat incorrectly toggled the anaglyph overlay.");
+        anaglyph._UnhandledInput(new InputEventKey
+        {
+            Keycode = Key.F10,
+            Pressed = true
+        });
+        Assert(!anaglyph.IsEnabled, "A second F10 key-down did not disable the anaglyph overlay.");
+        Assert(
+            GetViewport().Disable3D == originalDisable3D,
+            "Disabling stereo mode did not restore the main viewport's 3D setting.");
+
         StyleManager manager = GetNode<StyleManager>("/root/StyleManager");
         PixelArtRenderer renderer = GetNode<PixelArtRenderer>("/root/PixelArtRenderer");
         manager.ApplyStyle(Style.PixelArt);
