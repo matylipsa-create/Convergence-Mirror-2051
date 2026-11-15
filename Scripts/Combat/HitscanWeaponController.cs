@@ -23,7 +23,7 @@ public partial class HitscanWeaponController : WeaponController
         if (hit.TryGetValue("collider", out Variant colliderVariant) &&
             colliderVariant.AsGodotObject() is Node collider)
         {
-            DamageTarget(collider, Damage);
+            DamageTarget(collider, Damage, direction);
             Node? target = collider;
             while (target is not null && target is not Node3D)
                 target = target.GetParent();

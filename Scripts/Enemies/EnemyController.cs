@@ -10,6 +10,8 @@ namespace ConquerOfDarkness;
 public partial class EnemyController : CharacterBody3D, IDamageReceiver
 {
 	private const string GravitySetting = "physics/3d/default_gravity";
+	private const string DeathDebrisScenePath = "res://Scenes/Combat/DebrisPiece.tscn";
+	private const int MaximumDeathDebrisInWorld = 64;
 	private const float RotationEpsilonSquared = 0.000001f;
 
 	[Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
@@ -48,6 +50,12 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	[Export(PropertyHint.Range, "1.0,1000.0,1.0")]
 	public float MaxHealth { get; set; } = 80.0f;
 
+	[Export(PropertyHint.Range, "0.1,10000.0,0.1,or_greater")]
+	public float KnockbackMass { get; set; } = 1.0f;
+
+	[Export(PropertyHint.Range, "0,8,1")]
+	public int DeathDebrisCount { get; set; } = 2;
+
 	public bool MovementCircle { get; set; }
 	public int Stability { get; set; } = 10;
 	public bool MovementGlitch { get; set; }
@@ -70,6 +78,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private double _accumulatedSimulationDelta;
 	private bool _simulationFrameInitialized;
 	private EnemyData? _enemyData;
+	private PackedScene? _deathDebrisScene;
 
 	internal Action<EnemyController>? PoolReturnHandler { get; set; }
 
@@ -94,6 +103,15 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		Destroyed += OnDestroyed;
 		_gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
 		_health = Mathf.Max(1.0f, MaxHealth);
+		if (!float.IsFinite(KnockbackMass) || KnockbackMass <= 0.0f ||
+			DeathDebrisCount is < 0 or > 8)
+		{
+			throw new InvalidOperationException("Enemy knockback mass or death debris count is invalid.");
+		}
+
+		_deathDebrisScene = GD.Load<PackedScene>(DeathDebrisScenePath)
+			?? throw new InvalidOperationException(
+				$"Enemy death debris scene could not be loaded: '{DeathDebrisScenePath}'.");
 		GetNodeOrNull<MemoryComponent>("MemoryComponent")?.Bind(this);
 		_poolProcessMode = ProcessMode;
 		_poolCollisionLayer = CollisionLayer;
@@ -130,6 +148,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	protected virtual void OnDestroyed()
 	{
+		SpawnDeathDebris();
 		GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
 			GlobalPosition + Vector3.Up * 0.85f,
 			Vector3.Up,
@@ -138,7 +157,47 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	public void ApplyImpulse(Vector3 impulse)
 	{
-		Velocity += impulse;
+		if (!float.IsFinite(impulse.X) ||
+			!float.IsFinite(impulse.Y) ||
+			!float.IsFinite(impulse.Z))
+		{
+			throw new ArgumentOutOfRangeException(nameof(impulse), "Impulse must be finite.");
+		}
+
+		Velocity += impulse / KnockbackMass;
+	}
+
+	private void SpawnDeathDebris()
+	{
+		Node? parent = GetParent();
+		if (DeathDebrisCount == 0 || parent is null || _deathDebrisScene is null)
+			return;
+
+		int activeDebrisCount = GetTree().GetNodesInGroup("PhysicsDebris").Count;
+		int spawnCount = Math.Min(DeathDebrisCount, MaximumDeathDebrisInWorld - activeDebrisCount);
+		if (spawnCount <= 0)
+			return;
+
+		var random = new RandomNumberGenerator
+		{
+			Seed = GetInstanceId() ^ Engine.GetPhysicsFrames()
+		};
+		for (int i = 0; i < spawnCount; i++)
+		{
+			DebrisPiece debris = _deathDebrisScene.Instantiate<DebrisPiece>();
+			Vector3 direction = new(
+				random.RandfRange(-1.0f, 1.0f),
+				random.RandfRange(0.35f, 1.0f),
+				random.RandfRange(-1.0f, 1.0f));
+			direction = direction.Normalized();
+
+			parent.AddChild(debris);
+			debris.GlobalPosition = GlobalPosition + Vector3.Up * 0.6f + direction * 0.2f;
+			debris.Launch(
+				Velocity,
+				direction * random.RandfRange(2.0f, 4.0f),
+				direction * random.RandfRange(0.5f, 2.0f));
+		}
 	}
 
 	public string GetEnemyId() => _enemyData?.Id ?? "default";

@@ -11,6 +11,9 @@ public abstract partial class WeaponController : Node3D
     [Export(PropertyHint.Range, "1.0,1000.0,1.0,or_greater")]
     public float Range { get; set; } = 100.0f;
 
+    [Export(PropertyHint.Range, "0.0,100.0,0.1")]
+    public float ImpactImpulse { get; set; } = 1.5f;
+
     [Export]
     public NodePath MuzzlePath { get; set; } = new(".");
 
@@ -21,6 +24,9 @@ public abstract partial class WeaponController : Node3D
 
     public override void _Ready()
     {
+        if (!float.IsFinite(ImpactImpulse) || ImpactImpulse < 0.0f)
+            throw new System.InvalidOperationException("Weapon impact impulse must be finite and non-negative.");
+
         Muzzle = GetNodeOrNull<Node3D>(MuzzlePath);
         if (Muzzle is null)
         {
@@ -57,8 +63,23 @@ public abstract partial class WeaponController : Node3D
 
     protected abstract void FireOnAuthority(Vector3 direction);
 
-    protected void DamageTarget(Node? collider, float amount)
+    protected void DamageTarget(Node? collider, float amount, Vector3 impactDirection)
     {
+        if (ImpactImpulse > 0.0f && impactDirection.LengthSquared() > 0.000001f)
+        {
+            Node? ancestor = collider;
+            while (ancestor is not null)
+            {
+                if (ancestor is EnemyController enemy)
+                {
+                    enemy.ApplyImpulse(impactDirection.Normalized() * ImpactImpulse);
+                    break;
+                }
+
+                ancestor = ancestor.GetParent();
+            }
+        }
+
         Node? current = collider;
         while (current is not null)
         {

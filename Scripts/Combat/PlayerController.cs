@@ -9,6 +9,8 @@ namespace Sinerys.Vision.Combat
     public partial class PlayerController : CharacterBody3D
     {
         [Export] public float MoveSpeed { get; set; } = 6.0f;
+        [Export(PropertyHint.Range, "0.1,100.0,0.1")] public float GroundAcceleration { get; set; } = 20.0f;
+        [Export(PropertyHint.Range, "0.1,100.0,0.1")] public float GroundDeceleration { get; set; } = 15.0f;
         [Export] public float JumpVelocity { get; set; } = 4.5f;
         [Export] public float MouseSensitivity { get; set; } = 0.002f;
         [Export] public float AttackDamage { get; set; } = 25.0f;
@@ -29,6 +31,13 @@ namespace Sinerys.Vision.Combat
 
         public override void _Ready()
         {
+            if (!float.IsFinite(GroundAcceleration) || GroundAcceleration <= 0.0f ||
+                !float.IsFinite(GroundDeceleration) || GroundDeceleration <= 0.0f)
+            {
+                throw new System.InvalidOperationException(
+                    "Player ground acceleration and deceleration must be finite and positive.");
+            }
+
             _baseMoveSpeed = MoveSpeed;
             _baseAttackDamage = AttackDamage;
             AddToGroup("Player");
@@ -106,16 +115,12 @@ namespace Sinerys.Vision.Combat
             var inputDir = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
             var direction = (Transform.Basis * new Vector3(inputDir.X, 0, inputDir.Y)).Normalized();
 
-            if (direction != Vector3.Zero)
-            {
-                _velocity.X = direction.X * MoveSpeed;
-                _velocity.Z = direction.Z * MoveSpeed;
-            }
-            else
-            {
-                _velocity.X = Mathf.MoveToward(_velocity.X, 0, MoveSpeed * 0.3f);
-                _velocity.Z = Mathf.MoveToward(_velocity.Z, 0, MoveSpeed * 0.3f);
-            }
+            float acceleration = inputDir == Vector2.Zero ? GroundDeceleration : GroundAcceleration;
+            Vector3 targetVelocity = direction * MoveSpeed;
+            _velocity.X = Mathf.MoveToward(
+                _velocity.X, targetVelocity.X, acceleration * deltaSeconds);
+            _velocity.Z = Mathf.MoveToward(
+                _velocity.Z, targetVelocity.Z, acceleration * deltaSeconds);
 
             Velocity = _velocity;
             MoveAndSlide();

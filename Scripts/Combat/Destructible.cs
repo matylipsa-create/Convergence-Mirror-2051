@@ -63,6 +63,13 @@ public partial class Destructible : StaticBody3D, IDamageReceiver
         }
 
         parent.AddChild(debris);
-        debris.GlobalTransform = GlobalTransform;
+        debris.GlobalPosition = GlobalPosition;
+        if (debris is DebrisPiece debrisPiece)
+        {
+            debrisPiece.Launch(
+                Vector3.Zero,
+                new Vector3(1.0f, 2.0f, 0.0f),
+                new Vector3(0.0f, 1.5f, 0.0f));
+        }
     }
 }

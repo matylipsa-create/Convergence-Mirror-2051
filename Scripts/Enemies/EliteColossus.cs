@@ -19,10 +19,20 @@ public partial class EliteColossus : EnemyController
     [Export(PropertyHint.Range, "0.5,10.0,0.5")]
     public float ClimbChargeFuseSeconds { get; set; } = 2.5f;
 
+    [Export(PropertyHint.Range, "0.1,10.0,0.1")]
+    public float EnemyPushRadius { get; set; } = 2.8f;
+
+    [Export(PropertyHint.Range, "0.1,20.0,0.1")]
+    public float EnemyPushImpulse { get; set; } = 3.0f;
+
+    [Export(PropertyHint.Range, "0.05,2.0,0.05")]
+    public float EnemyPushInterval { get; set; } = 0.25f;
+
     private PlayerController? _mountedPilot;
     private float _shakeOffTimer;
     private float _chargeTimer;
     private float _chargeDamage;
+    private float _enemyPushTimer;
     private bool _chargeArmed;
 
     public Node3D? WeakPoint { get; private set; }
@@ -30,6 +40,7 @@ public partial class EliteColossus : EnemyController
 
     protected override void OnDestroyed()
     {
+        base.OnDestroyed();
         GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
             GlobalPosition + Vector3.Up * Height * 0.5f,
             Vector3.Up,
@@ -43,9 +54,12 @@ public partial class EliteColossus : EnemyController
         base._Ready();
         if (!float.IsFinite(Height) || Height is < 0.3f or > 20.0f ||
             !float.IsFinite(ShakeOffSeconds) || ShakeOffSeconds <= 0.0f ||
-            !float.IsFinite(ClimbChargeFuseSeconds) || ClimbChargeFuseSeconds <= 0.0f)
+            !float.IsFinite(ClimbChargeFuseSeconds) || ClimbChargeFuseSeconds <= 0.0f ||
+            !float.IsFinite(EnemyPushRadius) || EnemyPushRadius <= 0.0f ||
+            !float.IsFinite(EnemyPushImpulse) || EnemyPushImpulse < 0.0f ||
+            !float.IsFinite(EnemyPushInterval) || EnemyPushInterval <= 0.0f)
         {
-            throw new InvalidOperationException("Elite Colossus size or mount duration is invalid.");
+            throw new InvalidOperationException("Elite Colossus physical settings are invalid.");
         }
 
         Scale = Vector3.One * (Height / 10.0f);
@@ -67,6 +81,7 @@ public partial class EliteColossus : EnemyController
     public override void _PhysicsProcess(double delta)
     {
         base._PhysicsProcess(delta);
+        PushNearbyEnemies((float)delta);
         if (!_chargeArmed)
             return;
 
@@ -77,6 +92,41 @@ public partial class EliteColossus : EnemyController
         _chargeArmed = false;
         ApplyDamage(_chargeDamage);
         GD.Print("[EliteColossus] Climb charge detonated.");
+    }
+
+    private void PushNearbyEnemies(float deltaSeconds)
+    {
+        _enemyPushTimer = Mathf.Max(0.0f, _enemyPushTimer - deltaSeconds);
+        Vector3 movement = Velocity;
+        movement.Y = 0.0f;
+        if (_enemyPushTimer > 0.0f || movement.LengthSquared() < 0.25f)
+            return;
+
+        _enemyPushTimer = EnemyPushInterval;
+        Vector3 forward = movement.Normalized();
+        float radiusSquared = EnemyPushRadius * EnemyPushRadius;
+        foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+        {
+            if (node is not EnemyController enemy ||
+                enemy == this ||
+                !GodotObject.IsInstanceValid(enemy) ||
+                enemy.CurrentHealth <= 0.0f)
+            {
+                continue;
+            }
+
+            Vector3 offset = enemy.GlobalPosition - GlobalPosition;
+            offset.Y = 0.0f;
+            float distanceSquared = offset.LengthSquared();
+            if (distanceSquared <= 0.0001f ||
+                distanceSquared > radiusSquared ||
+                offset.Normalized().Dot(forward) < 0.2f)
+            {
+                continue;
+            }
+
+            enemy.ApplyImpulse(forward * EnemyPushImpulse);
+        }
     }
 
     public void OnPilotMount(Node3D pilot)
