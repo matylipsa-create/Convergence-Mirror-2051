@@ -271,6 +271,8 @@ public partial class SaveManager : Node
 			LastSavedTimestamp = source.LastSavedTimestamp,
 			Checksum = source.Checksum,
 			PlayerName = source.PlayerName,
+			AegisColor = source.AegisColor,
+			PilotStyle = source.PilotStyle,
 			CompletedMissions = source.CompletedMissions,
 			UnlockedBiomes = new List<string>(source.UnlockedBiomes),
 			MissionScores = new Dictionary<string, int>(source.MissionScores),
@@ -287,6 +289,8 @@ public partial class SaveManager : Node
 	{
 		if (string.IsNullOrWhiteSpace(data.SchemaVersion) ||
 			string.IsNullOrWhiteSpace(data.PlayerName) ||
+			string.IsNullOrWhiteSpace(data.AegisColor) ||
+			string.IsNullOrWhiteSpace(data.PilotStyle) ||
 			data.UnlockedBiomes is null ||
 			data.MissionScores is null ||
 			data.PowerUpsInventory is null ||

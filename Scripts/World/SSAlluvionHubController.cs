@@ -27,6 +27,8 @@ namespace Convergence.World
         private Label? _bountyStatus;
         private Label? _breachStatus;
         private BreachEventManager? _breachEventManager;
+        private CanvasLayer? _hubInterface;
+        private ShopUI? _shopUi;
 
         public override void _Ready()
         {
@@ -48,11 +50,14 @@ namespace Convergence.World
                 _bountyManager.BountyChanged -= OnBountyChanged;
             if (_breachEventManager is not null && GodotObject.IsInstanceValid(_breachEventManager))
                 _breachEventManager.StatusChanged -= OnBreachStatusChanged;
+            if (_shopUi is not null && GodotObject.IsInstanceValid(_shopUi))
+                _shopUi.Closed -= OnShopClosed;
         }
 
         private void BuildHubInterface()
         {
             var layer = new CanvasLayer { Name = "HubInterface" };
+            _hubInterface = layer;
             AddChild(layer);
 
             var panel = new PanelContainer
@@ -72,13 +77,27 @@ namespace Convergence.World
                 HorizontalAlignment = HorizontalAlignment.Center
             });
 
+            var serviceButtons = new HBoxContainer();
+            serviceButtons.AddThemeConstantOverride("separation", 8);
+            layout.AddChild(serviceButtons);
+
             var simulatorButton = new Button
             {
                 Text = "OPEN SHOOTING SIMULATOR",
-                CustomMinimumSize = new Vector2(400.0f, 44.0f)
+                CustomMinimumSize = new Vector2(196.0f, 44.0f),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
             simulatorButton.Pressed += GlobalManager.Instance.OpenShootingGallery;
-            layout.AddChild(simulatorButton);
+            serviceButtons.AddChild(simulatorButton);
+
+            var shopButton = new Button
+            {
+                Text = "SHOP",
+                CustomMinimumSize = new Vector2(196.0f, 44.0f),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            shopButton.Pressed += OpenShop;
+            serviceButtons.AddChild(shopButton);
 
             _breachStatus = new Label
             {
@@ -92,6 +111,27 @@ namespace Convergence.World
             _bountyList = new VBoxContainer();
             _bountyList.AddThemeConstantOverride("separation", 6);
             layout.AddChild(_bountyList);
+        }
+
+        private void OpenShop()
+        {
+            if (_shopUi is not null && GodotObject.IsInstanceValid(_shopUi))
+                return;
+            if (_hubInterface is null)
+                throw new InvalidOperationException("Hub interface is unavailable.");
+
+            _shopUi = new ShopUI { Name = "ShopUI" };
+            _shopUi.Closed += OnShopClosed;
+            _hubInterface.AddChild(_shopUi);
+        }
+
+        private void OnShopClosed()
+        {
+            if (_shopUi is not null && GodotObject.IsInstanceValid(_shopUi))
+                _shopUi.Closed -= OnShopClosed;
+            _shopUi = null;
+            if (_hubInterface is not null && GodotObject.IsInstanceValid(_hubInterface))
+                UiNavigation.ConfigureAllButtons(_hubInterface);
         }
 
         private void OnBreachStatusChanged(string status)

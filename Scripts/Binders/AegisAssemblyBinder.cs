@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Convergence.Core;
 using Godot;
+using Sinerys.Core.Persistence;
 
 namespace Convergence.Binders;
 
@@ -50,6 +51,16 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         if (palette.Palette is null)
             throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
 
+        SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
+            ?? throw new InvalidOperationException("AEGIS assembly requires the SaveManager autoload.");
+        string selectedColorKey = saveManager.CurrentData.AegisColor;
+        if (!palette.Palette.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
+            string.IsNullOrWhiteSpace(selectedColorHex))
+        {
+            throw new InvalidDataException(
+                $"Saved AEGIS color '{selectedColorKey}' is not defined in palette '{PalettePath}'.");
+        }
+
         ShaderMaterial baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath)
             ?? throw new InvalidDataException($"Could not load AEGIS base material '{BaseMaterialPath}'.");
 
@@ -72,6 +83,16 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                     $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
             }
 
+            string materialColorKey = string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase)
+                ? selectedColorKey
+                : colorKey;
+            if (!palette.Palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
+                string.IsNullOrWhiteSpace(materialColorHex))
+            {
+                throw new InvalidDataException(
+                    $"Chassis part '{partId}' resolves to unknown palette color '{materialColorKey}'.");
+            }
+
             Mesh mesh = CreateMesh(part, partId);
             var meshInstance = new MeshInstance3D
             {
@@ -79,7 +100,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                 Mesh = mesh,
                 Position = ReadPosition(part, partId)
             };
-            meshInstance.MaterialOverride = GetMaterial(baseMaterial, colorKey, colorHex);
+            meshInstance.MaterialOverride = GetMaterial(baseMaterial, materialColorKey, materialColorHex);
             AddChild(meshInstance);
             _generatedParts.Add(meshInstance);
         }

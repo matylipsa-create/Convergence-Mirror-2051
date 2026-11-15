@@ -7,6 +7,7 @@ namespace Sinerys.Vision.UI
 {
     public partial class MainMenuController : Control
     {
+        private Button _createPilotButton = null!;
         private Button _campaignButton = null!;
         private Button _hordeButton = null!;
         private Button _pvpveButton = null!;
@@ -15,11 +16,13 @@ namespace Sinerys.Vision.UI
 
         public override void _Ready()
         {
+            _createPilotButton = GetNode<Button>("CreatePilotButton");
             _campaignButton = GetNode<Button>("CampaignButton");
             _hordeButton = GetNode<Button>("HordeButton");
             _pvpveButton = GetNode<Button>("PvPvEButton");
             _hubButton = GetNode<Button>("ShelterButton");
             _exitButton = GetNode<Button>("ExitButton");
+            _createPilotButton.Pressed += OnCreatePilotPressed;
             _campaignButton.Pressed += OnCampaignPressed;
             _hordeButton.Pressed += OnHordePressed;
             _pvpveButton.Pressed += OnPvPvEPressed;
@@ -27,8 +30,15 @@ namespace Sinerys.Vision.UI
             _exitButton.Pressed += OnExitPressed;
             UiNavigation.Configure(
                 this,
-                new[] { _campaignButton, _hordeButton, _pvpveButton, _hubButton, _exitButton },
-                _campaignButton);
+                new[] { _createPilotButton, _campaignButton, _hordeButton, _pvpveButton, _hubButton, _exitButton },
+                _createPilotButton);
+        }
+
+        private void OnCreatePilotPressed()
+        {
+            Error error = GetTree().ChangeSceneToFile("res://Scenes/UI/CharacterCreator.tscn");
+            if (error != Error.Ok)
+                GD.PushError($"[MainMenu] Could not open the character creator: {error}.");
         }
 
         private void OnCampaignPressed()

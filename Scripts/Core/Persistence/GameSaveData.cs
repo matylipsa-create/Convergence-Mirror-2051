@@ -6,11 +6,13 @@ namespace Sinerys.Core.Persistence;
 [Serializable]
 public sealed class GameSaveData
 {
-	public string SchemaVersion { get; set; } = "1.0.0";
+	public string SchemaVersion { get; set; } = SaveSchema.Current;
 	public long LastSavedTimestamp { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 	public string Checksum { get; set; } = string.Empty;
 
 	public string PlayerName { get; set; } = "Operador";
+	public string AegisColor { get; set; } = "steel_blue";
+	public string PilotStyle { get; set; } = "vanguard";
 	public int CompletedMissions { get; set; }
 
 	public List<string> UnlockedBiomes { get; set; } = new() { "JurassicJungle" };

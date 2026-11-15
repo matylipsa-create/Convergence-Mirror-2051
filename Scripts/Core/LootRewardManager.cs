@@ -7,6 +7,14 @@ using Sinerys.Core.Persistence;
 
 namespace Convergence.Core;
 
+public enum ShopPurchaseResult
+{
+    Purchased,
+    InsufficientFunds,
+    OutOfStock,
+    SaveFailed
+}
+
 [GlobalClass]
 public partial class LootRewardManager : Node
 {
@@ -115,6 +123,56 @@ public partial class LootRewardManager : Node
                 $"[LootRewardManager] Persisted currency spend: -{points} points; " +
                 $"total {saveManager.CurrentData.TotalCurrency}.");
             return true;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public async Task<ShopPurchaseResult> TryPurchaseShopItemAsync(
+        string itemId,
+        int pointCost,
+        int stockLimit,
+        int saveSlot = 1)
+    {
+        if (string.IsNullOrWhiteSpace(itemId) || itemId.Length > 128 ||
+            pointCost <= 0 || stockLimit <= 0 || saveSlot <= 0)
+        {
+            throw new ArgumentException("Shop purchase details are invalid.");
+        }
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            string inventoryKey = $"shop_item:{itemId}";
+            inventory.TryGetValue(inventoryKey, out int ownedCount);
+            if (ownedCount < 0)
+                throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
+            if (ownedCount >= stockLimit)
+                return ShopPurchaseResult.OutOfStock;
+
+            int previousPoints = saveManager.CurrentData.TotalCurrency;
+            if (previousPoints < pointCost)
+                return ShopPurchaseResult.InsufficientFunds;
+
+            saveManager.CurrentData.TotalCurrency = previousPoints - pointCost;
+            inventory[inventoryKey] = ownedCount + 1;
+            if (await saveManager.SaveGameAsync(saveSlot))
+            {
+                GD.Print($"[LootRewardManager] Purchased shop item '{itemId}' for {pointCost} points.");
+                return ShopPurchaseResult.Purchased;
+            }
+
+            saveManager.CurrentData.TotalCurrency = previousPoints;
+            if (ownedCount == 0)
+                inventory.Remove(inventoryKey);
+            else
+                inventory[inventoryKey] = ownedCount;
+            GD.PushError($"[LootRewardManager] Shop purchase '{itemId}' failed to save; purchase was rolled back.");
+            return ShopPurchaseResult.SaveFailed;
         }
         finally
         {

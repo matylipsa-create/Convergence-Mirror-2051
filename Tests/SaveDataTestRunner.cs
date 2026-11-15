@@ -1,11 +1,13 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Convergence.Binders;
 using Convergence.Core;
+using Convergence.UI;
 using Sinerys.Core.Persistence;
 
 namespace Sinerys.Tests;
@@ -48,6 +50,10 @@ public partial class SaveDataTestRunner : Node
 		GD.Print($"user:// data directory: {OS.GetUserDataDir()}");
 		await RunTest("Round-trip save/load", TestRoundTrip);
 		await YieldOneFrame();
+		await RunTest("Character creator and shop UI load", TestCharacterAndShopUi);
+		await YieldOneFrame();
+		await RunTest("Shop purchase transaction", TestShopPurchase);
+		await YieldOneFrame();
 		await RunTest("JSON Synapse asynchronous save", TestJsonSynapseSave);
 		await YieldOneFrame();
 		await RunTest("Legacy migration and unsupported schema backup", TestSchemaMigrationAndBackup);
@@ -77,6 +83,8 @@ public partial class SaveDataTestRunner : Node
 		_save.DeleteSlot(slot);
 		_save.ResetInMemory();
 		_save.CurrentData.PlayerName = "Test Operator";
+		_save.CurrentData.AegisColor = "tech_cyan";
+		_save.CurrentData.PilotStyle = "recon";
 		_save.CurrentData.TotalCurrency = 500;
 		_save.CurrentData.UnlockedBiomes.Add("Brazil_Coast");
 		Assert(await _save.SaveGameAsync(slot), "Save failed.");
@@ -85,8 +93,107 @@ public partial class SaveDataTestRunner : Node
 		Assert(await _save.LoadGameAsync(slot), "Load failed.");
 		Assert(_save.CurrentData.TotalCurrency == 500, "Currency did not round-trip.");
 		Assert(_save.CurrentData.PlayerName == "Test Operator", "Player name did not round-trip.");
+		Assert(_save.CurrentData.AegisColor == "tech_cyan", "AEGIS color did not round-trip.");
+		Assert(_save.CurrentData.PilotStyle == "recon", "Pilot style did not round-trip.");
 		Assert(_save.CurrentData.UnlockedBiomes.Contains("Brazil_Coast"), "Biome did not round-trip.");
 		_save.DeleteSlot(slot);
+	}
+
+	private async Task TestShopPurchase()
+	{
+		int slot = Slot(11);
+		_save.DeleteSlot(slot);
+		GameSaveData previousData = CloneData(_save.CurrentData);
+		try
+		{
+			_save.ResetInMemory();
+			_save.CurrentData.PlayerName = "Shop Test";
+			_save.CurrentData.TotalCurrency = 100;
+
+			ShopPurchaseResult firstPurchase =
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
+			Assert(firstPurchase == ShopPurchaseResult.Purchased, "Affordable shop purchase failed.");
+			Assert(_save.CurrentData.TotalCurrency == 65, "Shop purchase deducted the wrong number of points.");
+			Assert(
+				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:ammo_basic", out int firstCount) &&
+				firstCount == 1,
+				"Purchased item was not added to the inventory.");
+
+			Assert(await _save.LoadGameAsync(slot), "Shop purchase could not be reloaded.");
+			Assert(_save.CurrentData.TotalCurrency == 65, "Shop purchase points did not persist.");
+			Assert(
+				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:ammo_basic", out firstCount) &&
+				firstCount == 1,
+				"Purchased inventory did not persist.");
+
+			ShopPurchaseResult secondPurchase =
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
+			Assert(secondPurchase == ShopPurchaseResult.Purchased, "Purchase within remaining stock failed.");
+			ShopPurchaseResult soldOut =
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
+			Assert(soldOut == ShopPurchaseResult.OutOfStock, "Shop stock limit was not enforced.");
+			ShopPurchaseResult unaffordable =
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_rifle", 1_000, 2, slot);
+			Assert(unaffordable == ShopPurchaseResult.InsufficientFunds,
+				"Shop allowed a purchase without enough points.");
+			Assert(_save.CurrentData.TotalCurrency == 30, "Rejected shop purchases changed the balance.");
+		}
+		finally
+		{
+			_save.DeleteSlot(slot);
+			_save.ResetInMemory();
+			CopyData(_save.CurrentData, previousData);
+		}
+	}
+
+	private async Task TestCharacterAndShopUi()
+	{
+		PackedScene creatorScene = GD.Load<PackedScene>("res://Scenes/UI/CharacterCreator.tscn")
+			?? throw new InvalidOperationException("Character creator scene could not be loaded.");
+		var creator = creatorScene.Instantiate<CharacterCreatorController>();
+		var shop = new ShopUI { Name = "ShopUITest" };
+		var binder = new AegisAssemblyBinder { Name = "AegisColorTest" };
+		string previousColor = _save.CurrentData.AegisColor;
+		try
+		{
+			_save.CurrentData.AegisColor = "tech_cyan";
+			AddChild(creator);
+			Assert(
+				creator.GetNode<OptionButton>("Card/Contents/AegisColorSelector").ItemCount == 4,
+				"Character creator did not populate the AEGIS color choices.");
+			Assert(
+				creator.GetNode<OptionButton>("Card/Contents/PilotStyleSelector").ItemCount == 4,
+				"Character creator did not populate the pilot style choices.");
+
+			AddChild(shop);
+			Assert(shop.CatalogItemCount == 6, "Shop UI did not load all catalog items.");
+
+			AddChild(binder);
+			ShaderMaterial torsoMaterial = binder.GetNode<MeshInstance3D>("torso").MaterialOverride
+				as ShaderMaterial
+				?? throw new InvalidOperationException("AEGIS torso material was not created.");
+			Assert(
+				torsoMaterial.GetShaderParameter("albedo_color").AsColor() ==
+				new Color(0.0f, 229.0f / 255.0f, 1.0f),
+				"Selected AEGIS color was not applied to the primary chassis material.");
+		}
+		finally
+		{
+			_save.CurrentData.AegisColor = previousColor;
+			if (creator.IsInsideTree())
+				creator.QueueFree();
+			else
+				creator.Free();
+			if (shop.IsInsideTree())
+				shop.QueueFree();
+			else
+				shop.Free();
+			if (binder.IsInsideTree())
+				binder.QueueFree();
+			else
+				binder.Free();
+		}
+		await YieldOneFrame();
 	}
 
 	private async Task TestJsonSynapseSave()
@@ -119,10 +226,31 @@ public partial class SaveDataTestRunner : Node
 
 	private async Task TestSchemaMigrationAndBackup()
 	{
-		GameSaveData legacy = new() { SchemaVersion = "1.0" };
+		GameSaveData oldest = new() { SchemaVersion = "1.0" };
+		oldest.Checksum = SaveChecksum.Compute(oldest);
+		Assert(SaveChecksum.Verify(oldest), "Version 1.0 legacy checksum did not verify.");
+		Assert(SaveSchema.TryMigrate(oldest, out GameSaveData oldestMigrated),
+			"Version 1.0 save did not migrate through supported schemas.");
+		Assert(oldestMigrated.SchemaVersion == SaveSchema.Current,
+			"Version 1.0 save did not reach the current schema.");
+
+		GameSaveData legacy = new() { SchemaVersion = "1.0.0" };
 		legacy.Checksum = SaveChecksum.Compute(legacy);
+		Assert(SaveChecksum.Verify(legacy), "Legacy save checksum did not verify.");
 		Assert(SaveSchema.TryMigrate(legacy, out GameSaveData migrated), "Legacy schema did not migrate.");
 		Assert(migrated.SchemaVersion == SaveSchema.Current, "Migrated schema version is incorrect.");
+		Assert(migrated.AegisColor == "steel_blue", "Legacy save did not receive the default AEGIS color.");
+		Assert(migrated.PilotStyle == "vanguard", "Legacy save did not receive the default pilot style.");
+
+		int legacySlot = Slot(12);
+		_save.DeleteSlot(legacySlot);
+		GameSaveData persistedLegacy = new() { SchemaVersion = "1.0.0", TotalCurrency = 240 };
+		persistedLegacy.Checksum = SaveChecksum.Compute(persistedLegacy);
+		WriteSaveFile(legacySlot, persistedLegacy);
+		Assert(await _save.LoadGameAsync(legacySlot), "Legacy save was not upgraded during load.");
+		Assert(_save.CurrentData.SchemaVersion == SaveSchema.Current, "Legacy save schema was not upgraded.");
+		Assert(_save.CurrentData.TotalCurrency == 240, "Legacy save data was not preserved.");
+		_save.DeleteSlot(legacySlot);
 
 		int slot = Slot(2);
 		_save.DeleteSlot(slot);
@@ -233,6 +361,47 @@ public partial class SaveDataTestRunner : Node
 	private static int Slot(int offset)
 	{
 		return 30_000 + (int)(OS.GetProcessId() % 10_000) * 10 + offset;
+	}
+
+	private static GameSaveData CloneData(GameSaveData source)
+	{
+		return new GameSaveData
+		{
+			SchemaVersion = source.SchemaVersion,
+			LastSavedTimestamp = source.LastSavedTimestamp,
+			Checksum = source.Checksum,
+			PlayerName = source.PlayerName,
+			AegisColor = source.AegisColor,
+			PilotStyle = source.PilotStyle,
+			CompletedMissions = source.CompletedMissions,
+			UnlockedBiomes = new List<string>(source.UnlockedBiomes),
+			MissionScores = new Dictionary<string, int>(source.MissionScores),
+			TotalCurrency = source.TotalCurrency,
+			PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory),
+			MasterVolume = source.MasterVolume,
+			MantisVisionEnabled = source.MantisVisionEnabled,
+			ReduceMotion = source.ReduceMotion,
+			HapticFeedback = source.HapticFeedback
+		};
+	}
+
+	private static void CopyData(GameSaveData destination, GameSaveData source)
+	{
+		destination.SchemaVersion = source.SchemaVersion;
+		destination.LastSavedTimestamp = source.LastSavedTimestamp;
+		destination.Checksum = source.Checksum;
+		destination.PlayerName = source.PlayerName;
+		destination.AegisColor = source.AegisColor;
+		destination.PilotStyle = source.PilotStyle;
+		destination.CompletedMissions = source.CompletedMissions;
+		destination.UnlockedBiomes = new List<string>(source.UnlockedBiomes);
+		destination.MissionScores = new Dictionary<string, int>(source.MissionScores);
+		destination.TotalCurrency = source.TotalCurrency;
+		destination.PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory);
+		destination.MasterVolume = source.MasterVolume;
+		destination.MantisVisionEnabled = source.MantisVisionEnabled;
+		destination.ReduceMotion = source.ReduceMotion;
+		destination.HapticFeedback = source.HapticFeedback;
 	}
 
 	private static void WriteSaveFile(int slot, GameSaveData data)

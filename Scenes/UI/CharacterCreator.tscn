@@ -1,0 +1,127 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/UI/CharacterCreatorController.cs" id="1_controller"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.025, 0.035, 0.065, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19, 0.36, 0.46, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[node name="CharacterCreator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_controller")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.008, 0.014, 0.028, 1)
+
+[node name="Card" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -290.0
+offset_top = -260.0
+offset_right = 290.0
+offset_bottom = 260.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Contents" type="VBoxContainer" parent="Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Eyebrow" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.51, 0.76, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "SS ALLUVION  //  REGISTRO DE PILOTO"
+horizontal_alignment = 1
+
+[node name="Title" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 26
+text = "CREÁ TU IDENTIDAD"
+horizontal_alignment = 1
+
+[node name="Description" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.74, 0.8, 1)
+text = "Tu piloto y tu AEGIS quedan guardados en el perfil."
+horizontal_alignment = 1
+
+[node name="NameLabel" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.86, 0.9, 1)
+text = "NOMBRE DEL PILOTO"
+
+[node name="NameInput" type="LineEdit" parent="Card/Contents"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+placeholder_text = "Operador"
+max_length = 32
+
+[node name="AegisColorLabel" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.86, 0.9, 1)
+text = "COLOR PRINCIPAL DEL AEGIS"
+
+[node name="AegisColorSelector" type="OptionButton" parent="Card/Contents"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+
+[node name="PilotStyleLabel" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.86, 0.9, 1)
+text = "ESTILO DE PILOTO"
+
+[node name="PilotStyleSelector" type="OptionButton" parent="Card/Contents"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+
+[node name="StatusLabel" type="Label" parent="Card/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.51, 0.76, 0.82, 1)
+autowrap_mode = 2
+text = "Elegí tu identidad para comenzar."
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Card/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BackButton" type="Button" parent="Card/Contents/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 44)
+text = "VOLVER"
+
+[node name="ConfirmButton" type="Button" parent="Card/Contents/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 44)
+text = "CONFIRMAR Y ENTRAR"

@@ -5,12 +5,13 @@ namespace Sinerys.Core.Persistence;
 
 public static class SaveSchema
 {
-	public const string Current = "1.0.0";
+	public const string Current = "1.1.0";
 
 	private static readonly Dictionary<string, Func<GameSaveData, GameSaveData>> Migrations =
 		new(StringComparer.Ordinal)
 		{
-			["1.0"] = MigrateLegacyOneZero
+			["1.0"] = MigrateLegacyOneZero,
+			["1.0.0"] = MigrateOneZeroZero
 		};
 
 	public static bool IsCompatible(string? version)
@@ -49,6 +50,18 @@ public static class SaveSchema
 
 	private static GameSaveData MigrateLegacyOneZero(GameSaveData data)
 	{
+		data.SchemaVersion = "1.0.0";
+		return data;
+	}
+
+	private static GameSaveData MigrateOneZeroZero(GameSaveData data)
+	{
+		data.AegisColor = string.IsNullOrWhiteSpace(data.AegisColor)
+			? "steel_blue"
+			: data.AegisColor;
+		data.PilotStyle = string.IsNullOrWhiteSpace(data.PilotStyle)
+			? "vanguard"
+			: data.PilotStyle;
 		data.SchemaVersion = Current;
 		return data;
 	}
