@@ -1,13 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using Godot;
 
 namespace ConquerOfDarkness.Tests;
 
 public partial class FpsTestRunner : Node3D
 {
+    private const int WarmupFramesPerStage = 120;
+    private const double MeasurementSecondsPerStage = 5.0;
+    private const double TargetFrameBudgetMilliseconds = 1000.0 / 120.0;
+    private static readonly int[] BenchmarkEnemyCounts = { 50, 100, 200 };
+
     [Export]
     public PackedScene? EnemyScene { get; set; }
+
+    [Export]
+    public bool RunBenchmarkOnStart { get; set; } = true;
 
     [Export(PropertyHint.Range, "0,300,10")]
     public int InitialEnemyCount { get; set; } = 50;
@@ -16,8 +26,10 @@ public partial class FpsTestRunner : Node3D
     private Label? _statusLabel;
     private float _elapsedSeconds;
     private int _frames;
+    private int _minimumSimulationTickInterval;
+    private int _maximumSimulationTickInterval;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         if (EnemyScene is null)
             throw new InvalidOperationException("FPS test runner requires an enemy scene.");
@@ -26,7 +38,14 @@ public partial class FpsTestRunner : Node3D
 
         BuildTestWorld();
         BuildInterface();
-        SetEnemyCount(InitialEnemyCount);
+        if (RunBenchmarkOnStart)
+        {
+            await RunBenchmarkSequence();
+        }
+        else
+        {
+            SetEnemyCount(InitialEnemyCount);
+        }
     }
 
     public override void _Process(double delta)
@@ -43,6 +62,88 @@ public partial class FpsTestRunner : Node3D
             _statusLabel.Text = status;
         _elapsedSeconds = 0.0f;
         _frames = 0;
+    }
+
+    private async Task RunBenchmarkSequence()
+    {
+        bool isHeadless = DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase);
+        foreach (int enemyCount in BenchmarkEnemyCounts)
+        {
+            SetEnemyCount(enemyCount);
+            for (int frame = 0; frame < WarmupFramesPerStage; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            var frameTimesMilliseconds = new List<double>();
+            var engineProcessTimesMilliseconds = new List<double>();
+            var physicsProcessTimesMilliseconds = new List<double>();
+            var stopwatch = Stopwatch.StartNew();
+            while (stopwatch.Elapsed.TotalSeconds < MeasurementSecondsPerStage)
+            {
+                long frameStart = Stopwatch.GetTimestamp();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                frameTimesMilliseconds.Add(
+                    (Stopwatch.GetTimestamp() - frameStart) * 1000.0 / Stopwatch.Frequency);
+                engineProcessTimesMilliseconds.Add(
+                    Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0);
+                physicsProcessTimesMilliseconds.Add(
+                    Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0);
+            }
+            stopwatch.Stop();
+
+            if (frameTimesMilliseconds.Count == 0)
+            {
+                GD.PushError($"FPS benchmark captured no frames for {enemyCount} enemies.");
+                GetTree().Quit(1);
+                return;
+            }
+
+            frameTimesMilliseconds.Sort();
+            engineProcessTimesMilliseconds.Sort();
+            physicsProcessTimesMilliseconds.Sort();
+            int percentileIndex = (int)Math.Ceiling(frameTimesMilliseconds.Count * 0.95) - 1;
+            double p95FrameMilliseconds = frameTimesMilliseconds[percentileIndex];
+            double p95EngineProcessMilliseconds = engineProcessTimesMilliseconds[percentileIndex];
+            double p95PhysicsProcessMilliseconds = physicsProcessTimesMilliseconds[percentileIndex];
+            double averageEngineProcessMilliseconds = 0.0;
+            foreach (double sample in engineProcessTimesMilliseconds)
+                averageEngineProcessMilliseconds += sample;
+            averageEngineProcessMilliseconds /= engineProcessTimesMilliseconds.Count;
+            double averagePhysicsProcessMilliseconds = 0.0;
+            foreach (double sample in physicsProcessTimesMilliseconds)
+                averagePhysicsProcessMilliseconds += sample;
+            averagePhysicsProcessMilliseconds /= physicsProcessTimesMilliseconds.Count;
+
+            double averageFps = frameTimesMilliseconds.Count / stopwatch.Elapsed.TotalSeconds;
+            bool engineProcessBudgetMet =
+                p95EngineProcessMilliseconds < TargetFrameBudgetMilliseconds;
+            bool observedFrameBudgetMet = p95FrameMilliseconds < TargetFrameBudgetMilliseconds;
+            string observedFrameBudgetStatus = isHeadless
+                ? "not_measured_headless"
+                : observedFrameBudgetMet.ToString();
+            string fps120TargetStatus = isHeadless
+                ? "not_measured_headless"
+                : (averageFps >= 120.0).ToString();
+
+            GD.Print(
+                $"FPS_TEST_RESULT enemies={enemyCount} samples={frameTimesMilliseconds.Count} " +
+                $"measurement_seconds={stopwatch.Elapsed.TotalSeconds:F2} " +
+                $"average_fps={averageFps:F1} " +
+                $"p95_frame_ms={p95FrameMilliseconds:F3} " +
+                $"p95_engine_process_ms={p95EngineProcessMilliseconds:F3} " +
+                $"p95_physics_process_ms={p95PhysicsProcessMilliseconds:F3} " +
+                $"avg_engine_process_ms={averageEngineProcessMilliseconds:F3} " +
+                $"avg_physics_process_ms={averagePhysicsProcessMilliseconds:F3} " +
+                $"simulation_tick_interval_range={_minimumSimulationTickInterval}-{_maximumSimulationTickInterval} " +
+                $"display_driver={DisplayServer.GetName()} " +
+                $"frame_budget_ms={TargetFrameBudgetMilliseconds:F3} " +
+                $"fps120TargetMet={fps120TargetStatus} " +
+                $"engine_process_budget_met={engineProcessBudgetMet} " +
+                $"observed_frame_budget_met={observedFrameBudgetStatus}");
+        }
+
+        GD.Print("[FPS TEST] Benchmark completed for 50, 100, and 200 enemies.");
+        if (isHeadless)
+            GetTree().Quit();
     }
 
     private void BuildTestWorld()
@@ -132,18 +233,38 @@ public partial class FpsTestRunner : Node3D
 
         PackedScene enemyScene = EnemyScene
             ?? throw new InvalidOperationException("FPS test runner enemy scene is unavailable.");
+        _minimumSimulationTickInterval = int.MaxValue;
+        _maximumSimulationTickInterval = 0;
         for (int index = 0; index < count; index++)
         {
             float angle = Mathf.Tau * index / Math.Max(count, 1);
-            float radius = 10.0f + index % 4;
+            float radius = 12.0f + index % 13;
             EnemyController enemy = enemyScene.Instantiate<EnemyController>();
             enemy.Position = new Vector3(Mathf.Cos(angle) * radius, 0.0f, Mathf.Sin(angle) * radius);
+            int simulationTickInterval = GetSimulationTickInterval(enemy.Position.LengthSquared());
+            enemy.SetSimulationTickInterval(simulationTickInterval);
+            _minimumSimulationTickInterval = Math.Min(
+                _minimumSimulationTickInterval, simulationTickInterval);
+            _maximumSimulationTickInterval = Math.Max(
+                _maximumSimulationTickInterval, simulationTickInterval);
             AddChild(enemy);
             _enemies.Add(enemy);
         }
 
+        if (count == 0)
+            _minimumSimulationTickInterval = 0;
         if (_statusLabel is not null)
             _statusLabel.Text = $"FPS: midiendo...  |  Enemigos: {_enemies.Count}";
-        GD.Print($"[FPS TEST] Carga configurada: {_enemies.Count} enemigos.");
+        GD.Print(
+            $"[FPS TEST] Carga configurada: {_enemies.Count} enemigos; " +
+            $"intervalos de simulacion {_minimumSimulationTickInterval}-{_maximumSimulationTickInterval}.");
+    }
+
+    private static int GetSimulationTickInterval(float distanceSquared)
+    {
+        return distanceSquared <= 625.0f ? 1
+            : distanceSquared <= 2500.0f ? 2
+            : distanceSquared <= 7225.0f ? 4
+            : 8;
     }
 }
