@@ -55,7 +55,6 @@ public partial class SymbiosisController : Node
     private VoxelAnimator? _voxelAnimator;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
-    private ShaderMaterial? _armorMaterial;
     private ShaderMaterial? _inkMaterial;
     private MeshInstance3D? _harpoonCore;
     private Tween? _formTween;
@@ -223,11 +222,6 @@ public partial class SymbiosisController : Node
         ShaderMaterial toonTemplate = ToonMaterial
             ?? throw new InvalidOperationException("Symbiosis requires a toon material resource.");
 
-        _armorMaterial = (ShaderMaterial)toonTemplate.Duplicate();
-        _armorMaterial.SetShaderParameter("albedo_color", new Color(0.12f, 0.2f, 0.24f));
-        _armorMaterial.SetShaderParameter("metallic", 0.82f);
-        _armorMaterial.SetShaderParameter("roughness", 0.24f);
-
         _inkMaterial = (ShaderMaterial)toonTemplate.Duplicate();
         _inkMaterial.SetShaderParameter("albedo_color", new Color(0.025f, 0.035f, 0.055f));
         _inkMaterial.SetShaderParameter("metallic", 0.25f);
@@ -235,13 +229,12 @@ public partial class SymbiosisController : Node
         _inkMaterial.SetShaderParameter("emission_color", new Color(0.08f, 0.83f, 0.78f));
         _inkMaterial.SetShaderParameter("emission_energy", 0.7f);
 
-        AddArmorPlate("Torso", new Vector3(0.78f, 0.9f, 0.36f), new Vector3(0.0f, 0.0f, 0.0f));
-        AddArmorPlate("LeftShoulder", new Vector3(0.42f, 0.35f, 0.42f), new Vector3(-0.55f, 0.42f, 0.0f));
-        AddArmorPlate("RightShoulder", new Vector3(0.42f, 0.35f, 0.42f), new Vector3(0.55f, 0.42f, 0.0f));
-        AddArmorPlate("LeftForearm", new Vector3(0.24f, 0.6f, 0.28f), new Vector3(-0.42f, -0.15f, 0.0f));
-        AddArmorPlate("RightForearm", new Vector3(0.24f, 0.6f, 0.28f), new Vector3(0.42f, -0.15f, 0.0f));
-        AddArmorPlate("LeftLeg", new Vector3(0.3f, 0.7f, 0.34f), new Vector3(-0.2f, -0.82f, 0.0f));
-        AddArmorPlate("RightLeg", new Vector3(0.3f, 0.7f, 0.34f), new Vector3(0.2f, -0.82f, 0.0f));
+        var mechaBuilder = new AegisMechaBuilder
+        {
+            Name = nameof(AegisMechaBuilder),
+            ToonMaterial = toonTemplate
+        };
+        _formVisual!.AddChild(mechaBuilder);
         AddInkTrace("SpineInk", new Vector3(0.055f, 1.45f, 0.035f), new Vector3(0.0f, 0.0f, -0.21f));
         AddInkTrace("ChestInk", new Vector3(0.46f, 0.045f, 0.035f), new Vector3(0.0f, 0.06f, 0.2f));
 
@@ -252,12 +245,6 @@ public partial class SymbiosisController : Node
             _inkMaterial);
         _formVisual!.AddChild(core);
         _harpoonCore = core;
-    }
-
-    private void AddArmorPlate(string name, Vector3 size, Vector3 position)
-    {
-        MeshInstance3D plate = CreateMesh(name, new BoxMesh { Size = size }, position, _armorMaterial!);
-        _formVisual!.AddChild(plate);
     }
 
     private void AddInkTrace(string name, Vector3 size, Vector3 position)
