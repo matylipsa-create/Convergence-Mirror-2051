@@ -56,6 +56,13 @@ public partial class AIOrchestrator : Node
         AddChild(reactiveAudio);
         RegisterAgent(reactiveAudio);
 
+        var proceduralAudio = new Convergence.Audio.ProceduralAudioDirector
+        {
+            Name = "ProceduralAudioDirector"
+        };
+        AddChild(proceduralAudio);
+        RegisterAgent(proceduralAudio);
+
         var horrorDirector = new HorrorDirector { Name = "HorrorDirector" };
         horrorDirector.Configure(musicAgent, artbinder, voiceBinder);
         AddChild(horrorDirector);
