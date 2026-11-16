@@ -251,10 +251,32 @@ namespace Sinerys.Vision.Combat
 
         private void SpawnEnemy(string enemyType)
         {
+            if (enemyType.StartsWith("boss_", StringComparison.OrdinalIgnoreCase))
+                SpawnCampaignBoss(enemyType);
+
             var enemy = new EnemyEntity(enemyType);
             _activeEnemies.Add(enemy);
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             GD.Print($"[CombatManager] Spawned {enemyType} — active: {_activeEnemies.Count}");
+        }
+
+        private void SpawnCampaignBoss(string bossId)
+        {
+            Node sceneRoot = GetTree().CurrentScene
+                ?? throw new InvalidOperationException("A campaign boss requires an active mission scene.");
+            using var enemyFactory = new ConquerOfDarkness.EnemyFactory();
+            ConquerOfDarkness.EnemyController boss = enemyFactory.Create(bossId)
+                ?? throw new InvalidOperationException(
+                    $"Campaign boss profile '{bossId}' could not be instantiated.");
+
+            boss.Destroyed += () => KillEnemy(bossId);
+            sceneRoot.AddChild(boss);
+
+            Vector3 spawnPosition = new(0.0f, 0.0f, -12.0f);
+            if (GetTree().GetFirstNodeInGroup("Player") is Node3D player)
+                spawnPosition = player.GlobalPosition - player.GlobalBasis.Z * 12.0f;
+            boss.GlobalPosition = spawnPosition;
+            GD.Print($"[CombatManager] Instantiated campaign boss profile '{bossId}'.");
         }
 
         public void KillEnemy(string enemyType)

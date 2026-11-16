@@ -29,6 +29,7 @@ namespace Convergence.World
         private BreachEventManager? _breachEventManager;
         private CanvasLayer? _hubInterface;
         private ShopUI? _shopUi;
+        private Label? _moduleTitle;
 
         public override void _Ready()
         {
@@ -98,6 +99,41 @@ namespace Convergence.World
             };
             shopButton.Pressed += OpenShop;
             serviceButtons.AddChild(shopButton);
+
+            var lobbyButton = new Button
+            {
+                Text = "LOBBY P2P",
+                CustomMinimumSize = new Vector2(196.0f, 44.0f),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            lobbyButton.Pressed += EnterLounge;
+            serviceButtons.AddChild(lobbyButton);
+
+            var moduleNav = new HBoxContainer();
+            moduleNav.AddThemeConstantOverride("separation", 8);
+            layout.AddChild(moduleNav);
+            string[] moduleLabels = { "FIELD SHELTER", "ADMIN", "R&D", "HANGAR", "ENGINEERING" };
+            for (int moduleIndex = 0; moduleIndex < moduleLabels.Length; moduleIndex++)
+            {
+                int capturedIndex = moduleIndex;
+                var moduleButton = new Button
+                {
+                    Text = moduleLabels[moduleIndex],
+                    ToggleMode = true,
+                    ButtonPressed = capturedIndex == 0,
+                    CustomMinimumSize = new Vector2(110.0f, 38.0f),
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                };
+                moduleButton.Pressed += () => EnterModule((HubModule)(capturedIndex + 1));
+                moduleNav.AddChild(moduleButton);
+            }
+
+            _moduleTitle = new Label
+            {
+                Text = "FIELD SHELTER  //  OPERATIONS",
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            layout.AddChild(_moduleTitle);
 
             _breachStatus = new Label
             {
@@ -229,6 +265,16 @@ namespace Convergence.World
             }
 
             CurrentModule = module;
+            string moduleName = module switch
+            {
+                HubModule.Shelter => "FIELD SHELTER",
+                HubModule.Administration => "ADMINISTRATION",
+                HubModule.Research => "RESEARCH",
+                HubModule.Hangar => "HANGAR",
+                HubModule.Engineering => "ENGINEERING",
+                _ => "UNKNOWN"
+            };
+            _moduleTitle!.Text = $"{moduleName}  //  OPERATIONS";
             GD.Print($"[SS Alluvion] Entrando al módulo: {module}");
         }
 
@@ -237,7 +283,15 @@ namespace Convergence.World
         public void EnterLounge()
         {
             GD.Print("[SS Alluvion] Sala de Estar: Aquí puedes gestionar tu tripulación y ver el estado del Omniverso.");
-            GD.Print("[SS Alluvion] El Lobby P2P está desactivado por falta de red local. Próximamente.");
+
+            var lobbyDialog = new AcceptDialog
+            {
+                Title = "SS ALLUVION  //  LOBBY",
+                DialogText = "El Lobby P2P requiere una segunda instancia.\nPróximamente en la versión final."
+            };
+            if (_hubInterface is not null)
+                _hubInterface.AddChild(lobbyDialog);
+            lobbyDialog.PopupCentered();
         }
 
         public void ExitToMainMenu()

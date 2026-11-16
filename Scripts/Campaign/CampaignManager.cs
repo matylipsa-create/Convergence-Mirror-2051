@@ -354,11 +354,25 @@ namespace Sinerys.Vision.Campaign
             if (flow.Stage != CampaignNodeStage.LandingZone)
                 throw new System.InvalidOperationException("Tactical mission can only start from the landing zone.");
 
+            CampaignNode node = GetNode(flow.NodeId)
+                ?? throw new InvalidOperationException($"Campaign node {flow.NodeId} is unavailable.");
+            MissionData mission = GetMissionForNode(node)
+                ?? throw new InvalidOperationException(
+                    $"Campaign node {node.Id} has no valid mission '{node.MissionId}'.");
+            if (mission.Id != flow.MissionIndex ||
+                (node.Type == CampaignNodeType.Boss &&
+                 !string.Equals(node.BossId, mission.BossId, StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException(
+                    $"Campaign node {node.Id} does not match the selected boss mission.");
+            }
+
             flow.Stage = CampaignNodeStage.TacticalMission;
             ActiveNodeFlowJson = GamePayloadJson.Serialize(flow);
             GlobalManager.Instance.CampaignDifficulty = flow.Difficulty;
-            GlobalManager.Instance.StartMission(flow.MissionIndex);
-            SceneTransitionManager.Instance.TransitionToMission(flow.MissionIndex);
+            GlobalManager.Instance.StartMission(mission.Id);
+            SceneTransitionManager.Instance.TransitionToMission(mission.Id);
+            GD.Print($"[CampaignManager] Deploying node {node.Id} with boss '{mission.BossId}'.");
         }
 
         public void CompleteTacticalMission(bool success, int score, int scrap, int waveReached)
