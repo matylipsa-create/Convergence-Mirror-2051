@@ -1,8 +1,9 @@
 using System;
 using System.Globalization;
+using Convergence.Audio;
+using Convergence.Visuals;
 using Godot;
 using Sinerys.Vision.Core;
-using Convergence.Visuals;
 
 namespace ConquerOfDarkness;
 
@@ -79,6 +80,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private bool _simulationFrameInitialized;
 	private EnemyData? _enemyData;
 	private PackedScene? _deathDebrisScene;
+	private AudioVariantPlayer3D? _attackSfx;
 
 	internal Action<EnemyController>? PoolReturnHandler { get; set; }
 
@@ -118,6 +120,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_poolCollisionMask = CollisionMask;
 		_poolWasInEnemiesGroup = IsInGroup("Enemies");
 		_predatorBehavior = GetNodeOrNull<PredatorBehaviorController>("PredatorBehaviorController");
+		_attackSfx = GetNodeOrNull<AudioVariantPlayer3D>("AttackSfx");
 		_movementComponent = GetNodeOrNull<MovementComponent>("MovementComponent");
 		_predatorBehavior?.InitializeBehaviorForTier();
 		if (_predatorBehavior is not null)
@@ -228,14 +231,9 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	private void ApplyTemplateAppearance(EnemyData data)
 	{
-		MeshInstance3D? visual = GetNodeOrNull<MeshInstance3D>("EnemyMeshPlaceholder");
-		if (visual?.MaterialOverride is ShaderMaterial sourceMaterial &&
-			TryParseHexColor(data.Blood, out Color bloodColor))
-		{
-			var material = (ShaderMaterial)sourceMaterial.Duplicate();
-			material.SetShaderParameter("albedo_color", bloodColor);
-			visual.MaterialOverride = material;
-		}
+		ToonModelInstance? visual = GetNodeOrNull<ToonModelInstance>("EnemyVisual");
+		if (visual is not null && TryParseHexColor(data.Blood, out Color bloodColor))
+			visual.AlbedoColor = bloodColor;
 
 		MeshInstance3D? weakPoint = GetNodeOrNull<MeshInstance3D>("ThreatEye");
 		if (weakPoint is null)
@@ -568,6 +566,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			damagedTargets.Add(target);
 		}
 
+		if (damagedTargets.Count > 0)
+			_attackSfx?.PlayRandom();
 		EmitSignal(SignalName.AttackResolved, damagedTargets);
 	}
 }

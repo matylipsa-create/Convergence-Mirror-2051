@@ -1,15 +1,20 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Enemies/EliteColossus.cs" id="1_colossus"]
 [ext_resource type="Script" path="res://Scripts/Enemies/EliteColossusWeakPoint.cs" id="2_weakpoint"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Enemies/Models/GLB format/character-robot.glb" id="3_robot_model"]
+[ext_resource type="Script" path="res://Scripts/Visuals/ToonModelInstance.cs" id="4_toon_model"]
+[ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="5_toon"]
+[ext_resource type="Script" path="res://Scripts/Audio/AudioVariantPlayer3D.cs" id="6_audio_variants"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_000.ogg" id="7_impact_000"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_001.ogg" id="8_impact_001"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_002.ogg" id="9_impact_002"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_003.ogg" id="10_impact_003"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_004.ogg" id="11_impact_004"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_colossus"]
 radius = 1.2
 height = 10.0
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_colossus"]
-radius = 1.15
-height = 9.8
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_core"]
 radius = 0.9
@@ -17,11 +22,6 @@ radius = 0.9
 [sub_resource type="SphereMesh" id="SphereMesh_core"]
 radius = 0.75
 height = 1.5
-
-[sub_resource type="StandardMaterial3D" id="Material3D_colossus"]
-albedo_color = Color(0.13, 0.11, 0.16, 1)
-metallic = 0.72
-roughness = 0.28
 
 [sub_resource type="StandardMaterial3D" id="Material3D_core"]
 albedo_color = Color(0.8, 0.04, 0.16, 1)
@@ -45,10 +45,16 @@ WeakPointPath = NodePath("CoreWeakPoint")
 position = Vector3(0, 5, 0)
 shape = SubResource("CapsuleShape3D_colossus")
 
-[node name="VisualPlaceholder" type="MeshInstance3D" parent="."]
-position = Vector3(0, 5, 0)
-mesh = SubResource("CapsuleMesh_colossus")
-material_override = SubResource("Material3D_colossus")
+[node name="EnemyVisual" type="Node3D" parent="."]
+script = ExtResource("4_toon_model")
+ModelScene = ExtResource("3_robot_model")
+ToonMaterial = ExtResource("5_toon")
+ModelScale = Vector3(3, 12, 5)
+
+[node name="AttackSfx" type="Node3D" parent="."]
+script = ExtResource("6_audio_variants")
+VoiceCount = 1
+Streams = Array[AudioStream]([ExtResource("7_impact_000"), ExtResource("8_impact_001"), ExtResource("9_impact_002"), ExtResource("10_impact_003"), ExtResource("11_impact_004")])
 
 [node name="CoreWeakPoint" type="Area3D" parent="."]
 position = Vector3(0, 7.5, -0.5)

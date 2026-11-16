@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
@@ -12,6 +12,18 @@
 [ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="10_toon"]
 [ext_resource type="Script" path="res://Scripts/Visuals/VoxelAnimator.cs" id="11_voxel"]
 [ext_resource type="Script" path="res://Scripts/Binders/AegisAssemblyBinder.cs" id="12_aegis_assembly"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Players/Models/GLB format/character-soldier.glb" id="13_pilot_model"]
+[ext_resource type="Script" path="res://Scripts/Audio/AudioVariantPlayer3D.cs" id="14_audio_variants"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_000.ogg" id="15_laser_000"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_001.ogg" id="16_laser_001"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_002.ogg" id="17_laser_002"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_003.ogg" id="18_laser_003"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_004.ogg" id="19_laser_004"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_000.ogg" id="20_step_000"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_001.ogg" id="21_step_001"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_002.ogg" id="22_step_002"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_003.ogg" id="23_step_003"]
+[ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_004.ogg" id="24_step_004"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -40,9 +52,21 @@ cast_shadow = 0
 mesh = SubResource("CapsuleMesh_mutation_visual")
 material_override = SubResource("ShaderMaterial_mutation_visual")
 
-[node name="PlayerMeshPlaceholder" type="Node3D" parent="."]
+[node name="PlayerVisual" type="Node3D" parent="."]
+visible = false
 position = Vector3(0, 0, 0)
 script = ExtResource("12_aegis_assembly")
+ImportedModelScenePath = "res://Assets/Models/Players/Models/GLB format/character-soldier.glb"
+ImportedModelScale = Vector3(2.2, 2.2, 2.2)
+
+[node name="FireSfx" type="Node3D" parent="."]
+script = ExtResource("14_audio_variants")
+Streams = Array[AudioStream]([ExtResource("15_laser_000"), ExtResource("16_laser_001"), ExtResource("17_laser_002"), ExtResource("18_laser_003"), ExtResource("19_laser_004")])
+
+[node name="FootstepSfx" type="Node3D" parent="."]
+script = ExtResource("14_audio_variants")
+VoiceCount = 2
+Streams = Array[AudioStream]([ExtResource("20_step_000"), ExtResource("21_step_001"), ExtResource("22_step_002"), ExtResource("23_step_003"), ExtResource("24_step_004")])
 
 [node name="CameraPivot" type="Node3D" parent="."]
 position = Vector3(0, 1.6, 0)

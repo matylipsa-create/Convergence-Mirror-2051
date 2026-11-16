@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using ConquerOfDarkness;
+using Convergence.Audio;
 using Convergence.Core;
 using Sinerys.Visuals;
 using Sinerys.Vision.Core.Payloads;
@@ -223,6 +224,10 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private int _lastDisplayedArmorSeconds = -1;
     private bool _isCrouching;
     private CameraMode _cameraMode = CameraMode.FirstPerson;
+    private Node3D? _playerVisual;
+    private AudioVariantPlayer3D? _fireSfx;
+    private AudioVariantPlayer3D? _footstepSfx;
+    private float _footstepTimer;
     private string _jumpActionName = string.Empty;
     private bool _spectrumVisorActive;
     private TacticalLidarScanner? _tacticalLidar;
@@ -393,6 +398,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _thirdPersonCamera = GetNodeOrNull<Camera3D>("DynamicCamera3D/SpringArm3D/Camera3D");
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
         _mutationVisual = GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual");
+        _playerVisual = GetNodeOrNull<Node3D>("PlayerVisual");
+        _fireSfx = GetNodeOrNull<AudioVariantPlayer3D>("FireSfx");
+        _footstepSfx = GetNodeOrNull<AudioVariantPlayer3D>("FootstepSfx");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
         _cameraBaseHOffset = _camera?.HOffset ?? 0.0f;
         _cameraBaseVOffset = _camera?.VOffset ?? 0.0f;
@@ -462,6 +470,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             ?? throw new InvalidOperationException("Player requires the Orchestrator event bus.");
         eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
         Input.MouseMode = Input.MouseModeEnum.Captured;
+        SetCameraMode(_cameraMode);
     }
 
     public override void _ExitTree()
@@ -479,6 +488,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     private void OnWeaponFired(Vector3 origin, Vector3 direction)
     {
+        _fireSfx?.PlayRandom();
         GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(origin, direction, 4);
         AddCameraShake(0.018f, 0.07f);
     }
@@ -1495,6 +1505,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         float landingImpactSpeed = velocity.Y;
         Velocity = velocity;
         MoveAndSlide();
+        UpdateFootstepAudio(input, deltaSeconds);
         if (!onFloor && IsOnFloor() && landingImpactSpeed < -1.0f)
         {
             AddCameraShake(Mathf.Clamp(-landingImpactSpeed * 0.025f, 0.04f, 0.16f), 0.22f);
@@ -1532,6 +1543,31 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         camera.MakeCurrent();
         _cameraMode = mode;
         _mutationVisual?.SetThirdPersonVisible(mode != CameraMode.FirstPerson);
+        if (_playerVisual is not null)
+            _playerVisual.Visible = mode != CameraMode.FirstPerson;
+    }
+
+    private void UpdateFootstepAudio(Vector2 input, float deltaSeconds)
+    {
+        if (_footstepSfx is null || !IsOnFloor() || input.LengthSquared() <= 0.01f)
+        {
+            _footstepTimer = 0.0f;
+            return;
+        }
+
+        float horizontalSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+        if (horizontalSpeed < 0.2f)
+            return;
+
+        _footstepTimer -= deltaSeconds;
+        if (_footstepTimer > 0.0f)
+            return;
+
+        _footstepSfx.PlayRandom();
+        _footstepTimer = Mathf.Lerp(
+            0.55f,
+            0.34f,
+            Mathf.Clamp(horizontalSpeed / Mathf.Max(MoveSpeed, 0.1f), 0.0f, 1.0f));
     }
 
     private Node3D? FindNearestEnemy()
