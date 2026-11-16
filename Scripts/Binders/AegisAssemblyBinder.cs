@@ -5,7 +5,6 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Convergence.Core;
-using Convergence.Visuals;
 using Godot;
 using Sinerys.Core.Persistence;
 
@@ -14,10 +13,8 @@ namespace Convergence.Binders;
 public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 {
     private const string BaseMaterialPath = "res://Assets/Materials/AegisBase.tres";
-    private const string ToonMaterialPath = "res://Assets/Materials/ToonMaterial.tres";
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MeshInstance3D> _generatedParts = new();
-    private Node3D? _importedModel;
     private bool _initialized;
 
     [Export]
@@ -25,14 +22,6 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     [Export]
     public string PalettePath { get; set; } = "res://Data/Aegis/art_direction_palette.json";
-
-    [Export]
-    public string ImportedModelScenePath { get; set; } = string.Empty;
-
-    [Export]
-    public Vector3 ImportedModelScale { get; set; } = new(2.2f, 2.2f, 2.2f);
-
-    public Node3D? ImportedModel => _importedModel;
 
     public string AgentName => "Aegis_Assembly_Synapse";
     public AgentBias Bias => AgentBias.Performance;
@@ -70,38 +59,6 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         {
             throw new InvalidDataException(
                 $"Saved AEGIS color '{selectedColorKey}' is not defined in palette '{PalettePath}'.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(ImportedModelScenePath))
-        {
-            if (!IsValidScale(ImportedModelScale))
-                throw new InvalidDataException("Imported AEGIS model scale must be finite and positive.");
-
-            PackedScene modelScene = GD.Load<PackedScene>(ImportedModelScenePath)
-                ?? throw new InvalidDataException(
-                    $"Could not load imported AEGIS model '{ImportedModelScenePath}'.");
-            ShaderMaterial toonBase = GD.Load<ShaderMaterial>(ToonMaterialPath)
-                ?? throw new InvalidDataException($"Could not load Toon material '{ToonMaterialPath}'.");
-            Node importedNode = modelScene.Instantiate();
-            if (importedNode is not Node3D importedModel)
-            {
-                importedNode.Free();
-                throw new InvalidDataException(
-                    $"Imported AEGIS model '{ImportedModelScenePath}' must have a Node3D root.");
-            }
-
-            importedModel.Name = "ImportedAegisModel";
-            importedModel.Scale = ImportedModelScale;
-            ToonModelInstance.ApplyMaterial(
-                importedModel,
-                ToonModelInstance.CreateTintedMaterial(toonBase, ParseColor(selectedColorHex)));
-            ToonModelInstance.PlayIdleAnimation(importedModel);
-            AddChild(importedModel);
-            _importedModel = importedModel;
-            _initialized = true;
-            IsActive = false;
-            GD.Print($"[{AgentName}] Modelo importado integrado desde '{ImportedModelScenePath}'.");
-            return;
         }
 
         ShaderMaterial baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath)
@@ -159,9 +116,6 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public void ShutdownSynapse()
     {
-        if (_importedModel is not null && GodotObject.IsInstanceValid(_importedModel))
-            _importedModel.QueueFree();
-        _importedModel = null;
         foreach (MeshInstance3D part in _generatedParts)
         {
             if (GodotObject.IsInstanceValid(part))
@@ -248,11 +202,6 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         if (!float.IsFinite(value) || value <= 0.0f)
             throw new InvalidDataException($"Chassis part '{partId}' has an invalid '{propertyName}'.");
     }
-
-    private static bool IsValidScale(Vector3 scale) =>
-        float.IsFinite(scale.X) && scale.X > 0.0f &&
-        float.IsFinite(scale.Y) && scale.Y > 0.0f &&
-        float.IsFinite(scale.Z) && scale.Z > 0.0f;
 
     private static Color ParseColor(string colorHex)
     {

@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
@@ -12,7 +12,6 @@
 [ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="10_toon"]
 [ext_resource type="Script" path="res://Scripts/Visuals/VoxelAnimator.cs" id="11_voxel"]
 [ext_resource type="Script" path="res://Scripts/Binders/AegisAssemblyBinder.cs" id="12_aegis_assembly"]
-[ext_resource type="PackedScene" path="res://Assets/Models/Players/Models/GLB format/character-soldier.glb" id="13_pilot_model"]
 [ext_resource type="Script" path="res://Scripts/Audio/AudioVariantPlayer3D.cs" id="14_audio_variants"]
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_000.ogg" id="15_laser_000"]
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/laserSmall_001.ogg" id="16_laser_001"]
@@ -56,8 +55,6 @@ material_override = SubResource("ShaderMaterial_mutation_visual")
 visible = false
 position = Vector3(0, 0, 0)
 script = ExtResource("12_aegis_assembly")
-ImportedModelScenePath = "res://Assets/Models/Players/Models/GLB format/character-soldier.glb"
-ImportedModelScale = Vector3(2.2, 2.2, 2.2)
 
 [node name="FireSfx" type="Node3D" parent="."]
 script = ExtResource("14_audio_variants")
