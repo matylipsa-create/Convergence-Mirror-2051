@@ -29,6 +29,8 @@ public partial class HordeModeController : Node3D
     public const float RiskRewardMultiplier = 2.0f;
     private const float NearbyHordeRadius = 32.0f;
     private const float NearbyHordeRadiusSquared = NearbyHordeRadius * NearbyHordeRadius;
+    private const float DefaultSpawnDistance = 42.0f;
+    private const float ClaustrophobicSpawnDistance = 18.0f;
     private const int MaximumRetainedEnemiesPerType = 12;
     private const int MaximumWaveEnemyCount = 3000;
     private const float MaximumSpawnMultiplier = 2.5f;
@@ -118,6 +120,7 @@ public partial class HordeModeController : Node3D
     private bool _firstBloodHandled;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
+    private float _claustrophobiaLevel;
     private float _dynamicSpawnMultiplier = 1.0f;
     private int _dynamicMaximumConcurrentEnemies = MaximumConcurrentEnemies;
 
@@ -187,6 +190,13 @@ public partial class HordeModeController : Node3D
     public bool IsWaveInProgress => CurrentWave > 0 &&
         (_pendingEnemies > 0 || _activeEnemies.Count > 0);
     public HordeProgressPayload Progress => _progress;
+
+    public void SetClaustrophobiaLevel(float level)
+    {
+        if (!float.IsFinite(level) || level is < 0.0f or > 1.0f)
+            throw new ArgumentOutOfRangeException(nameof(level));
+        _claustrophobiaLevel = level;
+    }
 
     public override void _Ready()
     {
@@ -859,6 +869,18 @@ public partial class HordeModeController : Node3D
             Vector3 offset = GetSpawnOffset(_spawnedInWave);
             int frontIndex = _nextFront;
             Vector3 spawnPosition = AttackFronts[frontIndex] + offset;
+            if (_player is not null && _claustrophobiaLevel > 0.7f)
+            {
+                float pressure = Mathf.InverseLerp(0.7f, 1.0f, _claustrophobiaLevel);
+                float spawnDistance = Mathf.Lerp(
+                    DefaultSpawnDistance,
+                    ClaustrophobicSpawnDistance,
+                    pressure);
+                Vector3 playerPosition = _enemiesRoot.ToLocal(_player.GlobalPosition);
+                spawnPosition = playerPosition +
+                    AttackFronts[frontIndex].Normalized() * spawnDistance +
+                    offset;
+            }
             bool isNearby = category == EnemyCategory.Horde &&
                 (_player is null ||
                  _enemiesRoot.ToGlobal(spawnPosition)

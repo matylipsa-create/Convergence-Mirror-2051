@@ -101,6 +101,11 @@ public partial class AIOrchestrator : Node
             Orchestrator.Instance?.CrisisTension ?? 0.0f,
             0.0f,
             1.0f);
+        Telemetry.ClaustrophobiaLevel = Mathf.Clamp(
+            Telemetry.CurrentTensionLevel * 0.65f +
+            (Telemetry.ActiveEnemies > 40 ? 0.35f : 0.0f),
+            0.0f,
+            1.0f);
 
         foreach (ISynapseAgent agent in _agents)
         {

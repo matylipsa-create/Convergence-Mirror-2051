@@ -26,6 +26,13 @@ public partial class MusicSfXBinderAgent : Node, ISynapseAgent
     {
         CurrentTension = Mathf.Clamp(telemetry.CurrentTensionLevel, 0.0f, 1.0f);
         HorrorIntensity = Mathf.Clamp(telemetry.HorrorIntensity, 0.0f, 1.0f);
+        if (telemetry.ClaustrophobiaLevel > 0.5f)
+        {
+            HorrorIntensity = Mathf.Clamp(
+                Mathf.Max(HorrorIntensity, Mathf.Lerp(0.55f, 1.0f, telemetry.ClaustrophobiaLevel)),
+                0.0f,
+                1.0f);
+        }
         if (_musicManager is null || !GodotObject.IsInstanceValid(_musicManager))
             _musicManager = GetTree().GetFirstNodeInGroup("MusicManagers") as MusicManager;
         _musicManager?.SetHorrorIntensity(HorrorIntensity);

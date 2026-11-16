@@ -23,6 +23,13 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambitActionExecutor
 {
+    public enum HarpoonMode
+    {
+        Climb,
+        Attract,
+        Escape
+    }
+
     private const string GravitySetting = "physics/3d/default_gravity";
     private const float MedkitUseDurationSeconds = 2.0f;
     private const float SmallMedkitHealing = 25.0f;
@@ -132,6 +139,17 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     [Export]
     public StringName HarpoonAction { get; set; } = "harpoon";
+
+    [Export]
+    public StringName HarpoonModeAction { get; set; } = "harpoon_mode";
+
+    [Export(PropertyHint.Range, "1.0,100.0,1.0")]
+    public float HarpoonAttractForce { get; set; } = 50.0f;
+
+    [Export(PropertyHint.Range, "1.0,50.0,1.0")]
+    public float HarpoonEscapeForce { get; set; } = 30.0f;
+
+    public HarpoonMode CurrentHarpoonMode { get; private set; } = HarpoonMode.Climb;
 
     [Export]
     public StringName CrouchAction { get; set; } = "crouch";
@@ -374,14 +392,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             throw new InvalidOperationException(
                 $"Player parry input action '{ParryAction}' is not configured in the Input Map.");
         }
-        if (!InputMap.HasAction(TransformAction) || !InputMap.HasAction(HarpoonAction))
+        if (!InputMap.HasAction(TransformAction) ||
+            !InputMap.HasAction(HarpoonAction) ||
+            !InputMap.HasAction(HarpoonModeAction))
         {
             throw new InvalidOperationException(
-                $"Player actions '{TransformAction}' and '{HarpoonAction}' must be configured in the Input Map.");
+                $"Player actions '{TransformAction}', '{HarpoonAction}', and '{HarpoonModeAction}' must be configured in the Input Map.");
         }
         if (!float.IsFinite(HarpoonRange) || HarpoonRange <= 0.0f ||
             !float.IsFinite(HarpoonDamage) || HarpoonDamage < 0.0f ||
-            !float.IsFinite(HarpoonCooldownSeconds) || HarpoonCooldownSeconds <= 0.0f)
+            !float.IsFinite(HarpoonCooldownSeconds) || HarpoonCooldownSeconds <= 0.0f ||
+            !float.IsFinite(HarpoonAttractForce) || HarpoonAttractForce <= 0.0f ||
+            !float.IsFinite(HarpoonEscapeForce) || HarpoonEscapeForce <= 0.0f)
         {
             throw new InvalidOperationException("Harpoon range, damage, or cooldown settings are invalid.");
         }
@@ -1202,6 +1224,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
+        if (@event.IsActionPressed(HarpoonModeAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
+            GD.Print($"[Arpón] Modo: {CurrentHarpoonMode}");
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event.IsActionPressed(HarpoonAction) &&
             @event is not InputEventKey { Echo: true })
         {
@@ -1601,6 +1632,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _harpoonCooldownRemaining = HarpoonCooldownSeconds;
         Vector3 origin = _camera.GlobalPosition;
         Vector3 direction = -_camera.GlobalBasis.Z;
+        if (CurrentHarpoonMode == HarpoonMode.Escape)
+        {
+            FireHarpoonEscape(origin, direction);
+            return;
+        }
+
         PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
             origin,
             origin + direction * HarpoonRange);
@@ -1611,6 +1648,31 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             colliderVariant.AsGodotObject() is not Node hitNode)
         {
             GD.Print("[Symbiosis] Harpoon missed.");
+            return;
+        }
+
+        if (CurrentHarpoonMode == HarpoonMode.Attract)
+        {
+            EnemyController? enemy = FindEnemyController(hitNode);
+            if (enemy is null)
+            {
+                GD.Print("[Arpón] Atraer requiere apuntar a un enemigo.");
+                return;
+            }
+
+            Vector3 pullDirection = GlobalPosition - enemy.GlobalPosition;
+            pullDirection.Y *= 0.35f;
+            if (pullDirection.LengthSquared() > 0.000001f)
+            {
+                enemy.ApplyImpulse(pullDirection.Normalized() * HarpoonAttractForce);
+                GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+                    enemy.GlobalPosition,
+                    pullDirection,
+                    18,
+                    prioritize: true);
+            }
+            _symbiosisController?.OnHarpoonHit(enemy.GlobalPosition);
+            GD.Print("[Arpón] Enemigo atraído.");
             return;
         }
 
@@ -1641,6 +1703,34 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         EliteColossus? elite = FindEliteColossus(hitNode);
         if (elite is not null)
             TryMountElite(elite);
+    }
+
+    private void FireHarpoonEscape(Vector3 origin, Vector3 direction)
+    {
+        DismountElite();
+        Vector3 escapeDirection = direction.Normalized();
+        escapeDirection.Y = Mathf.Max(0.35f, escapeDirection.Y);
+        escapeDirection = escapeDirection.Normalized();
+        Velocity += escapeDirection * HarpoonEscapeForce;
+        GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+            GlobalPosition,
+            escapeDirection,
+            24,
+            prioritize: true);
+        _symbiosisController?.OnHarpoonHit(origin + escapeDirection);
+        GD.Print("[Arpón] Escape ejecutado.");
+    }
+
+    private static EnemyController? FindEnemyController(Node? node)
+    {
+        while (node is not null)
+        {
+            if (node is EnemyController enemy)
+                return enemy;
+            node = node.GetParent();
+        }
+
+        return null;
     }
 
     public bool TryMountElite(Node3D elite)

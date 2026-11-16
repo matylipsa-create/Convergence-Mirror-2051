@@ -56,9 +56,19 @@ public partial class AluvionDirectorAgent : Node, ISynapseAgent
         }
 
         _updateTimer %= UpdateInterval;
+        float claustrophobicPressure = Mathf.Clamp(telemetry.ClaustrophobiaLevel, 0.0f, 1.0f);
         float targetMultiplier = telemetry.CurrentTensionLevel >= TensionThreshold
             ? HordeModeController.MaximumDynamicSpawnMultiplier
             : 1.0f;
+        if (claustrophobicPressure > 0.8f)
+        {
+            targetMultiplier = Mathf.Max(
+                targetMultiplier,
+                Mathf.Lerp(
+                    1.0f,
+                    HordeModeController.MaximumDynamicSpawnMultiplier,
+                    Mathf.InverseLerp(0.8f, 1.0f, claustrophobicPressure)));
+        }
         float smoothing = Mathf.Clamp((float)delta * 0.5f, 0.0f, 1.0f);
         _currentSpawnMultiplier = Mathf.Lerp(_currentSpawnMultiplier, targetMultiplier, smoothing);
 
@@ -70,7 +80,11 @@ public partial class AluvionDirectorAgent : Node, ISynapseAgent
 
         _hordeController.SetDynamicSpawnMultiplier(
             _currentSpawnMultiplier * _fpsGuardMultiplier);
-        float tension = Mathf.Clamp(telemetry.CurrentTensionLevel, 0.0f, 1.0f);
+        _hordeController.SetClaustrophobiaLevel(claustrophobicPressure);
+        float tension = Mathf.Clamp(
+            Mathf.Max(telemetry.CurrentTensionLevel, claustrophobicPressure),
+            0.0f,
+            1.0f);
         int enemyLimit = Mathf.RoundToInt(Mathf.Lerp(
             MinimumConcurrentEnemies,
             HordeModeController.MaximumConcurrentEnemies,

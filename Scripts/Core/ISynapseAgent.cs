@@ -23,6 +23,7 @@ public sealed class GlobalTelemetry
 {
     public float CurrentTensionLevel { get; set; }
     public float HorrorIntensity { get; set; }
+    public float ClaustrophobiaLevel { get; set; }
     public string LatestVoiceIntent { get; set; } = string.Empty;
     public int ActiveEnemies { get; set; }
     public float PlayerHealthPercentage { get; set; }
