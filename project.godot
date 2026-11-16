@@ -65,6 +65,10 @@ editor/hot_reload=false
 
 version_control/autoload_on_startup=true
 
+[filesystem]
+
+import/blender/enabled=false
+
 [gui]
 
 theme/default_font_antialiasing=2
