@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using Convergence.Audio;
 using Convergence.Visuals;
 using Godot;
@@ -231,9 +230,9 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	private void ApplyTemplateAppearance(EnemyData data)
 	{
-		ToonModelInstance? visual = GetNodeOrNull<ToonModelInstance>("EnemyVisual");
-		if (visual is not null && TryParseHexColor(data.Blood, out Color bloodColor))
-			visual.AlbedoColor = bloodColor;
+		ProceduralEnemyVisualBinder? visual =
+			GetNodeOrNull<ProceduralEnemyVisualBinder>("EnemyVisual");
+		visual?.Configure(data);
 
 		MeshInstance3D? weakPoint = GetNodeOrNull<MeshInstance3D>("ThreatEye");
 		if (weakPoint is null)
@@ -254,23 +253,6 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			EmissionEnergyMultiplier = 1.8f
 		};
 		weakPoint.SetSurfaceOverrideMaterial(0, weakPointMaterial);
-	}
-
-	private static bool TryParseHexColor(string value, out Color color)
-	{
-		color = Colors.White;
-		if (value.Length != 7 || value[0] != '#')
-			return false;
-
-		if (!byte.TryParse(value.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte red) ||
-			!byte.TryParse(value.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte green) ||
-			!byte.TryParse(value.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte blue))
-		{
-			return false;
-		}
-
-		color = new Color(red / 255.0f, green / 255.0f, blue / 255.0f);
-		return true;
 	}
 
 	public float CalculateAggression()

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "biomes": [
+    { "id": "pampa_mutada", "ground": "#343B32", "prop": "#65734A", "accent": "#A8B85A", "shape": "sphere", "propCount": 20, "propScale": [0.7, 1.4, 0.7], "seed": 2051 },
+    { "id": "bosque_ciego", "ground": "#202C28", "prop": "#3A5943", "accent": "#7D9B55", "shape": "cylinder", "propCount": 28, "propScale": [0.55, 3.2, 0.55], "seed": 2052 },
+    { "id": "costa_hundida", "ground": "#20343A", "prop": "#3F6266", "accent": "#71A6A1", "shape": "box", "propCount": 20, "propScale": [1.5, 0.6, 1.0], "seed": 2053 },
+    { "id": "ciudad_ceniza", "ground": "#343035", "prop": "#5D5457", "accent": "#A64F46", "shape": "box", "propCount": 24, "propScale": [1.2, 2.6, 1.2], "seed": 2054 },
+    { "id": "complejo_cern", "ground": "#252632", "prop": "#42465B", "accent": "#00BFD4", "shape": "cylinder", "propCount": 18, "propScale": [0.7, 2.8, 0.7], "seed": 2055 },
+    { "id": "giza_ionizada", "ground": "#453B2D", "prop": "#806843", "accent": "#E2B554", "shape": "box", "propCount": 22, "propScale": [1.4, 1.2, 1.4], "seed": 2056 },
+    { "id": "jungla_mutada", "ground": "#28352C", "prop": "#426047", "accent": "#8DAE4D", "shape": "cylinder", "propCount": 26, "propScale": [0.5, 2.7, 0.5], "seed": 2057 }
+  ]
+}

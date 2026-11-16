@@ -45,6 +45,16 @@ public partial class EnemyFactoryTestRunner : Node
         Assert(nightmareProfile?.Blood == "#A31F3A",
             "Nightmare's color profile was not loaded from the boss roster.");
 
+        ShaderMaterial? toonMaterial = GD.Load<ShaderMaterial>(
+            "res://Assets/Materials/ToonMaterial.tres");
+        Assert(toonMaterial is not null, "The procedural enemy test could not load the Toon material.");
+        if (toonMaterial is not null)
+        {
+            AssertProceduralVisual(factory.GetData("predator_basic"), toonMaterial, "horde", 5);
+            AssertProceduralVisual(factory.GetData("elite_enforcer"), toonMaterial, "elite", 7);
+            AssertProceduralVisual(factory.GetData("boss_nightmare"), toonMaterial, "colossus", 7);
+        }
+
         EnemyController? scorpion = factory.Create("giant_scorpion");
         Assert(scorpion is not null, "The giant scorpion could not be created.");
         IKSettings? scorpionIk = factory.GetData("giant_scorpion")?.IK;
@@ -78,7 +88,7 @@ public partial class EnemyFactoryTestRunner : Node
             "An unknown enemy ID did not fail through the documented null result.");
 
         GD.Print(
-            $"Enemy factory tests: {(_failures == 0 ? "PASS" : "FAIL")}; profiles={createdCount}; cases=15.");
+            $"Enemy factory tests: {(_failures == 0 ? "PASS" : "FAIL")}; profiles={createdCount}; cases=18.");
         factory.Dispose();
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -90,5 +100,27 @@ public partial class EnemyFactoryTestRunner : Node
             _failures++;
             GD.PushError(message);
         }
+    }
+
+    private void AssertProceduralVisual(
+        EnemyData? data,
+        ShaderMaterial material,
+        string expectedArchetype,
+        int expectedPartCount)
+    {
+        if (data is null)
+        {
+            Assert(false, $"Procedural visual profile '{expectedArchetype}' is missing.");
+            return;
+        }
+
+        var visual = new ProceduralEnemyVisualBinder { ToonMaterial = material };
+        visual.Configure(data);
+        GetTree().Root.AddChild(visual);
+        Assert(visual.Archetype == expectedArchetype,
+            $"Enemy visual archetype for '{data.Id}' was not '{expectedArchetype}'.");
+        Assert(visual.GetChildCount() == expectedPartCount,
+            $"Enemy visual '{data.Id}' did not generate {expectedPartCount} primitive parts.");
+        visual.Free();
     }
 }

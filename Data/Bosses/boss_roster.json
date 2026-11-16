@@ -17,7 +17,7 @@
       "mechanicDescription": "Caza a gran velocidad y castiga con ráfagas de área.",
       "minionTypes": ["predator_hunter", "rift_stalker"],
       "phases": ["stalker", "blood_surge", "nightmare_burst"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.44.22 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.44.22 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -36,7 +36,7 @@
       "mechanicDescription": "Presiona junto a una escolta de criaturas menores.",
       "minionTypes": ["swarmling", "spore_crawler"],
       "phases": ["nest_guard", "brood_call", "overrun"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.48.49 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.48.49 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -55,7 +55,7 @@
       "mechanicDescription": "Avanza despacio y concentra el daño en golpes cuerpo a cuerpo.",
       "minionTypes": ["rift_brute", "predator_basic"],
       "phases": ["marked_target", "execution_swing", "reaper_rush"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.48.26 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.48.26 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -74,7 +74,7 @@
       "mechanicDescription": "Alterna persecución y retirada para reflejar el ritmo del jugador.",
       "minionTypes": ["cern_sentinel", "rift_stalker"],
       "phases": ["reflection", "inversion", "shattered_mirror"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.47.25 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.47.25 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -93,7 +93,7 @@
       "mechanicDescription": "Acorrala al escuadrón con presión gravitatoria y golpes pesados.",
       "minionTypes": ["rift_brute", "void_howler"],
       "phases": ["gravity_well", "event_horizon", "collapse"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.41.35 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.41.35 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -112,7 +112,7 @@
       "mechanicDescription": "Cambia el patrón de presión entre ataques de ráfaga y embestidas.",
       "minionTypes": ["elite_enforcer", "rift_stalker"],
       "phases": ["arsenal_shift", "chaos_burst", "redline"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.49.55 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.49.55 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     },
     {
@@ -131,7 +131,7 @@
       "mechanicDescription": "Combate de tres fases; la fase final invoca al Bringer of Chaos.",
       "minionTypes": ["elite_enforcer", "cern_sentinel"],
       "phases": ["armored", "chaos_summon", "prime_overload"],
-      "referenceImage": "WhatsApp Image 2026-11-09 at 4.51.52 AM.jpg",
+      "referenceImage": "WhatsApp Image 2026-11-09 at 4.51.52 AM.webp",
       "modelPath": "res://Scenes/Enemies/Enemy.tscn"
     }
   ]

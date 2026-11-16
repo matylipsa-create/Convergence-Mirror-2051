@@ -1,9 +1,8 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Enemies/EliteColossus.cs" id="1_colossus"]
 [ext_resource type="Script" path="res://Scripts/Enemies/EliteColossusWeakPoint.cs" id="2_weakpoint"]
-[ext_resource type="PackedScene" path="res://Assets/Models/Enemies/Models/GLB format/character-robot.glb" id="3_robot_model"]
-[ext_resource type="Script" path="res://Scripts/Visuals/ToonModelInstance.cs" id="4_toon_model"]
+[ext_resource type="Script" path="res://Scripts/Enemies/ProceduralEnemyVisualBinder.cs" id="3_procedural_visual"]
 [ext_resource type="ShaderMaterial" path="res://Assets/Materials/ToonMaterial.tres" id="5_toon"]
 [ext_resource type="Script" path="res://Scripts/Audio/AudioVariantPlayer3D.cs" id="6_audio_variants"]
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/impactMetal_heavy_000.ogg" id="7_impact_000"]
@@ -46,10 +45,9 @@ position = Vector3(0, 5, 0)
 shape = SubResource("CapsuleShape3D_colossus")
 
 [node name="EnemyVisual" type="Node3D" parent="."]
-script = ExtResource("4_toon_model")
-ModelScene = ExtResource("3_robot_model")
+script = ExtResource("3_procedural_visual")
 ToonMaterial = ExtResource("5_toon")
-ModelScale = Vector3(3, 12, 5)
+Archetype = "colossus"
 
 [node name="AttackSfx" type="Node3D" parent="."]
 script = ExtResource("6_audio_variants")

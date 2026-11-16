@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="PackedScene" path="res://Scenes/Player/Player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/HUDLayer.tscn" id="2_hud"]
@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://Content/Syneris/SpawnCatalog.tres" id="6_catalog"]
 [ext_resource type="Script" path="res://Scripts/Modes/GameModeManager.cs" id="7_modes"]
 [ext_resource type="PackedScene" path="res://Scenes/Networking/P2PNetworkManager.tscn" id="8_network"]
+[ext_resource type="Script" path="res://Scripts/World/ProceduralBiomeBinder.cs" id="9_biome"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
 size = Vector3(100, 1, 100)
@@ -45,6 +46,11 @@ shape = SubResource("BoxShape3D_floor")
 position = Vector3(0, 0, 0)
 mesh = SubResource("BoxMesh_floor")
 surface_material_override/0 = SubResource("StandardMaterial3D_floor")
+
+[node name="ProceduralBiome" type="Node3D" parent="."]
+script = ExtResource("9_biome")
+BiomeId = "pampa_mutada"
+FloorMeshPath = NodePath("../Floor/MeshInstance3D")
 
 [node name="TileMapLayer_Optional2D" type="TileMapLayer" parent="."]
 visible = false
