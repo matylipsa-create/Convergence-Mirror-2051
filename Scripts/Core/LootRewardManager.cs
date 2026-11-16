@@ -134,12 +134,33 @@ public partial class LootRewardManager : Node
         string itemId,
         int pointCost,
         int stockLimit,
-        int saveSlot = 1)
+        int saveSlot = 1,
+        IReadOnlyCollection<string>? sharedStockItemIds = null,
+        int sharedStockLimit = 0)
     {
         if (string.IsNullOrWhiteSpace(itemId) || itemId.Length > 128 ||
-            pointCost <= 0 || stockLimit <= 0 || saveSlot <= 0)
+            pointCost <= 0 || stockLimit <= 0 || saveSlot <= 0 ||
+            (sharedStockItemIds is null && sharedStockLimit != 0) ||
+            (sharedStockItemIds is not null && sharedStockLimit <= 0))
         {
             throw new ArgumentException("Shop purchase details are invalid.");
+        }
+
+        if (sharedStockItemIds is not null)
+        {
+            bool includesPurchasedItem = false;
+            foreach (string sharedItemId in sharedStockItemIds)
+            {
+                if (string.IsNullOrWhiteSpace(sharedItemId) || sharedItemId.Length > 128)
+                    throw new ArgumentException("Shared stock item IDs are invalid.");
+                includesPurchasedItem |= string.Equals(
+                    sharedItemId,
+                    itemId,
+                    StringComparison.Ordinal);
+            }
+
+            if (!includesPurchasedItem)
+                throw new ArgumentException("Shared stock must include the purchased item.");
         }
 
         await RewardLock.WaitAsync();
@@ -153,6 +174,22 @@ public partial class LootRewardManager : Node
                 throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
             if (ownedCount >= stockLimit)
                 return ShopPurchaseResult.OutOfStock;
+
+            if (sharedStockItemIds is not null)
+            {
+                int sharedOwnedCount = 0;
+                foreach (string sharedItemId in sharedStockItemIds)
+                {
+                    inventory.TryGetValue($"shop_item:{sharedItemId}", out int itemCount);
+                    if (itemCount < 0)
+                        throw new InvalidOperationException(
+                            $"Shop inventory count for '{sharedItemId}' is invalid.");
+                    sharedOwnedCount = checked(sharedOwnedCount + itemCount);
+                }
+
+                if (sharedOwnedCount >= sharedStockLimit)
+                    return ShopPurchaseResult.OutOfStock;
+            }
 
             int previousPoints = saveManager.CurrentData.TotalCurrency;
             if (previousPoints < pointCost)
@@ -173,6 +210,41 @@ public partial class LootRewardManager : Node
                 inventory[inventoryKey] = ownedCount;
             GD.PushError($"[LootRewardManager] Shop purchase '{itemId}' failed to save; purchase was rolled back.");
             return ShopPurchaseResult.SaveFailed;
+        }
+        finally
+        {
+            RewardLock.Release();
+        }
+    }
+
+    public async Task<bool> TryConsumeShopItemAsync(string itemId, int saveSlot = 1)
+    {
+        if (string.IsNullOrWhiteSpace(itemId) || itemId.Length > 128 || saveSlot <= 0)
+            throw new ArgumentException("Shop item consumption details are invalid.");
+
+        await RewardLock.WaitAsync();
+        try
+        {
+            SaveManager saveManager = GetSaveManager();
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            string inventoryKey = $"shop_item:{itemId}";
+            inventory.TryGetValue(inventoryKey, out int ownedCount);
+            if (ownedCount < 0)
+                throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
+            if (ownedCount == 0)
+                return false;
+
+            if (ownedCount == 1)
+                inventory.Remove(inventoryKey);
+            else
+                inventory[inventoryKey] = ownedCount - 1;
+
+            if (await saveManager.SaveGameAsync(saveSlot))
+                return true;
+
+            inventory[inventoryKey] = ownedCount;
+            GD.PushError($"[LootRewardManager] Could not persist consumption of '{itemId}'; item restored.");
+            return false;
         }
         finally
         {

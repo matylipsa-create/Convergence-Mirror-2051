@@ -4,52 +4,64 @@
     "schemaVersion":  1,
     "items":  [
                   {
-                      "id":  "ammo_basic",
-                      "name":  "Munición estándar",
-                      "description":  "Paquete para armas ligeras.",
-                      "price":  35,
-                      "stock":  20,
-                      "category":  "consumable"
+                      "id":  "upgrade_damage_basic",
+                      "name":  "Overclocked Barrel",
+                      "description":  "Mejora permanente: +10% de daño.",
+                      "price":  150,
+                      "stock":  1,
+                      "category":  "permanent",
+                      "stat":  "damage",
+                      "value":  0.10
                   },
                   {
-                      "id":  "ammo_rifle",
-                      "name":  "Munición de fusil",
-                      "description":  "Cargadores para enfrentamientos prolongados.",
-                      "price":  60,
-                      "stock":  12,
-                      "category":  "consumable"
+                      "id":  "upgrade_damage_rifle",
+                      "name":  "High-Caliber Rounds",
+                      "description":  "Mejora permanente: +15% de daño.",
+                      "price":  300,
+                      "stock":  1,
+                      "category":  "permanent",
+                      "stat":  "damage",
+                      "value":  0.15
                   },
                   {
                       "id":  "medkit_small",
                       "name":  "Botiquín de campo",
-                      "description":  "Suministros para heridas leves.",
-                      "price":  75,
+                      "description":  "Se usa con H: cura 25 HP tras 2 segundos sin moverte ni disparar.",
+                      "price":  50,
                       "stock":  8,
-                      "category":  "consumable"
+                      "category":  "consumable",
+                      "heal":  25
                   },
                   {
                       "id":  "medkit_large",
                       "name":  "Botiquín avanzado",
-                      "description":  "Kit para estabilizar a un integrante.",
-                      "price":  160,
+                      "description":  "Se usa con H: cura 75 HP tras 2 segundos sin moverte ni disparar.",
+                      "price":  150,
                       "stock":  4,
-                      "category":  "consumable"
+                      "category":  "consumable",
+                      "heal":  75
                   },
                   {
                       "id":  "armor_patch",
-                      "name":  "Placas de repuesto",
-                      "description":  "Refuerzo reparable para protección corporal.",
-                      "price":  130,
-                      "stock":  6,
-                      "category":  "upgrade"
+                      "name":  "Reinforced Plating",
+                      "description":  "Se usa con J: reduce el daño 25% durante 10 s; IronSkin extiende el efecto a 15 s.",
+                      "price":  100,
+                      "stock":  2,
+                      "category":  "consumable",
+                      "stat":  "damage_reduction",
+                      "value":  0.25,
+                      "duration_seconds":  10,
+                      "ironskin_duration_seconds":  15
                   },
                   {
-                      "id":  "field_scanner",
-                      "name":  "Escáner de campo",
-                      "description":  "Detecta emisiones anómalas cercanas.",
-                      "price":  220,
-                      "stock":  2,
-                      "category":  "equipment"
+                      "id":  "upgrade_lidar_range",
+                      "name":  "Extended LIDAR Range",
+                      "description":  "Mejora permanente: aumenta 20% el alcance del Tactical LIDAR.",
+                      "price":  200,
+                      "stock":  1,
+                      "category":  "permanent",
+                      "stat":  "lidar_range",
+                      "value":  0.20
                   }
               ]
 }

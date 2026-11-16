@@ -8,7 +8,11 @@ using System.Threading.Tasks;
 using Convergence.Binders;
 using Convergence.Core;
 using Convergence.UI;
+using ConquerOfDarkness;
+using Convergence.Modes.Horde;
 using Sinerys.Core.Persistence;
+using Sinerys.Vision.Core;
+using Sinerys.Vision.Visuals.PointLineSystem;
 
 namespace Sinerys.Tests;
 
@@ -53,6 +57,8 @@ public partial class SaveDataTestRunner : Node
 		await RunTest("Character creator and shop UI load", TestCharacterAndShopUi);
 		await YieldOneFrame();
 		await RunTest("Shop purchase transaction", TestShopPurchase);
+		await YieldOneFrame();
+		await RunTest("Shop consumables are capped, persisted, and applied in gameplay", TestShopConsumables);
 		await YieldOneFrame();
 		await RunTest("JSON Synapse asynchronous save", TestJsonSynapseSave);
 		await YieldOneFrame();
@@ -108,41 +114,195 @@ public partial class SaveDataTestRunner : Node
 		{
 			_save.ResetInMemory();
 			_save.CurrentData.PlayerName = "Shop Test";
-			_save.CurrentData.TotalCurrency = 100;
+			_save.CurrentData.TotalCurrency = 1_000;
 
 			ShopPurchaseResult firstPurchase =
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"upgrade_damage_basic", 150, 1, slot);
 			Assert(firstPurchase == ShopPurchaseResult.Purchased, "Affordable shop purchase failed.");
-			Assert(_save.CurrentData.TotalCurrency == 65, "Shop purchase deducted the wrong number of points.");
+			Assert(_save.CurrentData.TotalCurrency == 850, "Shop purchase deducted the wrong number of points.");
 			Assert(
-				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:ammo_basic", out int firstCount) &&
+				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:upgrade_damage_basic", out int firstCount) &&
 				firstCount == 1,
 				"Purchased item was not added to the inventory.");
 
 			Assert(await _save.LoadGameAsync(slot), "Shop purchase could not be reloaded.");
-			Assert(_save.CurrentData.TotalCurrency == 65, "Shop purchase points did not persist.");
+			Assert(_save.CurrentData.TotalCurrency == 850, "Shop purchase points did not persist.");
 			Assert(
-				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:ammo_basic", out firstCount) &&
+				_save.CurrentData.PowerUpsInventory.TryGetValue("shop_item:upgrade_damage_basic", out firstCount) &&
 				firstCount == 1,
 				"Purchased inventory did not persist.");
 
 			ShopPurchaseResult secondPurchase =
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
-			Assert(secondPurchase == ShopPurchaseResult.Purchased, "Purchase within remaining stock failed.");
-			ShopPurchaseResult soldOut =
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_basic", 35, 2, slot);
-			Assert(soldOut == ShopPurchaseResult.OutOfStock, "Shop stock limit was not enforced.");
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"upgrade_damage_basic", 150, 1, slot);
+			Assert(secondPurchase == ShopPurchaseResult.OutOfStock, "Permanent upgrade stock was not enforced.");
+
+			string[] medkitIds = { "medkit_small", "medkit_large" };
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"medkit_small", 50, 8, slot, medkitIds, 3) == ShopPurchaseResult.Purchased,
+				"First small medkit purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"medkit_small", 50, 8, slot, medkitIds, 3) == ShopPurchaseResult.Purchased,
+				"Second small medkit purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"medkit_large", 150, 4, slot, medkitIds, 3) == ShopPurchaseResult.Purchased,
+				"Large medkit purchase failed before reaching shared capacity.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"medkit_large", 150, 4, slot, medkitIds, 3) == ShopPurchaseResult.OutOfStock,
+				"Shared medkit capacity was not enforced.");
+			Assert(
+				await LootRewardManager.Instance.TryConsumeShopItemAsync("medkit_small", slot),
+				"Medkit consumption transaction failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"medkit_large", 150, 4, slot, medkitIds, 3) == ShopPurchaseResult.Purchased,
+				"Medkit capacity was not restored after consumption.");
+
 			ShopPurchaseResult unaffordable =
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("ammo_rifle", 1_000, 2, slot);
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync(
+					"upgrade_damage_rifle", 2_000, 1, slot);
 			Assert(unaffordable == ShopPurchaseResult.InsufficientFunds,
 				"Shop allowed a purchase without enough points.");
-			Assert(_save.CurrentData.TotalCurrency == 30, "Rejected shop purchases changed the balance.");
+			Assert(_save.CurrentData.TotalCurrency == 450, "Rejected shop purchases changed the balance.");
 		}
 		finally
 		{
 			_save.DeleteSlot(slot);
 			_save.ResetInMemory();
 			CopyData(_save.CurrentData, previousData);
+		}
+	}
+
+	private async Task TestShopConsumables()
+	{
+		GameSaveData previousData = CloneData(_save.CurrentData);
+		PlayerController? player = null;
+		PlayerController? unarmoredPlayer = null;
+		Node3D? lootRoot = null;
+		try
+		{
+			_save.ResetInMemory();
+			_save.CurrentData.PlayerName = "Consumable Test";
+			_save.CurrentData.TotalCurrency = 1_200;
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_small", 50, 8) ==
+				ShopPurchaseResult.Purchased,
+				"Small medkit purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2) ==
+				ShopPurchaseResult.Purchased,
+				"First armor patch purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2) ==
+				ShopPurchaseResult.Purchased,
+				"Second armor patch purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_large", 150, 4) ==
+				ShopPurchaseResult.Purchased,
+				"Large medkit purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_basic", 150, 1) ==
+				ShopPurchaseResult.Purchased,
+				"Basic damage upgrade purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_rifle", 300, 1) ==
+				ShopPurchaseResult.Purchased,
+				"Rifle damage upgrade purchase failed.");
+			Assert(
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_lidar_range", 200, 1) ==
+				ShopPurchaseResult.Purchased,
+				"LIDAR range upgrade purchase failed.");
+
+			PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
+				?? throw new InvalidOperationException("Player scene could not be loaded.");
+			player = playerScene.Instantiate<PlayerController>();
+			AddChild(player);
+			await YieldOneFrame();
+			player.ApplyDamage(50.0f);
+			WeaponController weapon = player.GetNode<WeaponController>(
+				"CameraPivot/Camera3D/WeaponController");
+			TacticalLidarScanner lidar = player.GetNode<TacticalLidarScanner>("TacticalLidarScanner");
+			float expectedWeaponDamage = 24.0f *
+				GlobalManager.Instance.GetPermanentDamageMultiplier() * 1.25f;
+			Assert(Mathf.IsEqualApprox(expectedWeaponDamage, weapon.Damage),
+				"Permanent damage upgrades were not applied to the weapon.");
+			Assert(Mathf.IsEqualApprox(36.0f, lidar.ScanRange),
+				"Permanent LIDAR upgrade did not increase scan range by 20%.");
+			Assert(player.CurrentMedkits == 2, "Player did not load both purchased medkits.");
+			float healthBeforeMedkit = player.Health;
+			Assert(player.UseMedkit(), "Player could not begin medkit use.");
+			Assert(player.IsUsingMedkit, "Medkit use did not enter its timed state.");
+			await ToSignal(GetTree().CreateTimer(3.0f), Godot.Timer.SignalName.Timeout);
+			Assert(!player.IsUsingMedkit, "Medkit use did not finish after two seconds.");
+			Assert(
+				Mathf.IsEqualApprox(player.Health, Mathf.Min(player.MaxHealth, healthBeforeMedkit + 25.0f)),
+				"Small medkit did not restore 25 HP.");
+			Assert(player.CurrentMedkits == 1, "The remaining large medkit was not preserved.");
+
+			player.UseArmorPatch();
+			for (int attempt = 0; attempt < 60 && player.ArmorPatchTimeRemaining <= 0.0f; attempt++)
+				await YieldOneFrame();
+			Assert(player.ArmorPatchTimeRemaining > 9.0f,
+				"Armor patch did not activate for its configured duration.");
+			Assert(player.CurrentArmorPatches == 1, "The remaining armor patch was not preserved.");
+
+			unarmoredPlayer = playerScene.Instantiate<PlayerController>();
+			AddChild(unarmoredPlayer);
+			await YieldOneFrame();
+			float patchedHealth = player.Health;
+			float unarmoredHealth = unarmoredPlayer.Health;
+			player.ApplyDamage(20.0f);
+			unarmoredPlayer.ApplyDamage(20.0f);
+			float patchedDamage = patchedHealth - player.Health;
+			float unarmoredDamage = unarmoredHealth - unarmoredPlayer.Health;
+			Assert(
+				unarmoredDamage > 0.0f &&
+				Mathf.IsEqualApprox(patchedDamage, unarmoredDamage * 0.75f),
+				"Active armor patch did not reduce incoming damage by 25%.");
+
+			lootRoot = new Node3D { Name = "ConsumableSynergyTestLootRoot" };
+			AddChild(lootRoot);
+			var lootSystem = new HordeLootAndScoringSystem { Name = "ConsumableSynergyTestHordeLoot" };
+			lootRoot.AddChild(lootSystem);
+			lootSystem.InitializeSynapse();
+			for (int kill = 0; kill < 15; kill++)
+				lootSystem.OnEnemyKilled(0, Vector3.Zero);
+			Assert(lootSystem.HasPassive("IronSkin"), "IronSkin did not unlock at a 15-kill streak.");
+
+			player.MaxHealth = 200.0f;
+			player.SetInsideBreach(true);
+			player.ApplyDamage(40.0f);
+			float healthBeforeIronSkinMedkit = player.Health;
+			Assert(player.UseMedkit(), "Player could not use the remaining large medkit.");
+			await ToSignal(GetTree().CreateTimer(3.0f), Godot.Timer.SignalName.Timeout);
+			Assert(
+				Mathf.IsEqualApprox(player.Health, healthBeforeIronSkinMedkit + 90.0f),
+				"IronSkin did not increase medkit healing by 20%.");
+			Assert(player.CurrentMedkits == 0, "Large medkit remained in inventory after use.");
+
+			player.UseArmorPatch();
+			for (int attempt = 0; attempt < 60 && player.ArmorPatchTimeRemaining < 14.5f; attempt++)
+				await YieldOneFrame();
+			Assert(player.ArmorPatchTimeRemaining > 14.0f,
+				"IronSkin did not extend armor patch duration to 15 seconds.");
+		}
+		finally
+		{
+			if (player is not null && GodotObject.IsInstanceValid(player))
+				player.QueueFree();
+			if (unarmoredPlayer is not null && GodotObject.IsInstanceValid(unarmoredPlayer))
+				unarmoredPlayer.QueueFree();
+			if (lootRoot is not null && GodotObject.IsInstanceValid(lootRoot))
+				lootRoot.QueueFree();
+			await YieldOneFrame();
+			_save.ResetInMemory();
+			CopyData(_save.CurrentData, previousData);
+			Assert(await _save.SaveGameAsync(), "Could not restore the original save after consumable tests.");
 		}
 	}
 

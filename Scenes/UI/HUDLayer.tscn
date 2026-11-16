@@ -201,8 +201,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -108.0
-offset_top = -164.0
+offset_left = -192.0
+offset_top = -220.0
 offset_right = -12.0
 offset_bottom = -12.0
 grow_horizontal = 0
@@ -220,7 +220,7 @@ theme_override_constants/separation = 4
 mouse_filter = 2
 
 [node name="AmmoValue" type="Label" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
-custom_minimum_size = Vector2(88, 14)
+custom_minimum_size = Vector2(164, 14)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.58, 1)
 theme_override_font_sizes/font_size = 10
@@ -228,12 +228,24 @@ text = "AMMO  --/--"
 horizontal_alignment = 1
 
 [node name="MedkitButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
-custom_minimum_size = Vector2(88, 44)
+custom_minimum_size = Vector2(164, 36)
 layout_mode = 2
-text = "MEDKIT"
+text = "MEDKIT [H]"
+
+[node name="ConsumablesValue" type="Label" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
+custom_minimum_size = Vector2(164, 28)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.58, 1)
+theme_override_font_sizes/font_size = 10
+text = "MEDKIT 0/3  [H]\nARMOR 0/2  [J]"
+
+[node name="ArmorPatchButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
+custom_minimum_size = Vector2(164, 36)
+layout_mode = 2
+text = "ARMOR 0 [J]"
 
 [node name="MantisButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
-custom_minimum_size = Vector2(88, 48)
+custom_minimum_size = Vector2(164, 36)
 layout_mode = 2
 text = "MANTIS"
 

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Godot;
 using ConquerOfDarkness;
+using Convergence.Core;
 using Sinerys.Visuals;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Systems;
@@ -21,6 +23,18 @@ namespace ConquerOfDarkness;
 public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambitActionExecutor
 {
     private const string GravitySetting = "physics/3d/default_gravity";
+    private const float MedkitUseDurationSeconds = 2.0f;
+    private const float SmallMedkitHealing = 25.0f;
+    private const float LargeMedkitHealing = 75.0f;
+    private const float IronSkinHealingMultiplier = 1.2f;
+    private const float ArmorPatchDamageMultiplier = 0.75f;
+    private const float ArmorPatchDurationSeconds = 10.0f;
+    private const float IronSkinArmorPatchDurationSeconds = 15.0f;
+    public const int MaxMedkits = 3;
+    public const int MaxArmorPatches = 2;
+    private const string SmallMedkitItemId = "medkit_small";
+    private const string LargeMedkitItemId = "medkit_large";
+    private const string ArmorPatchItemId = "armor_patch";
 
     private enum CameraMode
     {
@@ -167,6 +181,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _craftedDamageMultiplier = 1.0f;
     private float _craftedMoveSpeedMultiplier = 1.0f;
     private float _craftedArmorMultiplier = 1.0f;
+    private float _shopDamageMultiplier = 1.0f;
     private float _permanentDamageMultiplier = 1.0f;
     private float _permanentMoveSpeedMultiplier = 1.0f;
     private float _baseMaxHealth;
@@ -198,11 +213,20 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _coyoteTimeRemaining;
     private float _harpoonCooldownRemaining;
     private bool _isDead;
+    private bool _isUsingMedkit;
+    private bool _isCompletingMedkit;
+    private bool _armorPatchUseInProgress;
+    private string _medkitItemInUse = string.Empty;
+    private float _medkitUseRemaining;
+    private float _armorPatchRemaining;
+    private int _lastDisplayedMedkitSeconds = -1;
+    private int _lastDisplayedArmorSeconds = -1;
     private bool _isCrouching;
     private CameraMode _cameraMode = CameraMode.FirstPerson;
     private string _jumpActionName = string.Empty;
     private bool _spectrumVisorActive;
     private TacticalLidarScanner? _tacticalLidar;
+    private float _baseTacticalLidarScanRange = 30.0f;
     private bool _tacticalLidarActive;
     private static readonly StringName InputTag = new("player.movement");
 
@@ -224,6 +248,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public float MentalStability => _mentalStability;
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
     public bool TacticalLidarActive => _tacticalLidarActive;
+    public int CurrentMedkits =>
+        GetStoredShopItemCount(SmallMedkitItemId) + GetStoredShopItemCount(LargeMedkitItemId);
+    public int CurrentArmorPatches => GetStoredShopItemCount(ArmorPatchItemId);
+    public bool IsUsingMedkit => _isUsingMedkit;
+    public float MedkitUseTimeRemaining => _medkitUseRemaining;
+    public float ArmorPatchTimeRemaining => _armorPatchRemaining;
     public int AvailableAdrenalineDoses => _moralNode?.AvailableAdrenalineDoses ?? 0;
     public ConsumableBuffs ActiveBuffs => _activeBuffs;
     public OperatorStats? DnaStats => _dnaStats;
@@ -251,6 +281,75 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         float previousHealth = _health;
         _health = Mathf.Min(Mathf.Max(1.0f, MaxHealth), _health + amount);
         return _health - previousHealth;
+    }
+
+    public bool UseMedkit()
+    {
+        if (_isDead || _isUsingMedkit || _mountedElite is not null || _health >= MaxHealth)
+            return false;
+
+        string itemId = GetStoredShopItemCount(SmallMedkitItemId) > 0
+            ? SmallMedkitItemId
+            : GetStoredShopItemCount(LargeMedkitItemId) > 0
+                ? LargeMedkitItemId
+                : string.Empty;
+        if (itemId.Length == 0)
+            return false;
+
+        _isUsingMedkit = true;
+        _medkitItemInUse = itemId;
+        _medkitUseRemaining = MedkitUseDurationSeconds;
+        _lastDisplayedMedkitSeconds = -1;
+        Velocity = new Vector3(0.0f, Velocity.Y, 0.0f);
+        _inputBuffer?.Consume("fire");
+        _inputBuffer?.Consume(_jumpActionName);
+        RefreshConsumableHud();
+        GD.Print("[Player] Usando botiquín: no puede moverse ni disparar durante 2 segundos.");
+        return true;
+    }
+
+    public async void UseArmorPatch()
+    {
+        if (_isDead || _armorPatchUseInProgress ||
+            GetStoredShopItemCount(ArmorPatchItemId) <= 0)
+        {
+            return;
+        }
+
+        _armorPatchUseInProgress = true;
+        try
+        {
+            if (!await LootRewardManager.Instance.TryConsumeShopItemAsync(ArmorPatchItemId))
+            {
+                GD.PushWarning("[Player] Armor patch could not be consumed; no armor buff was applied.");
+                return;
+            }
+
+            if (!GodotObject.IsInstanceValid(this) || !IsInsideTree() || _isDead)
+                return;
+            bool ironSkin = FindHordeLootSystem()?.HasPassive("IronSkin") == true;
+            _armorPatchRemaining = ironSkin
+                ? IronSkinArmorPatchDurationSeconds
+                : ArmorPatchDurationSeconds;
+            _lastDisplayedArmorSeconds = -1;
+            RefreshConsumableHud();
+            GD.Print($"[Player] Placa activa por {_armorPatchRemaining:0} segundos.");
+        }
+        finally
+        {
+            _armorPatchUseInProgress = false;
+        }
+    }
+
+    private int GetStoredShopItemCount(string itemId)
+    {
+        SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
+            ?? throw new InvalidOperationException("Player requires the SaveManager autoload.");
+        Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+        inventory.TryGetValue($"shop_item:{itemId}", out int count);
+        if (count < 0)
+            throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
+        return count;
     }
 
     public override void _Ready()
@@ -325,6 +424,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             Position = new Vector3(0.0f, StandHeight * 0.5f, 0.0f),
             ScanningEnabled = false
         };
+        _baseTacticalLidarScanRange = _tacticalLidar.ScanRange;
         _tacticalLidar.SetExcludedCollisionObject(this);
         AddChild(_tacticalLidar);
         _standingCameraHeight = _cameraPivot?.Position.Y ?? StandHeight * 0.9f;
@@ -357,6 +457,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _moralNode.Configure(adrenaline);
         AddChild(_moralNode);
         _moralNode.EvaluateStability(_mentalStability);
+        RefreshConsumableHud();
         Orchestrator eventBus = Orchestrator.Instance
             ?? throw new InvalidOperationException("Player requires the Orchestrator event bus.");
         eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
@@ -665,6 +766,57 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
     }
 
+    private async void CompleteMedkitUseAsync()
+    {
+        string itemId = _medkitItemInUse;
+        try
+        {
+            if (_isDead || _health >= MaxHealth || itemId.Length == 0)
+                return;
+            if (!await LootRewardManager.Instance.TryConsumeShopItemAsync(itemId))
+            {
+                GD.PushWarning($"[Player] Could not consume '{itemId}'; no healing was applied.");
+                return;
+            }
+            if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
+                return;
+
+            float healing = itemId == SmallMedkitItemId
+                ? SmallMedkitHealing
+                : LargeMedkitHealing;
+            if (FindHordeLootSystem()?.HasPassive("IronSkin") == true)
+                healing *= IronSkinHealingMultiplier;
+            float appliedHealing = Heal(healing);
+            GD.Print($"[Player] Botiquín aplicado: +{appliedHealing:0.#} HP.");
+        }
+        finally
+        {
+            _isUsingMedkit = false;
+            _isCompletingMedkit = false;
+            _medkitItemInUse = string.Empty;
+            _medkitUseRemaining = 0.0f;
+            RefreshConsumableHud();
+        }
+    }
+
+    private void RefreshConsumableHud()
+    {
+        if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
+            return;
+
+        if (GetTree().GetFirstNodeInGroup("HUDLayer") is HUDLayer hud)
+        {
+            int medkitSeconds = _isUsingMedkit
+                ? Mathf.CeilToInt(_medkitUseRemaining)
+                : 0;
+            hud.SetConsumables(
+                CurrentMedkits,
+                CurrentArmorPatches,
+                medkitSeconds,
+                Mathf.CeilToInt(_armorPatchRemaining));
+        }
+    }
+
     private ConsumableItem GetConsumable(string itemId)
     {
         MitigationItemCatalog catalog = _mitigationCatalog
@@ -716,6 +868,20 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _craftedMoveSpeedMultiplier = GetCraftMultiplier(inventory, "speed", 0.10f);
         int armorRank = GetCraftRank(inventory, "armor");
         _craftedArmorMultiplier = 1.0f / (1.0f + armorRank * 0.15f);
+        bool basicDamageUpgrade = HasShopItem(inventory, "upgrade_damage_basic") ||
+                                  HasShopItem(inventory, "ammo_basic");
+        bool rifleDamageUpgrade = HasShopItem(inventory, "upgrade_damage_rifle") ||
+                                  HasShopItem(inventory, "ammo_rifle");
+        _shopDamageMultiplier = 1.0f +
+            (basicDamageUpgrade ? 0.10f : 0.0f) +
+            (rifleDamageUpgrade ? 0.15f : 0.0f);
+        if (_tacticalLidar is not null)
+        {
+            bool lidarUpgrade = HasShopItem(inventory, "upgrade_lidar_range") ||
+                                HasShopItem(inventory, "field_scanner");
+            _tacticalLidar.ScanRange = _baseTacticalLidarScanRange *
+                (lidarUpgrade ? 1.20f : 1.0f);
+        }
         UpdateWeaponDamage();
     }
 
@@ -735,9 +901,18 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _weapon.Damage = _baseWeaponDamage *
                 _mutagenDamageMultiplier *
                 _permanentDamageMultiplier *
+                _shopDamageMultiplier *
                 _hordeDamageMultiplier *
                 _craftedDamageMultiplier;
         }
+    }
+
+    private static bool HasShopItem(Dictionary<string, int> inventory, string itemId)
+    {
+        inventory.TryGetValue($"shop_item:{itemId}", out int count);
+        if (count < 0)
+            throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
+        return count > 0;
     }
 
     private void ApplyDnaMitigatedDamage(float amount, float resistance)
@@ -857,7 +1032,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        finalDamage *= _craftedArmorMultiplier * _hordeIncomingDamageMultiplier;
+        float armorPatchMultiplier = _armorPatchRemaining > 0.0f
+            ? ArmorPatchDamageMultiplier
+            : 1.0f;
+        finalDamage *= _craftedArmorMultiplier * _hordeIncomingDamageMultiplier *
+                       armorPatchMultiplier;
         _health = Mathf.Max(0.0f, _health - finalDamage);
         EmitSignal(SignalName.DamageTaken, finalDamage, _health);
         if (_health <= 0.0f)
@@ -978,6 +1157,33 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
+        {
+            UseMedkit();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.J })
+        {
+            UseArmorPatch();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_isUsingMedkit)
+        {
+            if (@event.IsActionPressed(JumpAction) ||
+                @event.IsActionPressed("fire") ||
+                @event.IsActionPressed(TransformAction) ||
+                @event.IsActionPressed(HarpoonAction) ||
+                @event.IsActionPressed(ParryAction))
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         if (@event.IsActionPressed(TransformAction) &&
             @event is not InputEventKey { Echo: true })
         {
@@ -1143,6 +1349,33 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public override void _PhysicsProcess(double delta)
     {
         float deltaSeconds = (float)delta;
+        if (_isUsingMedkit)
+        {
+            _medkitUseRemaining = Mathf.Max(0.0f, _medkitUseRemaining - deltaSeconds);
+            int displayedSeconds = Mathf.CeilToInt(_medkitUseRemaining);
+            if (displayedSeconds != _lastDisplayedMedkitSeconds)
+            {
+                _lastDisplayedMedkitSeconds = displayedSeconds;
+                RefreshConsumableHud();
+            }
+            if (_medkitUseRemaining <= 0.0f && !_isCompletingMedkit)
+            {
+                _isCompletingMedkit = true;
+                CompleteMedkitUseAsync();
+            }
+        }
+
+        if (_armorPatchRemaining > 0.0f)
+        {
+            _armorPatchRemaining = Mathf.Max(0.0f, _armorPatchRemaining - deltaSeconds);
+            int displayedSeconds = Mathf.CeilToInt(_armorPatchRemaining);
+            if (displayedSeconds != _lastDisplayedArmorSeconds)
+            {
+                _lastDisplayedArmorSeconds = displayedSeconds;
+                RefreshConsumableHud();
+            }
+        }
+
         _harpoonCooldownRemaining = Mathf.Max(0.0f, _harpoonCooldownRemaining - deltaSeconds);
         if (_isParrying)
         {
@@ -1164,10 +1397,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             RefreshPermanentHordeUpgrades();
             UpdateDnaVisualInstability(_dnaStats?.VisualInstabilityFactor ?? 0.0f);
         }
-        SetCrouching(Input.IsActionPressed(CrouchAction));
+        SetCrouching(!_isUsingMedkit && Input.IsActionPressed(CrouchAction));
         UpdateCrouchCamera(deltaSeconds);
         Vector3 velocity = Velocity;
         bool onFloor = IsOnFloor();
+        if (_isUsingMedkit)
+        {
+            velocity.X = 0.0f;
+            velocity.Z = 0.0f;
+        }
 
         if (onFloor)
         {
@@ -1179,7 +1417,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _coyoteTimeRemaining = Mathf.Max(0.0f, _coyoteTimeRemaining - deltaSeconds);
         }
 
-        if (_inputBuffer?.WasPressedRecently(_jumpActionName) == true &&
+        if (!_isUsingMedkit &&
+            _inputBuffer?.WasPressedRecently(_jumpActionName) == true &&
             (onFloor || _coyoteTimeRemaining > 0.0f))
         {
             velocity.Y = JumpVelocity;
@@ -1187,13 +1426,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _inputBuffer.Consume(_jumpActionName);
         }
 
-        Vector2 input = Input.GetVector(
-            MoveLeftAction,
-            MoveRightAction,
-            MoveForwardAction,
-            MoveBackAction);
+        Vector2 input = _isUsingMedkit
+            ? Vector2.Zero
+            : Input.GetVector(
+                MoveLeftAction,
+                MoveRightAction,
+                MoveForwardAction,
+                MoveBackAction);
 
-        if (_camera is not null &&
+        if (!_isUsingMedkit &&
+            _camera is not null &&
             _weapon is not null &&
             _inputBuffer?.ConsumeIfPressedRecently("fire") == true)
         {

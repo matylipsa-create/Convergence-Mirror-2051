@@ -44,6 +44,12 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     public int DroneScanCount => _droneScans;
     public float ComboMultiplier => _comboMultiplier;
     public IReadOnlyCollection<string> UnlockedPassives => _unlockedPassives;
+    public bool HasPassive(string passiveId)
+    {
+        if (string.IsNullOrWhiteSpace(passiveId))
+            throw new ArgumentException("Passive ID is required.", nameof(passiveId));
+        return _unlockedPassives.Contains(passiveId);
+    }
 
     [Export(PropertyHint.Range, "0.1,60.0,0.1")]
     public float ComboDecayTime { get; set; } = 3.0f;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using ConquerOfDarkness;
 using Godot;
 using Convergence.Core;
 using Sinerys.Core.Persistence;
@@ -12,6 +13,7 @@ namespace Convergence.UI;
 public partial class ShopUI : Control
 {
     private const string ShopDataPath = "res://Data/Shop/camp_shop.json";
+    private static readonly string[] SharedMedkitItemIds = { "medkit_small", "medkit_large" };
     private readonly List<ShopItemDefinition> _items = new();
     private ItemList _itemsList = null!;
     private Label _pointsLabel = null!;
@@ -196,13 +198,10 @@ public partial class ShopUI : Control
         for (int index = 0; index < _items.Count; index++)
         {
             ShopItemDefinition item = _items[index];
-            saveManager.CurrentData.PowerUpsInventory.TryGetValue(
-                GetInventoryKey(item.Id),
-                out int ownedCount);
             int itemIndex = _itemsList.ItemCount;
             _itemsList.AddItem(
-                $"{item.Name}  //  {item.Price} pts  //  {ownedCount}/{item.Stock}");
-            _itemsList.SetItemDisabled(itemIndex, ownedCount >= item.Stock);
+                $"{item.Name}  //  {item.Price} pts  //  {GetInventoryStatus(item, saveManager)}");
+            _itemsList.SetItemDisabled(itemIndex, IsInventoryFull(item, saveManager));
         }
 
         _selectedIndex = _items.Count > 0 ? Mathf.Clamp(_selectedIndex, 0, _items.Count - 1) : -1;
@@ -234,11 +233,10 @@ public partial class ShopUI : Control
 
         ShopItemDefinition item = _items[_selectedIndex];
         SaveManager saveManager = GetNode<SaveManager>("/root/SaveManager");
-        saveManager.CurrentData.PowerUpsInventory.TryGetValue(GetInventoryKey(item.Id), out int ownedCount);
         _descriptionLabel.Text =
             $"{item.Description}\n\nCategoría: {item.Category}\n" +
-            $"Precio: {item.Price} puntos\nStock personal: {ownedCount}/{item.Stock}";
-        _buyButton.Disabled = _purchaseInProgress || ownedCount >= item.Stock;
+            $"Precio: {item.Price} puntos\nInventario: {GetInventoryStatus(item, saveManager)}";
+        _buyButton.Disabled = _purchaseInProgress || IsInventoryFull(item, saveManager);
     }
 
     private async void BuySelectedItemAsync()
@@ -252,13 +250,20 @@ public partial class ShopUI : Control
         _statusLabel.Text = "Procesando compra...";
         try
         {
+            IReadOnlyCollection<string>? sharedStockItemIds = IsMedkit(item.Id)
+                ? SharedMedkitItemIds
+                : null;
             ShopPurchaseResult result = await LootRewardManager.Instance.TryPurchaseShopItemAsync(
                 item.Id,
                 item.Price,
-                item.Stock);
+                item.Stock,
+                sharedStockItemIds: sharedStockItemIds,
+                sharedStockLimit: sharedStockItemIds is null ? 0 : PlayerController.MaxMedkits);
             _statusLabel.Text = result switch
             {
-                ShopPurchaseResult.Purchased => $"Adquirido: {item.Name}.",
+                ShopPurchaseResult.Purchased => item.Category == "permanent"
+                    ? $"Adquirido: {item.Name}. Se aplica en el próximo despliegue."
+                    : $"Adquirido: {item.Name}.",
                 ShopPurchaseResult.InsufficientFunds => "No tenés puntos suficientes.",
                 ShopPurchaseResult.OutOfStock => "Ya alcanzaste el límite de stock de este suministro.",
                 ShopPurchaseResult.SaveFailed => "No se pudo guardar la compra; los puntos fueron restituidos.",
@@ -274,6 +279,44 @@ public partial class ShopUI : Control
     }
 
     private static string GetInventoryKey(string itemId) => $"shop_item:{itemId}";
+
+    private static bool IsMedkit(string itemId) =>
+        string.Equals(itemId, "medkit_small", StringComparison.Ordinal) ||
+        string.Equals(itemId, "medkit_large", StringComparison.Ordinal);
+
+    private static bool IsInventoryFull(ShopItemDefinition item, SaveManager saveManager)
+    {
+        Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+        if (IsMedkit(item.Id))
+            return (long)GetOwnedCount(inventory, "medkit_small") +
+                   GetOwnedCount(inventory, "medkit_large") >= PlayerController.MaxMedkits;
+
+        int itemLimit = string.Equals(item.Id, "armor_patch", StringComparison.Ordinal)
+            ? PlayerController.MaxArmorPatches
+            : item.Stock;
+        return GetOwnedCount(inventory, item.Id) >= itemLimit;
+    }
+
+    private static string GetInventoryStatus(ShopItemDefinition item, SaveManager saveManager)
+    {
+        if (IsMedkit(item.Id))
+        {
+            long medkitCount =
+                (long)GetOwnedCount(saveManager.CurrentData.PowerUpsInventory, "medkit_small") +
+                GetOwnedCount(saveManager.CurrentData.PowerUpsInventory, "medkit_large");
+            return $"{medkitCount}/{PlayerController.MaxMedkits} botiquines";
+        }
+
+        return $"{GetOwnedCount(saveManager.CurrentData.PowerUpsInventory, item.Id)}/{item.Stock}";
+    }
+
+    private static int GetOwnedCount(Dictionary<string, int> inventory, string itemId)
+    {
+        inventory.TryGetValue(GetInventoryKey(itemId), out int count);
+        if (count < 0)
+            throw new InvalidOperationException($"Shop inventory count for '{itemId}' is invalid.");
+        return count;
+    }
 
     private void CloseShop()
     {

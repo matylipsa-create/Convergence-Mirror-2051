@@ -54,8 +54,10 @@ public partial class HUDLayer : CanvasLayer
     private Label? _healthLabel;
     private Label? _fatigueLabel;
     private Label? _ammoLabel;
+    private Label? _consumablesLabel;
     private ColorRect? _mantisOverlay;
     private Button? _mantisButton;
+    private Button? _armorPatchButton;
     private bool _mantisShaderLoadAttempted;
     private ProgressBar? _healthBar;
     private ProgressBar? _fatigueBar;
@@ -72,9 +74,13 @@ public partial class HUDLayer : CanvasLayer
         _healthLabel = GetNodeOrNull<Label>(HealthLabelPath);
         _fatigueLabel = GetNodeOrNull<Label>(FatigueLabelPath);
         _ammoLabel = GetNodeOrNull<Label>(AmmoLabelPath);
+        _consumablesLabel = GetNodeOrNull<Label>(
+            "Overlay/BottomRight_Corner/AmmoAndItemsPanel/ConsumablesValue");
         _mantisOverlay = GetNodeOrNull<ColorRect>(MantisOverlayPath);
         _mantisButton = GetNodeOrNull<Button>(
             "Overlay/BottomRight_Corner/AmmoAndItemsPanel/MantisButton");
+        _armorPatchButton = GetNodeOrNull<Button>(
+            "Overlay/BottomRight_Corner/AmmoAndItemsPanel/ArmorPatchButton");
         _healthBar = GetNodeOrNull<ProgressBar>(HealthBarPath);
         _fatigueBar = GetNodeOrNull<ProgressBar>(FatigueBarPath);
         _shelterPanel = GetNodeOrNull<ShelterManagementPanel>(ShelterPanelPath);
@@ -85,8 +91,10 @@ public partial class HUDLayer : CanvasLayer
             _healthLabel is null ||
             _fatigueLabel is null ||
             _ammoLabel is null ||
+            _consumablesLabel is null ||
             _mantisOverlay is null ||
             _mantisButton is null ||
+            _armorPatchButton is null ||
             _healthBar is null ||
             _fatigueBar is null ||
             _shelterPanel is null)
@@ -99,6 +107,7 @@ public partial class HUDLayer : CanvasLayer
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed += OnRifleSelected;
         GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed += OnMedkitRequested;
+        _armorPatchButton.Pressed += OnArmorPatchRequested;
         _mantisButton.Pressed += ToggleMantisVision;
         _orchestrator = GetNodeOrNull<Orchestrator>("/root/Orchestrator");
         if (_orchestrator is null)
@@ -112,6 +121,14 @@ public partial class HUDLayer : CanvasLayer
 
         OnCrisisTensionChanged(_orchestrator.CrisisTension);
         OnPointsChanged(_orchestrator.Points, _orchestrator.Scrap);
+        if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
+        {
+            SetConsumables(
+                player.CurrentMedkits,
+                player.CurrentArmorPatches,
+                Mathf.CeilToInt(player.MedkitUseTimeRemaining),
+                Mathf.CeilToInt(player.ArmorPatchTimeRemaining));
+        }
     }
 
     public override void _ExitTree()
@@ -129,6 +146,11 @@ public partial class HUDLayer : CanvasLayer
         if (HasNode("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton"))
         {
             GetNode<Button>("Overlay/BottomRight_Corner/AmmoAndItemsPanel/MedkitButton").Pressed -= OnMedkitRequested;
+        }
+
+        if (_armorPatchButton is not null && GodotObject.IsInstanceValid(_armorPatchButton))
+        {
+            _armorPatchButton.Pressed -= OnArmorPatchRequested;
         }
 
         if (_mantisButton is not null && GodotObject.IsInstanceValid(_mantisButton))
@@ -192,6 +214,33 @@ public partial class HUDLayer : CanvasLayer
         {
             _ammoLabel.Text = $"AMMO  {currentAmmo}/{reserveAmmo}";
         }
+    }
+
+    public void SetConsumables(
+        int medkits,
+        int armorPatches,
+        int medkitUseSeconds,
+        int armorPatchSeconds)
+    {
+        if (medkits < 0 || armorPatches < 0 ||
+            medkitUseSeconds < 0 || armorPatchSeconds < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(medkits));
+        }
+
+        if (_consumablesLabel is not null)
+        {
+            string medkitStatus = medkitUseSeconds > 0
+                ? $"USING MEDKIT {medkitUseSeconds}s"
+                : $"MEDKIT {medkits}/{PlayerController.MaxMedkits}  [H]";
+            string armorStatus = armorPatchSeconds > 0
+                ? $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches}  {armorPatchSeconds}s"
+                : $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches}  [J]";
+            _consumablesLabel.Text = $"{medkitStatus}\n{armorStatus}";
+        }
+
+        if (_armorPatchButton is not null)
+            _armorPatchButton.Text = $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches} [J]";
     }
 
     public void ToggleMantisVision()
@@ -292,6 +341,15 @@ public partial class HUDLayer : CanvasLayer
     private void OnMedkitRequested()
     {
         EmitSignal(SignalName.ItemUseRequested, "medkit");
+        if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
+            player.UseMedkit();
+    }
+
+    private void OnArmorPatchRequested()
+    {
+        EmitSignal(SignalName.ItemUseRequested, "armor_patch");
+        if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
+            player.UseArmorPatch();
     }
 
     private bool TryLoadMantisShader()
