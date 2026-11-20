@@ -31,6 +31,7 @@ public partial class UserSettingsManager : Node
         ["parry"] = Key.Q,
         ["crouch"] = Key.Ctrl,
         ["transform"] = Key.T,
+        ["aegis_sync"] = Key.Z,
         ["harpoon"] = Key.F,
         ["harpoon_mode"] = Key.R,
         ["spectrum_visor"] = Key.B,

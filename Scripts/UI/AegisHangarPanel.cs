@@ -13,6 +13,9 @@ public partial class AegisHangarPanel : Control
 {
     private static readonly string[] AegisColors =
     {
+        "metal",
+        "gray",
+        "flesh",
         "steel_blue",
         "abyssal_red",
         "golden_accent",
@@ -228,11 +231,17 @@ public partial class AegisHangarPanel : Control
         _colorSelector.Select(colorIndex >= 0 ? colorIndex : 0);
 
         CoreProfileDefinition core = AegisCoreSystem.GetProfile(selectedSet.CoreProfile);
+        AegisLoadoutStats stats = AegisCustomizationManager.CalculateLoadoutStats(
+            _customization.EquippedPieces,
+            _customization.CurrentArchetype);
         _detailsLabel.Text =
             $"{selectedSet.DisplayName}  //  {selectedSet.Advantage}\n" +
             $"TRADE-OFF: {selectedSet.Tradeoff}\n" +
             $"CORE: {core.Profile}  |  DMG {core.DamageMultiplier:P0}  " +
-            $"DEF {core.DefenseMultiplier:P0}  MOB {core.MobilityMultiplier:P0}";
+            $"DEF {core.DefenseMultiplier:P0}  MOB {core.MobilityMultiplier:P0}\n" +
+            $"LOADOUT: {stats.TotalMassKg:0} kg  |  Mobility {stats.MobilityMultiplier:P0}  " +
+            $"Durability {stats.DurabilityMultiplier:P0}  Armor {stats.ArmorRating:0}\n" +
+            $"WEAPON: {stats.WeaponDamageMultiplier:P0} damage  |  {stats.WeaponCooldownSeconds:0.00}s cycle";
 
         foreach (Node child in _loadoutRows.GetChildren())
         {
@@ -254,16 +263,32 @@ public partial class AegisHangarPanel : Control
                 SizeFlagsHorizontal = SizeFlags.ExpandFill
             };
             List<string> pieceIds = new();
-            foreach (AegisSetDefinition set in AegisCustomizationManager.AllSets.OrderBy(set => set.Archetype))
+            if (slot is AegisCustomizationSlot.Frame or AegisCustomizationSlot.ArmorPlate)
             {
-                if (!set.Pieces.TryGetValue(slot, out string? pieceId) ||
-                    !unlockedPieces.Contains(pieceId))
+                foreach (AegisPieceDefinition definition in AegisCustomizationManager.GetPieceDefinitions(slot))
                 {
-                    continue;
-                }
+                    if (!unlockedPieces.Contains(definition.Id))
+                        continue;
 
-                selector.AddItem($"{set.DisplayName}  //  {pieceId}");
-                pieceIds.Add(pieceId);
+                    selector.AddItem(
+                        $"{definition.DisplayName}  //  {definition.WeightClass}  //  {definition.MassKg:0} kg");
+                    pieceIds.Add(definition.Id);
+                }
+            }
+            else
+            {
+                foreach (AegisSetDefinition set in AegisCustomizationManager.AllSets.OrderBy(set => set.Archetype))
+                {
+                    if (!set.Pieces.TryGetValue(slot, out string? pieceId) ||
+                        !unlockedPieces.Contains(pieceId))
+                    {
+                        continue;
+                    }
+
+                    AegisPieceDefinition definition = AegisCustomizationManager.GetPieceDefinition(pieceId);
+                    selector.AddItem($"{set.DisplayName}  //  {definition.DisplayName}  //  {definition.WeightClass}");
+                    pieceIds.Add(pieceId);
+                }
             }
             if (pieceIds.Count == 0)
                 throw new InvalidOperationException($"No unlocked A.E.G.I.S. pieces are available for slot '{slot}'.");
@@ -297,6 +322,15 @@ public partial class AegisHangarPanel : Control
             {
                 if (!_customization.TryEquip(slot, pieceId))
                     throw new InvalidOperationException($"Could not equip default A.E.G.I.S. piece '{pieceId}'.");
+                changed = true;
+            }
+        }
+
+        foreach ((AegisCustomizationSlot slot, string pieceId) in _customization.EquippedPieces)
+        {
+            if (!_progressStore.CurrentProgress.EquippedAegisPieces.TryGetValue(slot, out string? savedPiece) ||
+                !string.Equals(savedPiece, pieceId, StringComparison.Ordinal))
+            {
                 changed = true;
             }
         }

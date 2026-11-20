@@ -1,16 +1,20 @@
 using System;
-using ConquerOfDarkness.Equipment;
 using Godot;
+using ConquerOfDarkness;
+using ConquerOfDarkness.Data;
+using ConquerOfDarkness.Equipment;
 using Sinerys.Core.Persistence;
 
 namespace Sinerys.Combat;
 
 [GlobalClass]
-public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamageReceiver
+public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambitActionExecutor
 {
     private const string GravitySetting = "physics/3d/default_gravity";
     private const float RampageDurationSeconds = 10.0f;
     private const float EnemyRefreshIntervalSeconds = 0.25f;
+    private const float PilotFusionRange = 4.5f;
+    private const float DefaultWeaponDamage = 35.0f;
 
     [Signal]
     public delegate void HpDepletedEventHandler();
@@ -42,30 +46,39 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
     [Export]
     public NodePath VisualPath { get; set; } = new("VisualRoot/Body");
 
+    [Export]
+    public NodePath CameraPath { get; set; } = new("AegisCamera");
+
     private MeshInstance3D _bodyMesh = null!;
     private ShaderMaterial _rampageMaterial = null!;
+    private Camera3D _camera = null!;
+    private GambitSystem _gambitSystem = null!;
+    private AegisCoreSystem _coreSystem = null!;
+    private PlayerController? _pilot;
     private Node3D? _nearestEnemy;
+    private Node3D? _nearestEnemyToPilot;
+    private AegisLoadoutStats _loadoutStats;
+    private GambitAction _currentGambit = GambitAction.AegisHoldPosition;
     private float _gravity;
     private float _rampageTimeRemaining;
     private float _enemyRefreshRemaining;
+    private float _gambitRefreshRemaining;
+    private float _weaponCooldownRemaining;
     private bool _isRampage;
     private bool _isDefeated;
+    private bool _isPiloted;
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
+    public bool IsPiloted => _isPiloted;
+    public GambitAction CurrentCoreGambit => _currentGambit;
+    public float TotalMassKg => _loadoutStats.TotalMassKg;
+    public float WeaponDamage => DefaultWeaponDamage * _loadoutStats.WeaponDamageMultiplier;
+    public float ArmorRating => _loadoutStats.ArmorRating;
 
     public override void _Ready()
     {
-        if (!float.IsFinite(MaxHp) || MaxHp <= 0.0f)
-            throw new InvalidOperationException($"{nameof(MaxHp)} must be a finite positive value.");
-        if (!float.IsFinite(CurrentHp) || !float.IsFinite(Energy) || Energy < 0.0f)
-            throw new InvalidOperationException("A.E.G.I.S. health and energy must be finite and energy non-negative.");
-        if (!float.IsFinite(Speed) || Speed < 0.0f ||
-            !float.IsFinite(RampageSpeed) || RampageSpeed < 0.0f)
-        {
-            throw new InvalidOperationException("A.E.G.I.S. movement speeds must be finite and non-negative.");
-        }
-
+        ValidateConfiguration();
         CurrentHp = Mathf.Clamp(CurrentHp, 0.0f, MaxHp);
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _bodyMesh = GetNodeOrNull<MeshInstance3D>(VisualPath)
@@ -74,28 +87,104 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         _rampageMaterial = _bodyMesh.MaterialOverride as ShaderMaterial
             ?? throw new InvalidOperationException(
                 $"{nameof(AegisController)} requires a ShaderMaterial on '{VisualPath}'.");
+        _camera = GetNodeOrNull<Camera3D>(CameraPath)
+            ?? throw new InvalidOperationException(
+                $"{nameof(AegisController)} requires a Camera3D at '{CameraPath}'.");
 
         PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
             ?? throw new InvalidOperationException("A.E.G.I.S. requires the PlayerProgressStore autoload.");
-        CoreProfileDefinition profile = AegisCoreSystem.GetProfile(
-            progressStore.CurrentProgress.CoreMutagenProfile);
-        MaxHp *= profile.DefenseMultiplier;
-        CurrentHp = Mathf.Min(CurrentHp, MaxHp);
-        Speed *= profile.MobilityMultiplier;
-        RampageSpeed *= profile.MobilityMultiplier;
+        PlayerProgressData progress = progressStore.CurrentProgress;
+        progress.Validate();
+        _coreSystem = GetNodeOrNull<AegisCoreSystem>("CoreSystem")
+            ?? throw new InvalidOperationException("A.E.G.I.S. requires its CoreSystem child node.");
+        _coreSystem.LoadProgress(progress);
+
+        float healthRatio = MaxHp > 0.0f ? Mathf.Clamp(CurrentHp / MaxHp, 0.0f, 1.0f) : 1.0f;
+        _loadoutStats = AegisCustomizationManager.CalculateLoadoutStats(
+            progress.EquippedAegisPieces,
+            progress.AegisArchetype);
+        CoreProfileDefinition coreProfile = _coreSystem.CurrentProfile;
+        MaxHp *= coreProfile.DefenseMultiplier * _loadoutStats.DurabilityMultiplier;
+        CurrentHp = MaxHp * healthRatio;
+        Speed *= coreProfile.MobilityMultiplier * _loadoutStats.MobilityMultiplier;
+        RampageSpeed *= coreProfile.MobilityMultiplier * _loadoutStats.MobilityMultiplier;
+
+        _gambitSystem = new GambitSystem { Name = "CoreGambitSystem" };
+        AddChild(_gambitSystem);
         AddToGroup("Aegis");
+    }
+
+    public override void _ExitTree()
+    {
+        if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
+        {
+            PlayerController pilot = _pilot;
+            if (_isPiloted)
+                TryUnfusePilot();
+            pilot.OnAegisRemoved(this);
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!_isPiloted || @event is not InputEventMouseMotion mouseMotion ||
+            Input.MouseMode != Input.MouseModeEnum.Captured)
+        {
+            return;
+        }
+
+        float sensitivity = 0.0025f;
+        UserSettingsManager? settings =
+            GetTree().Root.GetNodeOrNull<UserSettingsManager>("UserSettingsManager");
+        if (settings is not null)
+            sensitivity *= settings.Sensitivity;
+
+        RotateY(-mouseMotion.Relative.X * sensitivity);
+        Vector3 cameraRotation = _camera.Rotation;
+        float invertY = settings?.InvertY == true ? -1.0f : 1.0f;
+        cameraRotation.X = Mathf.Clamp(
+            cameraRotation.X - mouseMotion.Relative.Y * sensitivity * invertY,
+            Mathf.DegToRad(-70.0f),
+            Mathf.DegToRad(70.0f));
+        _camera.Rotation = cameraRotation;
     }
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = Mathf.Max(0.0f, (float)delta);
+        _weaponCooldownRemaining = Mathf.Max(0.0f, _weaponCooldownRemaining - dt);
         Vector3 currentVelocity = Velocity;
         if (!IsOnFloor())
             currentVelocity.Y -= _gravity * dt;
         else if (currentVelocity.Y < 0.0f)
             currentVelocity.Y = 0.0f;
 
-        Vector3 direction = _isRampage ? GetNearestEnemyDirection(dt) : Vector3.Zero;
+        Vector3 direction;
+        if (_isRampage)
+        {
+            RefreshNearestEnemies(dt);
+            direction = GetDirectionTo(_nearestEnemy);
+            if (_nearestEnemy is not null && direction.LengthSquared() > 0.0f)
+                FireAtEnemyWhenReady(_nearestEnemy);
+        }
+        else if (_isPiloted)
+        {
+            direction = GetPilotMovementDirection();
+            if (Input.IsActionJustPressed("jump") && IsOnFloor())
+                currentVelocity.Y = 4.5f;
+            if (Input.IsActionJustPressed("fire"))
+                FirePilotedWeapon();
+        }
+        else if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
+        {
+            UpdateAutonomousGambit(dt);
+            direction = GetAutonomousMovementDirection();
+        }
+        else
+        {
+            direction = Vector3.Zero;
+        }
+
         float moveSpeed = _isRampage ? RampageSpeed : Speed;
         currentVelocity.X = direction.X * moveSpeed;
         currentVelocity.Z = direction.Z * moveSpeed;
@@ -110,6 +199,91 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         }
     }
 
+    public void SetPilot(PlayerController pilot)
+    {
+        ArgumentNullException.ThrowIfNull(pilot);
+        if (!GodotObject.IsInstanceValid(pilot) || !pilot.IsInsideTree())
+            throw new ArgumentException("Pilot must be a live node in the scene tree.", nameof(pilot));
+        if (_pilot is not null && GodotObject.IsInstanceValid(_pilot) && _pilot != pilot)
+            throw new InvalidOperationException("A.E.G.I.S. is already assigned to a different pilot.");
+
+        _pilot = pilot;
+        _enemyRefreshRemaining = 0.0f;
+        _gambitRefreshRemaining = 0.0f;
+    }
+
+    public bool TryFusePilot(PlayerController pilot)
+    {
+        if (_isRampage || _isDefeated ||
+            (_pilot is not null && GodotObject.IsInstanceValid(_pilot) && _pilot != pilot) ||
+            !GodotObject.IsInstanceValid(pilot) ||
+            !pilot.IsInsideTree() || GlobalPosition.DistanceTo(pilot.GlobalPosition) > PilotFusionRange)
+        {
+            return false;
+        }
+
+        SetPilot(pilot);
+        _isPiloted = true;
+        _currentGambit = GambitAction.AegisHoldPosition;
+        pilot.EnterAegisFusion(this);
+        _camera.MakeCurrent();
+        return true;
+    }
+
+    public bool TryUnfusePilot()
+    {
+        if (!_isPiloted)
+            return false;
+
+        _isPiloted = false;
+        if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
+            _pilot.ExitAegisFusion(this, GlobalPosition, GlobalBasis);
+        if (GodotObject.IsInstanceValid(_camera))
+            _camera.Current = false;
+        _enemyRefreshRemaining = 0.0f;
+        _gambitRefreshRemaining = 0.0f;
+        return true;
+    }
+
+    public void DetachPilot(PlayerController pilot)
+    {
+        if (_pilot != pilot)
+            return;
+
+        if (_isPiloted)
+            TryUnfusePilot();
+        _pilot = null;
+    }
+
+    public void CommandRegroup()
+    {
+        if (_isPiloted || _isRampage || _pilot is null || !GodotObject.IsInstanceValid(_pilot))
+            return;
+
+        _currentGambit = GambitAction.AegisRegroup;
+        _gambitRefreshRemaining = 0.0f;
+    }
+
+    public bool CanExecuteGambitAction(GambitAction action) =>
+        !_isPiloted &&
+        !_isRampage &&
+        _pilot is not null &&
+        GodotObject.IsInstanceValid(_pilot) &&
+        action is GambitAction.AegisRegroup or
+            GambitAction.AegisDefendPilot or
+            GambitAction.AegisEngageThreat or
+            GambitAction.AegisFollowPilot or
+            GambitAction.AegisHoldPosition;
+
+    public bool TryExecuteGambitAction(GambitAction action)
+    {
+        if (!CanExecuteGambitAction(action))
+            return false;
+
+        _currentGambit = action;
+        return true;
+    }
+
     public void ApplyDamage(float amount)
     {
         if (!float.IsFinite(amount) || amount < 0.0f)
@@ -117,7 +291,8 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         if (_isRampage || _isDefeated || amount == 0.0f)
             return;
 
-        CurrentHp = Mathf.Max(0.0f, CurrentHp - amount);
+        float effectiveDamage = amount * 100.0f / (100.0f + _loadoutStats.ArmorRating);
+        CurrentHp = Mathf.Max(0.0f, CurrentHp - effectiveDamage);
         if (CurrentHp <= 0.0f)
         {
             _isDefeated = true;
@@ -131,6 +306,12 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         if (_isRampage)
             return;
 
+        if (_isPiloted)
+        {
+            TryUnfusePilot();
+            EmitSignal(SignalName.PilotEjected);
+        }
+
         _isRampage = true;
         _rampageTimeRemaining = RampageDurationSeconds;
         _rampageMaterial.SetShaderParameter("palette_mode", 1);
@@ -139,52 +320,282 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
 
     public void TakeDamage(float amount) => ApplyDamage(amount);
 
-    private Vector3 GetNearestEnemyDirection(float delta)
+    private void UpdateAutonomousGambit(float delta)
     {
-        _enemyRefreshRemaining -= delta;
-        if (_enemyRefreshRemaining <= 0.0f ||
-            (_nearestEnemy is not null && !GodotObject.IsInstanceValid(_nearestEnemy)))
-        {
-            RefreshNearestEnemy();
-            _enemyRefreshRemaining = EnemyRefreshIntervalSeconds;
-        }
+        RefreshNearestEnemies(delta);
 
-        if (_nearestEnemy is null)
+        _gambitRefreshRemaining -= delta;
+        if (_gambitRefreshRemaining > 0.0f)
+            return;
+
+        _gambitRefreshRemaining = 0.5f;
+        PlayerController pilot = _pilot
+            ?? throw new InvalidOperationException("A.E.G.I.S. autonomy requires an assigned pilot.");
+        AegisAutonomyTuning tuning = _coreSystem.AutonomyTuning;
+        float pilotDistance = GlobalPosition.DistanceTo(pilot.GlobalPosition);
+        bool pilotUnderAttack = _nearestEnemyToPilot is not null &&
+            _nearestEnemyToPilot.GlobalPosition.DistanceTo(pilot.GlobalPosition) <=
+            tuning.PilotProtectionRadius;
+        int nearbyEnemyCount = CountRelevantEnemies(tuning.EngageRange, tuning.PilotProtectionRadius);
+        float nearestEnemyDistance = _nearestEnemy is null
+            ? float.PositiveInfinity
+            : GlobalPosition.DistanceTo(_nearestEnemy.GlobalPosition);
+        GambitContext context = new(
+            1.0f,
+            nearestEnemyDistance,
+            nearbyEnemyCount,
+            false,
+            false,
+            false,
+            false,
+            false,
+            0)
+        {
+            NpcId = $"aegis:{GetInstanceId()}",
+            AllyUnderAttack = pilotUnderAttack,
+            PilotDistance = pilotDistance,
+            AegisHasPilot = true,
+            AegisNeedsRegroup = pilotDistance > tuning.RegroupDistance,
+            AegisEngageRange = tuning.EngageRange,
+            AegisFollowDistance = tuning.FollowDistance,
+            CorePriorityModifier = _coreSystem.GetGambitPriorityModifier
+        };
+        _gambitSystem.TryExecuteBestForNpc(this, in context, this, out _);
+    }
+
+    private Vector3 GetAutonomousMovementDirection()
+    {
+        if (_pilot is null || !GodotObject.IsInstanceValid(_pilot))
             return Vector3.Zero;
 
-        Vector3 direction = _nearestEnemy.GlobalPosition - GlobalPosition;
+        Vector3 targetPosition;
+        switch (_currentGambit)
+        {
+            case GambitAction.AegisRegroup:
+            case GambitAction.AegisFollowPilot:
+                targetPosition = _pilot.GlobalPosition;
+                break;
+            case GambitAction.AegisDefendPilot:
+                if (_nearestEnemyToPilot is null)
+                    return Vector3.Zero;
+                Vector3 threatDirection = _nearestEnemyToPilot.GlobalPosition - _pilot.GlobalPosition;
+                threatDirection.Y = 0.0f;
+                targetPosition = _pilot.GlobalPosition +
+                    (threatDirection.LengthSquared() > Mathf.Epsilon
+                        ? threatDirection.Normalized() * 2.8f
+                        : Vector3.Zero);
+                break;
+            case GambitAction.AegisEngageThreat:
+                if (_nearestEnemy is null)
+                    return Vector3.Zero;
+                targetPosition = _nearestEnemy.GlobalPosition;
+                break;
+            case GambitAction.AegisHoldPosition:
+            default:
+                return Vector3.Zero;
+        }
+
+        Vector3 direction = targetPosition - GlobalPosition;
+        direction.Y = 0.0f;
+        float distance = direction.Length();
+        if (_currentGambit is GambitAction.AegisFollowPilot or GambitAction.AegisRegroup)
+        {
+            float desiredDistance = _currentGambit == GambitAction.AegisRegroup
+                ? 3.5f
+                : _coreSystem.AutonomyTuning.FollowDistance;
+            if (distance <= desiredDistance)
+                return Vector3.Zero;
+        }
+        else if (_currentGambit == GambitAction.AegisDefendPilot && distance <= 1.2f)
+        {
+            return Vector3.Zero;
+        }
+        else if (_currentGambit == GambitAction.AegisEngageThreat)
+        {
+            if (distance <= 5.0f)
+            {
+                if (_nearestEnemy is not null)
+                    FireAtEnemyWhenReady(_nearestEnemy);
+                FaceDirection(_nearestEnemy is null ? Vector3.Zero : _nearestEnemy.GlobalPosition - GlobalPosition);
+                return Vector3.Zero;
+            }
+        }
+
+        if (direction.LengthSquared() <= Mathf.Epsilon)
+            return Vector3.Zero;
+        direction = direction.Normalized();
+        FaceDirection(direction);
+        if (_currentGambit == GambitAction.AegisDefendPilot && _nearestEnemyToPilot is not null)
+            FireAtEnemyWhenReady(_nearestEnemyToPilot);
+        return direction;
+    }
+
+    private Vector3 GetPilotMovementDirection()
+    {
+        Vector2 input = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        Vector3 direction = GlobalBasis * new Vector3(input.X, 0.0f, input.Y);
         direction.Y = 0.0f;
         if (direction.LengthSquared() <= Mathf.Epsilon)
             return Vector3.Zero;
 
         direction = direction.Normalized();
-        LookAt(GlobalPosition + direction, Vector3.Up);
+        FaceDirection(direction);
         return direction;
     }
 
-    private void RefreshNearestEnemy()
+    private void RefreshNearestEnemies(float delta)
     {
+        _enemyRefreshRemaining -= delta;
+        bool targetsAreValid =
+            (_nearestEnemy is null || GodotObject.IsInstanceValid(_nearestEnemy)) &&
+            (_nearestEnemyToPilot is null || GodotObject.IsInstanceValid(_nearestEnemyToPilot));
+        if (_enemyRefreshRemaining > 0.0f && targetsAreValid)
+            return;
+
+        _enemyRefreshRemaining = EnemyRefreshIntervalSeconds;
         _nearestEnemy = null;
+        _nearestEnemyToPilot = null;
         float nearestDistanceSquared = float.PositiveInfinity;
+        float nearestPilotDistanceSquared = float.PositiveInfinity;
+        Vector3 pilotPosition = _pilot is not null && GodotObject.IsInstanceValid(_pilot)
+            ? _pilot.GlobalPosition
+            : GlobalPosition;
+
         foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
         {
             if (node is not Node3D enemy || enemy == this ||
-                !GodotObject.IsInstanceValid(enemy))
+                !GodotObject.IsInstanceValid(enemy) || !enemy.IsInsideTree())
             {
                 continue;
             }
 
-            float distanceSquared = GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
-            if (distanceSquared < nearestDistanceSquared)
+            float aegisDistanceSquared = GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
+            if (aegisDistanceSquared < nearestDistanceSquared)
             {
+                nearestDistanceSquared = aegisDistanceSquared;
                 _nearestEnemy = enemy;
-                nearestDistanceSquared = distanceSquared;
+            }
+
+            float pilotDistanceSquared = pilotPosition.DistanceSquaredTo(enemy.GlobalPosition);
+            if (pilotDistanceSquared < nearestPilotDistanceSquared)
+            {
+                nearestPilotDistanceSquared = pilotDistanceSquared;
+                _nearestEnemyToPilot = enemy;
             }
         }
     }
 
+    private int CountRelevantEnemies(float engageRange, float pilotProtectionRadius)
+    {
+        if (_pilot is null || !GodotObject.IsInstanceValid(_pilot))
+            return 0;
+
+        int count = 0;
+        float engageRangeSquared = engageRange * engageRange;
+        float protectionRadiusSquared = pilotProtectionRadius * pilotProtectionRadius;
+        foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+        {
+            if (node is not Node3D enemy || enemy == this ||
+                !GodotObject.IsInstanceValid(enemy) || !enemy.IsInsideTree())
+            {
+                continue;
+            }
+
+            if (GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= engageRangeSquared ||
+                _pilot.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= protectionRadiusSquared)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private Vector3 GetDirectionTo(Node3D? target)
+    {
+        if (target is null || !GodotObject.IsInstanceValid(target))
+            return Vector3.Zero;
+
+        Vector3 direction = target.GlobalPosition - GlobalPosition;
+        direction.Y = 0.0f;
+        if (direction.LengthSquared() <= Mathf.Epsilon)
+            return Vector3.Zero;
+
+        direction = direction.Normalized();
+        FaceDirection(direction);
+        return direction;
+    }
+
+    private void FaceDirection(Vector3 direction)
+    {
+        direction.Y = 0.0f;
+        if (direction.LengthSquared() > Mathf.Epsilon)
+            LookAt(GlobalPosition + direction, Vector3.Up);
+    }
+
+    private void FirePilotedWeapon()
+    {
+        if (_weaponCooldownRemaining > 0.0f)
+            return;
+
+        Vector3 origin = _camera.GlobalPosition;
+        Vector3 destination = origin - _camera.GlobalBasis.Z * 80.0f;
+        var query = PhysicsRayQueryParameters3D.Create(origin, destination);
+        query.CollisionMask = CollisionMask;
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count == 0)
+        {
+            _weaponCooldownRemaining = _loadoutStats.WeaponCooldownSeconds;
+            return;
+        }
+
+        Node? target = hit["collider"].AsGodotObject() as Node;
+        if (target is not null)
+            ApplyWeaponDamage(target);
+    }
+
+    private void FireAtEnemyWhenReady(Node3D enemy)
+    {
+        if (_weaponCooldownRemaining > 0.0f ||
+            !GodotObject.IsInstanceValid(enemy) ||
+            GlobalPosition.DistanceTo(enemy.GlobalPosition) > 80.0f)
+        {
+            return;
+        }
+
+        ApplyWeaponDamage(enemy);
+    }
+
+    private void ApplyWeaponDamage(Node target)
+    {
+        Node? current = target;
+        while (current is not null)
+        {
+            if (current is IDamageReceiver receiver && current != this)
+            {
+                CoreProfileDefinition core = _coreSystem.CurrentProfile;
+                receiver.ApplyDamage(WeaponDamage * core.DamageMultiplier);
+                _weaponCooldownRemaining = _loadoutStats.WeaponCooldownSeconds;
+                return;
+            }
+
+            current = current.GetParent();
+        }
+
+        _weaponCooldownRemaining = _loadoutStats.WeaponCooldownSeconds;
+    }
+
     private void EjectPilot()
     {
+        if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
+        {
+            if (_isPiloted)
+                TryUnfusePilot();
+            QueueFree();
+            return;
+        }
+
         PackedScene pilotScene = PilotScene
             ?? throw new InvalidOperationException(
                 $"{nameof(PilotScene)} must be assigned before A.E.G.I.S. ejects its pilot.");
@@ -205,5 +616,18 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
         _isRampage = false;
         EmitSignal(SignalName.PilotEjected);
         QueueFree();
+    }
+
+    private void ValidateConfiguration()
+    {
+        if (!float.IsFinite(MaxHp) || MaxHp <= 0.0f)
+            throw new InvalidOperationException($"{nameof(MaxHp)} must be a finite positive value.");
+        if (!float.IsFinite(CurrentHp) || !float.IsFinite(Energy) || Energy < 0.0f)
+            throw new InvalidOperationException("A.E.G.I.S. health and energy must be finite and energy non-negative.");
+        if (!float.IsFinite(Speed) || Speed < 0.0f ||
+            !float.IsFinite(RampageSpeed) || RampageSpeed < 0.0f)
+        {
+            throw new InvalidOperationException("A.E.G.I.S. movement speeds must be finite and non-negative.");
+        }
     }
 }

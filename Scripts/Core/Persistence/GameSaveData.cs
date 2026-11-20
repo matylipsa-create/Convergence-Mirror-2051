@@ -11,7 +11,7 @@ public sealed class GameSaveData
 	public string Checksum { get; set; } = string.Empty;
 
 	public string PlayerName { get; set; } = "Operador";
-	public string AegisColor { get; set; } = "steel_blue";
+	public string AegisColor { get; set; } = "metal";
 	public string PilotStyle { get; set; } = "vanguard";
 	public int CompletedMissions { get; set; }
 

@@ -11,6 +11,9 @@ public partial class CharacterCreatorController : Control
 {
     private static readonly (string Label, string Value)[] AegisColors =
     {
+        ("Metal Gray", "metal"),
+        ("Gray", "gray"),
+        ("Flesh", "flesh"),
         ("Steel Blue", "steel_blue"),
         ("Tech Cyan", "tech_cyan"),
         ("Abyssal Red", "abyssal_red"),

@@ -16,6 +16,7 @@ public partial class OptionsController : Control
         ("Parry", "parry"),
         ("Crouch", "crouch"),
         ("Transform AEGIS", "transform"),
+        ("Deploy / fuse AEGIS", "aegis_sync"),
         ("Harpoon", "harpoon"),
         ("Harpoon mode", "harpoon_mode"),
         ("Spectrum visor", "spectrum_visor"),

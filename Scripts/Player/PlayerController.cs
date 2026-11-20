@@ -7,6 +7,7 @@ using ConquerOfDarkness;
 using ConquerOfDarkness.Equipment;
 using Convergence.Audio;
 using Convergence.Core;
+using Sinerys.Combat;
 using Sinerys.Visuals;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Systems;
@@ -139,6 +140,12 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public StringName TransformAction { get; set; } = "transform";
 
     [Export]
+    public StringName AegisSyncAction { get; set; } = "aegis_sync";
+
+    [Export]
+    public PackedScene? AegisScene { get; set; }
+
+    [Export]
     public StringName HarpoonAction { get; set; } = "harpoon";
 
     [Export]
@@ -187,6 +194,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _standingCameraHeight;
     private WeaponController? _weapon;
     private SymbiosisController? _symbiosisController;
+    private Node3D? _symbiosisVisual;
+    private AegisController? _aegisController;
+    private bool _isFusedWithAegis;
     private EliteColossus? _mountedElite;
     private float _hitTriggerCharge;
     private float _climbProgress;
@@ -400,10 +410,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
         if (!InputMap.HasAction(TransformAction) ||
             !InputMap.HasAction(HarpoonAction) ||
-            !InputMap.HasAction(HarpoonModeAction))
+            !InputMap.HasAction(HarpoonModeAction) ||
+            !InputMap.HasAction(AegisSyncAction))
         {
             throw new InvalidOperationException(
-                $"Player actions '{TransformAction}', '{HarpoonAction}', and '{HarpoonModeAction}' must be configured in the Input Map.");
+                $"Player actions '{TransformAction}', '{HarpoonAction}', '{HarpoonModeAction}', and '{AegisSyncAction}' must be configured in the Input Map.");
         }
         if (!float.IsFinite(HarpoonRange) || HarpoonRange <= 0.0f ||
             !float.IsFinite(HarpoonDamage) || HarpoonDamage < 0.0f ||
@@ -439,6 +450,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _tacticalCameraBaseVOffset = _tacticalCamera?.VOffset ?? 0.0f;
         _symbiosisController = GetNodeOrNull<SymbiosisController>("SymbiosisController")
             ?? throw new InvalidOperationException("Player requires a SymbiosisController child node.");
+        _symbiosisVisual = GetNodeOrNull<Node3D>("SymbiosisVisual");
         _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
         if (_collisionShape?.Shape is not CapsuleShape3D capsule)
             throw new InvalidOperationException(
@@ -511,6 +523,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _ExitTree()
     {
+        if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
+            _aegisController.DetachPilot(this);
         if (_weapon is not null && GodotObject.IsInstanceValid(_weapon))
             _weapon.Fired -= OnWeaponFired;
         Died -= OnPlayerDied;
@@ -1205,6 +1219,23 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(AegisSyncAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            ToggleAegisLink();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_isFusedWithAegis)
+        {
+            if (@event.IsActionPressed("pause"))
+                return;
+            if (@event is not InputEventMouseMotion)
+                GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
         {
             UseMedkit();
@@ -1407,6 +1438,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_isFusedWithAegis)
+            return;
+
         float deltaSeconds = (float)delta;
         if (_isUsingMedkit)
         {
@@ -1417,6 +1451,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
                 _lastDisplayedMedkitSeconds = displayedSeconds;
                 RefreshConsumableHud();
             }
+
             if (_medkitUseRemaining <= 0.0f && !_isCompletingMedkit)
             {
                 _isCompletingMedkit = true;
@@ -1572,6 +1607,113 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         }
         if (IsOnFloor())
             _coyoteTimeRemaining = Mathf.Max(0.0f, CoyoteTimeSeconds);
+    }
+
+    public void EnterAegisFusion(AegisController aegis)
+    {
+        ArgumentNullException.ThrowIfNull(aegis);
+        if (!GodotObject.IsInstanceValid(aegis) || !aegis.IsInsideTree() ||
+            (_aegisController is not null && _aegisController != aegis))
+        {
+            throw new InvalidOperationException("The pilot cannot fuse with this A.E.G.I.S. entity.");
+        }
+
+        _aegisController = aegis;
+        _isFusedWithAegis = true;
+        Velocity = Vector3.Zero;
+        if (_collisionShape is not null)
+            _collisionShape.Disabled = true;
+        if (_playerVisual is not null)
+            _playerVisual.Visible = false;
+        _mutationVisual?.SetThirdPersonVisible(false);
+        if (_symbiosisVisual is not null)
+            _symbiosisVisual.Visible = false;
+        if (_camera is not null)
+            _camera.Current = false;
+        if (_thirdPersonCamera is not null)
+            _thirdPersonCamera.Current = false;
+        if (_tacticalCamera is not null)
+            _tacticalCamera.Current = false;
+        SetPhysicsProcess(false);
+    }
+
+    public void ExitAegisFusion(AegisController aegis, Vector3 position, Basis basis)
+    {
+        if (!_isFusedWithAegis || _aegisController != aegis)
+            return;
+
+        GlobalPosition = position + basis.Z * 2.2f + Vector3.Up * 0.2f;
+        GlobalRotation = new Vector3(GlobalRotation.X, aegis.GlobalRotation.Y, GlobalRotation.Z);
+        Velocity = Vector3.Zero;
+        _isFusedWithAegis = false;
+        _aegisController = aegis;
+        if (_collisionShape is not null)
+            _collisionShape.Disabled = false;
+        _mutationVisual?.SetThirdPersonVisible(_cameraMode != CameraMode.FirstPerson);
+        if (_symbiosisVisual is not null && _symbiosisController is not null)
+            _symbiosisVisual.Visible =
+                _symbiosisController.CurrentState != FormState.PilotHuman;
+        SetPhysicsProcess(true);
+        SetCameraMode(_cameraMode);
+    }
+
+    public void OnAegisRemoved(AegisController aegis)
+    {
+        if (_aegisController != aegis)
+            return;
+
+        if (_isFusedWithAegis)
+            ExitAegisFusion(aegis, aegis.GlobalPosition, aegis.GlobalBasis);
+        _aegisController = null;
+    }
+
+    private void ToggleAegisLink()
+    {
+        if (_isFusedWithAegis)
+        {
+            if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
+                _aegisController.TryUnfusePilot();
+            return;
+        }
+
+        if (_aegisController is null || !GodotObject.IsInstanceValid(_aegisController))
+        {
+            DeployAegis();
+            return;
+        }
+
+        if (GlobalPosition.DistanceTo(_aegisController.GlobalPosition) <= 4.5f)
+        {
+            if (!_aegisController.TryFusePilot(this))
+                GD.PushWarning("[A.E.G.I.S.] Fusion is unavailable while the frame is damaged or rampaging.");
+            return;
+        }
+
+        _aegisController.CommandRegroup();
+        GD.Print("[A.E.G.I.S.] Core gambit: regroup before fusion.");
+    }
+
+    private void DeployAegis()
+    {
+        PackedScene scene = AegisScene
+            ?? throw new InvalidOperationException(
+                $"{nameof(AegisScene)} must be assigned in Player.tscn before deployment.");
+        Node parent = GetParent()
+            ?? throw new InvalidOperationException("The pilot must have a scene parent to deploy A.E.G.I.S.");
+        Node instance = scene.Instantiate();
+        if (instance is not AegisController aegis)
+        {
+            instance.Free();
+            throw new InvalidOperationException($"{nameof(AegisScene)} must instantiate an AegisController.");
+        }
+
+        aegis.Name = $"Aegis_{GetInstanceId()}";
+        parent.AddChild(aegis);
+        aegis.GlobalTransform = GlobalTransform;
+        aegis.GlobalPosition += GlobalBasis.X * 2.8f;
+        aegis.SetPilot(this);
+        _aegisController = aegis;
+        GD.Print("[A.E.G.I.S.] Deployed as an independent companion. Press Z nearby to fuse.");
     }
 
     private void SetCameraMode(CameraMode mode)

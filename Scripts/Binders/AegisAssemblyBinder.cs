@@ -118,7 +118,10 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                     $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
             }
 
-            string materialColorKey = string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase)
+            bool usesAegisPaint =
+                string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
+            string materialColorKey = usesAegisPaint
                 ? selectedColorKey
                 : colorKey;
             if (!palette.Palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
@@ -140,7 +143,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             _generatedParts.Add(meshInstance);
         }
 
-        AddLoadoutVisuals(progress, baseMaterial, palette.Palette);
+        AddLoadoutVisuals(progress, baseMaterial, palette.Palette, selectedColorKey);
         _initialized = true;
         IsActive = false;
         GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
@@ -173,13 +176,31 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private void AddLoadoutVisuals(
         PlayerProgressData progress,
         ShaderMaterial baseMaterial,
-        Dictionary<string, string?> palette)
+        Dictionary<string, string?> palette,
+        string selectedColorKey)
     {
-        foreach ((AegisCustomizationSlot slot, string pieceId) in progress.EquippedAegisPieces)
+        Dictionary<AegisCustomizationSlot, string> effectiveLoadout =
+            AegisCustomizationManager.GetEffectiveLoadout(
+                progress.EquippedAegisPieces,
+                progress.AegisArchetype);
+        foreach ((AegisCustomizationSlot slot, string pieceId) in effectiveLoadout)
         {
-            string colorKey = GetLoadoutColorKey(slot, pieceId);
+            AegisPieceDefinition definition = AegisCustomizationManager.GetPieceDefinition(pieceId);
+            string colorKey = GetLoadoutColorKey(pieceId);
             if (!palette.TryGetValue(colorKey, out string? colorHex) || string.IsNullOrWhiteSpace(colorHex))
                 throw new InvalidDataException($"A.E.G.I.S. palette is missing loadout color '{colorKey}'.");
+            bool usesAegisPaint =
+                string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
+            string materialColorKey = usesAegisPaint
+                ? selectedColorKey
+                : colorKey;
+            if (!palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
+                string.IsNullOrWhiteSpace(materialColorHex))
+            {
+                throw new InvalidDataException(
+                    $"A.E.G.I.S. loadout piece '{pieceId}' resolves to unknown palette color '{materialColorKey}'.");
+            }
 
             Mesh mesh;
             Vector3 position;
@@ -202,7 +223,14 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                     position = new Vector3(0.0f, 1.2f, -0.31f);
                     break;
                 case AegisCustomizationSlot.Weapon:
-                    mesh = new BoxMesh { Size = new Vector3(0.18f, 0.16f, 0.72f) };
+                    Vector3 weaponSize = definition.WeightClass switch
+                    {
+                        AegisWeightClass.Light => new Vector3(0.12f, 0.12f, 0.46f),
+                        AegisWeightClass.Medium => new Vector3(0.18f, 0.16f, 0.72f),
+                        AegisWeightClass.Heavy => new Vector3(0.28f, 0.24f, 0.92f),
+                        _ => throw new ArgumentOutOfRangeException(nameof(definition.WeightClass))
+                    };
+                    mesh = new BoxMesh { Size = weaponSize };
                     position = new Vector3(0.58f, 0.99f, -0.43f);
                     break;
                 case AegisCustomizationSlot.Shield:
@@ -219,6 +247,28 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                     };
                     position = new Vector3(0.0f, 1.84f, 0.0f);
                     break;
+                case AegisCustomizationSlot.Frame:
+                    Vector3 frameSize = definition.WeightClass switch
+                    {
+                        AegisWeightClass.Light => new Vector3(0.54f, 0.72f, 0.3f),
+                        AegisWeightClass.Medium => new Vector3(0.68f, 0.82f, 0.38f),
+                        AegisWeightClass.Heavy => new Vector3(0.82f, 0.94f, 0.46f),
+                        _ => throw new ArgumentOutOfRangeException(nameof(definition.WeightClass))
+                    };
+                    mesh = new BoxMesh { Size = frameSize };
+                    position = new Vector3(0.0f, 1.12f, 0.08f);
+                    break;
+                case AegisCustomizationSlot.ArmorPlate:
+                    Vector3 plateSize = definition.WeightClass switch
+                    {
+                        AegisWeightClass.Light => new Vector3(0.48f, 0.42f, 0.08f),
+                        AegisWeightClass.Medium => new Vector3(0.58f, 0.52f, 0.12f),
+                        AegisWeightClass.Heavy => new Vector3(0.68f, 0.62f, 0.16f),
+                        _ => throw new ArgumentOutOfRangeException(nameof(definition.WeightClass))
+                    };
+                    mesh = new BoxMesh { Size = plateSize };
+                    position = new Vector3(0.0f, 1.13f, -0.25f);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(slot), slot, "Unknown A.E.G.I.S. slot.");
             }
@@ -228,7 +278,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                 Name = $"Loadout_{slot}_{pieceId}",
                 Mesh = mesh,
                 Position = position,
-                MaterialOverride = GetMaterial(baseMaterial, colorKey, colorHex)
+                MaterialOverride = GetMaterial(baseMaterial, materialColorKey, materialColorHex)
             };
             AddChild(loadoutPart);
             _generatedParts.Add(loadoutPart);
@@ -247,28 +297,8 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         }
     }
 
-    private static string GetLoadoutColorKey(AegisCustomizationSlot slot, string pieceId)
-    {
-        if (slot == AegisCustomizationSlot.Core)
-            return "tech_cyan";
-
-        string prefix = pieceId.Split('_', 2)[0];
-        return prefix switch
-        {
-            "nightmare" or "reaper" => "abyssal_red",
-            "breeders" or "darkaeon" => "golden_accent",
-            "reverso" => "tech_cyan",
-            "omnios" => "base",
-            _ => slot switch
-            {
-                AegisCustomizationSlot.Arms or AegisCustomizationSlot.Shield => "steel_blue",
-                AegisCustomizationSlot.Torso or AegisCustomizationSlot.Unleashed => "golden_accent",
-                AegisCustomizationSlot.Legs => "ink",
-                AegisCustomizationSlot.Weapon => "abyssal_red",
-                _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "Unknown A.E.G.I.S. slot.")
-            }
-        };
-    }
+    private static string GetLoadoutColorKey(string pieceId) =>
+        AegisCustomizationManager.GetPieceDefinition(pieceId).PaletteColor;
 
     private ShaderMaterial GetMaterial(ShaderMaterial baseMaterial, string colorKey, string colorHex)
     {

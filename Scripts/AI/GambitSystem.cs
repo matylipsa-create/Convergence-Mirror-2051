@@ -16,7 +16,12 @@ public enum GambitAction
     EscortVip,
     SabotageObjective,
     CloseStarGate,
-    DefendAlly
+    DefendAlly,
+    AegisRegroup,
+    AegisDefendPilot,
+    AegisEngageThreat,
+    AegisFollowPilot,
+    AegisHoldPosition
 }
 
 public readonly record struct GambitContext(
@@ -34,6 +39,12 @@ public readonly record struct GambitContext(
     public float MemoryPriorityModifier { get; init; }
     public MemoryComponent? Memory { get; init; }
     public bool AllyUnderAttack { get; init; }
+    public float PilotDistance { get; init; }
+    public bool AegisHasPilot { get; init; }
+    public bool AegisNeedsRegroup { get; init; }
+    public float AegisEngageRange { get; init; } = 20.0f;
+    public float AegisFollowDistance { get; init; } = 5.0f;
+    public Func<GambitAction, float>? CorePriorityModifier { get; init; }
 }
 
 public readonly record struct GambitDecision(
@@ -93,7 +104,20 @@ public partial class GambitSystem : Node
         new("gambit_sabotage", GambitAction.SabotageObjective, 3, 5.0f,
             context => context.SabotageTargetAvailable),
         new("gambit_close_star_gate", GambitAction.CloseStarGate, 2, 5.0f,
-            context => context.OpenStarGateCount > 0)
+            context => context.OpenStarGateCount > 0),
+        new("core_gambit_regroup", GambitAction.AegisRegroup, 9, 0.6f,
+            context => context.AegisHasPilot && context.AegisNeedsRegroup),
+        new("core_gambit_defend_pilot", GambitAction.AegisDefendPilot, 10, 0.7f,
+            context => context.AegisHasPilot && context.AllyUnderAttack && context.NearbyEnemyCount > 0),
+        new("core_gambit_engage_threat", GambitAction.AegisEngageThreat, 7, 0.8f,
+            context => context.AegisHasPilot &&
+                context.NearbyEnemyCount > 0 &&
+                context.NearestEnemyDistance <= context.AegisEngageRange),
+        new("core_gambit_follow_pilot", GambitAction.AegisFollowPilot, 4, 0.5f,
+            context => context.AegisHasPilot && context.PilotDistance > context.AegisFollowDistance),
+        new("core_gambit_hold_position", GambitAction.AegisHoldPosition, 1, 1.0f,
+            context => context.AegisHasPilot && context.NearbyEnemyCount == 0 &&
+                context.PilotDistance <= context.AegisFollowDistance)
     };
 
     private readonly Dictionary<string, ulong> _lastEvaluationUsec = new(StringComparer.Ordinal);
@@ -254,7 +278,8 @@ public partial class GambitSystem : Node
 
             float memoryModifier = context.Memory?.GetPriorityModifier(rule.Action) ?? 0.0f;
             float score = Mathf.Clamp(
-                rule.Priority + context.MemoryPriorityModifier + memoryModifier,
+                rule.Priority + context.MemoryPriorityModifier + memoryModifier +
+                (context.CorePriorityModifier?.Invoke(rule.Action) ?? 0.0f),
                 1.0f,
                 10.0f);
             string key = ActionKey(npcId, rule.Action);
