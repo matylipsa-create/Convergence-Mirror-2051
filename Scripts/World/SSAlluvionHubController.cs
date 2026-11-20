@@ -28,8 +28,6 @@ namespace Convergence.World
         private BountyManager? _bountyManager;
         private VBoxContainer? _bountyList;
         private Label? _bountyStatus;
-        private Label? _breachStatus;
-        private BreachEventManager? _breachEventManager;
         private CanvasLayer? _hubInterface;
         private ShopUI? _shopUi;
         private Label? _moduleTitle;
@@ -46,10 +44,6 @@ namespace Convergence.World
             _bountyManager.BountyChanged += OnBountyChanged;
             RefreshBountyBoard();
             RefreshMissionSelector();
-            _breachEventManager = GetNodeOrNull<BreachEventManager>("BreachEventManager")
-                ?? throw new InvalidOperationException("Hub requires a BreachEventManager child.");
-            _breachEventManager.StatusChanged += OnBreachStatusChanged;
-            OnBreachStatusChanged(_breachEventManager.StatusText);
             UiNavigation.ConfigureAllButtons(GetNode<CanvasLayer>("HubInterface"));
             GD.Print("[SS Alluvion] Hub inicializado. Bienvenido a bordo, Portador.");
         }
@@ -58,8 +52,6 @@ namespace Convergence.World
         {
             if (_bountyManager is not null && GodotObject.IsInstanceValid(_bountyManager))
                 _bountyManager.BountyChanged -= OnBountyChanged;
-            if (_breachEventManager is not null && GodotObject.IsInstanceValid(_breachEventManager))
-                _breachEventManager.StatusChanged -= OnBreachStatusChanged;
             if (_shopUi is not null && GodotObject.IsInstanceValid(_shopUi))
                 _shopUi.Closed -= OnShopClosed;
         }
@@ -182,12 +174,6 @@ namespace Convergence.World
             };
             layout.AddChild(_moduleTitle);
 
-            _breachStatus = new Label
-            {
-                Text = "BREACH // Loading event clock...",
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            };
-            layout.AddChild(_breachStatus);
             layout.AddChild(new Label { Text = "DAILY CONTRACTS" });
             _bountyStatus = new Label { Text = "Loading contracts..." };
             layout.AddChild(_bountyStatus);
@@ -266,12 +252,6 @@ namespace Convergence.World
             _shopUi = null;
             if (_hubInterface is not null && GodotObject.IsInstanceValid(_hubInterface))
                 UiNavigation.ConfigureAllButtons(_hubInterface);
-        }
-
-        private void OnBreachStatusChanged(string status)
-        {
-            if (_breachStatus is not null)
-                _breachStatus.Text = status;
         }
 
         private void OnBountyChanged(string bountyId, int progress, bool accepted, bool completed)

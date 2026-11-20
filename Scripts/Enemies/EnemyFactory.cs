@@ -164,6 +164,19 @@ public sealed class EnemyFactory : IDisposable
         return _catalog.TryGetValue(enemyId, out EnemyData? data) ? data : null;
     }
 
+    public void Preload(string enemyId)
+    {
+        EnemyData data = GetData(enemyId)
+            ?? throw new KeyNotFoundException($"Enemy profile '{enemyId}' is not present in the catalog.");
+        if (_sceneCache.ContainsKey(data.ModelPath))
+            return;
+
+        PackedScene scene = ResourceLoader.Load<PackedScene>(data.ModelPath)
+            ?? throw new InvalidDataException(
+                $"Enemy scene for '{data.Id}' could not be loaded from '{data.ModelPath}'.");
+        _sceneCache.Add(data.ModelPath, scene);
+    }
+
     public EnemyController? Create(string enemyId)
     {
         EnemyData? data = GetData(enemyId);

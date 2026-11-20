@@ -11,10 +11,24 @@ namespace Sinerys.Vision.Combat
 
         private List<Node3D> _activePortals = new();
         private float _spawnCheckTimer = 0f;
+        private SphereMesh _portalMesh = null!;
+        private StandardMaterial3D _portalMaterial = null!;
         private const float SpawnCheckInterval = 0.5f;
 
         public override void _Ready()
         {
+            _portalMesh = new SphereMesh
+            {
+                Radius = PortalRadius,
+                Height = PortalRadius * 2
+            };
+            _portalMaterial = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.5f, 0.2f, 0.8f, 0.6f),
+                EmissionEnabled = true,
+                Emission = new Color(0.6f, 0.3f, 0.9f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+            };
             GD.Print("[PortalSpawner] Ready — Serious Sam-style portal system.");
         }
 
@@ -41,26 +55,11 @@ namespace Sinerys.Vision.Combat
             AddChild(portal);
             _activePortals.Add(portal);
 
-            var mesh = new MeshInstance3D();
-            var sphere = new SphereMesh { Radius = PortalRadius, Height = PortalRadius * 2 };
-            mesh.Mesh = sphere;
-            var mat = new StandardMaterial3D
+            portal.AddChild(new MeshInstance3D
             {
-                AlbedoColor = new Color(0.5f, 0.2f, 0.8f, 0.6f),
-                EmissionEnabled = true,
-                Emission = new Color(0.6f, 0.3f, 0.9f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha
-            };
-            mesh.MaterialOverride = mat;
-            portal.AddChild(mesh);
-
-            var light = new OmniLight3D
-            {
-                LightColor = new Color(0.6f, 0.3f, 0.9f),
-                OmniRange = 8.0f,
-                LightEnergy = 2.0f
-            };
-            portal.AddChild(light);
+                Mesh = _portalMesh,
+                MaterialOverride = _portalMaterial
+            });
 
             GD.Print($"[PortalSpawner] Portal spawned at {pos}");
 

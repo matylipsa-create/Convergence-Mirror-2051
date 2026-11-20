@@ -16,6 +16,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MeshInstance3D> _generatedParts = new();
     private bool _initialized;
+    private Node3D? _visibilitySource;
 
     [Export]
     public string ShapesCatalogPath { get; set; } = "res://Data/Aegis/shapes_catalog.json";
@@ -29,14 +30,42 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public override void _Ready()
     {
-        AIOrchestrator orchestrator = AIOrchestrator.Instance
-            ?? throw new InvalidOperationException("AegisAssemblyBinder requires the AIOrchestrator autoload.");
-        orchestrator.RegisterAgent(this);
+        if (IsVisibleInTree())
+        {
+            RegisterWithOrchestrator();
+        }
+        else
+        {
+            VisibilityChanged += OnVisibilityChanged;
+            _visibilitySource = GetParent<Node3D>();
+            if (_visibilitySource is not null)
+                _visibilitySource.VisibilityChanged += OnVisibilityChanged;
+        }
     }
 
     public override void _ExitTree()
     {
+        VisibilityChanged -= OnVisibilityChanged;
+        if (_visibilitySource is not null && GodotObject.IsInstanceValid(_visibilitySource))
+            _visibilitySource.VisibilityChanged -= OnVisibilityChanged;
+        _visibilitySource = null;
         AIOrchestrator.Instance?.UnregisterAgent(this);
+    }
+
+    private void OnVisibilityChanged()
+    {
+        if (!IsVisibleInTree())
+            return;
+
+        VisibilityChanged -= OnVisibilityChanged;
+        RegisterWithOrchestrator();
+    }
+
+    private void RegisterWithOrchestrator()
+    {
+        AIOrchestrator orchestrator = AIOrchestrator.Instance
+            ?? throw new InvalidOperationException("AegisAssemblyBinder requires the AIOrchestrator autoload.");
+        orchestrator.RegisterAgent(this);
     }
 
     public void InitializeSynapse()

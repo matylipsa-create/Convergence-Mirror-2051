@@ -34,6 +34,7 @@ namespace Sinerys.Vision.Combat
     {
         private static CombatManager? _instance;
         private GlobalManager? _globalManager;
+        private readonly ConquerOfDarkness.EnemyFactory _enemyFactory = new();
         public static CombatManager Instance =>
             _instance is { } instance && GodotObject.IsInstanceValid(instance)
                 ? instance
@@ -110,6 +111,7 @@ namespace Sinerys.Vision.Combat
         {
             if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
                 _globalManager.StateChanged -= OnStateChanged;
+            _enemyFactory.Dispose();
             if (_instance == this)
                 _instance = null;
         }
@@ -126,6 +128,9 @@ namespace Sinerys.Vision.Combat
         {
             var mission = JSONSyncManager.Instance?.GetMission(missionIndex);
             if (mission == null) return;
+            if (!string.IsNullOrEmpty(mission.BossId) &&
+                mission.BossId.StartsWith("boss_", StringComparison.OrdinalIgnoreCase))
+                _enemyFactory.Preload(mission.BossId);
 
             TotalWaves = mission.WaveCount;
             int difficulty = GlobalManager.Instance.CampaignDifficulty;
@@ -294,8 +299,7 @@ namespace Sinerys.Vision.Combat
         {
             Node sceneRoot = GetTree().CurrentScene
                 ?? throw new InvalidOperationException("A campaign boss requires an active mission scene.");
-            using var enemyFactory = new ConquerOfDarkness.EnemyFactory();
-            ConquerOfDarkness.EnemyController boss = enemyFactory.Create(bossId)
+            ConquerOfDarkness.EnemyController boss = _enemyFactory.Create(bossId)
                 ?? throw new InvalidOperationException(
                     $"Campaign boss profile '{bossId}' could not be instantiated.");
 
