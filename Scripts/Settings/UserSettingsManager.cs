@@ -39,7 +39,13 @@ public partial class UserSettingsManager : Node
         ["interact"] = Key.E,
         ["pause"] = Key.Escape,
         ["open_gallery"] = Key.G,
-        ["dodge"] = Key.Shift
+        ["dodge"] = Key.Shift,
+        ["camera_cycle"] = Key.V,
+        ["tactical_camera"] = Key.C,
+        ["medkit"] = Key.H,
+        ["armor_patch"] = Key.J,
+        ["tactical_lidar"] = Key.L,
+        ["shelter_menu"] = Key.Tab
     };
 
     private readonly Dictionary<string, float> _busVolumesDb = new(StringComparer.OrdinalIgnoreCase)

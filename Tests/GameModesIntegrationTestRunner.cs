@@ -1,6 +1,7 @@
 using System;
 using ConquerOfDarkness.Core;
 using Godot;
+using Sinerys.Systems;
 using Sinerys.Vision.Modes.Horde;
 using Sinerys.Vision.Modes.PvPvE;
 
@@ -24,6 +25,7 @@ public partial class GameModesIntegrationTestRunner : Node
 
         RunTest("Horde manager forwards wave events", TestHordeEvents);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
+        RunTest("Tactical commands use shared gameplay actions", TestSharedGameplayActions);
 
         await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
         RestoreUserFile(savePath, hadSavedGame, savedGame);
@@ -161,6 +163,38 @@ public partial class GameModesIntegrationTestRunner : Node
             eventBus.OnPvPvETeamEliminated -= OnTeamEliminated;
             eventBus.OnPvPvEMatchWon -= OnMatchWon;
         }
+    }
+
+    private void TestSharedGameplayActions()
+    {
+        var inputManager = new InputManager();
+        AddChild(inputManager);
+        string? command = null;
+        inputManager.TacticalCommandIssued += value => command = value;
+
+        inputManager._Input(new InputEventAction { Action = "attack", Pressed = true });
+        Assert(command == "Atacar", "Attack did not use the shared attack action.");
+        inputManager._Input(new InputEventAction { Action = "parry", Pressed = true });
+        Assert(command == "Defensa", "Defense did not use the shared parry action.");
+        inputManager._Input(new InputEventAction { Action = "medkit", Pressed = true });
+        Assert(command == "Curar", "Healing did not use the shared medkit action.");
+        inputManager._Input(new InputEventAction { Action = "interact", Pressed = true });
+        Assert(command == "Items", "Items did not use the shared interaction action.");
+
+        Assert(HasLeftMouseBinding("fire") && HasLeftMouseBinding("attack"),
+            "The firing and attack actions must share the left mouse button.");
+        inputManager.Free();
+    }
+
+    private static bool HasLeftMouseBinding(string action)
+    {
+        foreach (InputEvent inputEvent in InputMap.ActionGetEvents(action))
+        {
+            if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left })
+                return true;
+        }
+
+        return false;
     }
 
     private void RunTest(string name, Action test)

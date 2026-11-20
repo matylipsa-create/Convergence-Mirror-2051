@@ -64,8 +64,7 @@ public partial class ShootingGalleryController : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_roundFinished ||
-            @event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        if (_roundFinished || !@event.IsActionPressed("fire"))
         {
             return;
         }
@@ -135,7 +134,8 @@ public partial class ShootingGalleryController : Control
         _restartButton.Pressed += () => StartRound(_roundDuration);
         titleRow.AddChild(_restartButton);
         _focusButtons.Add(_restartButton);
-        var returnButton = new Button { Text = "RETURN  [G]" };
+        Key returnKey = UserSettingsManager.Instance.GetKeyBinding("open_gallery");
+        var returnButton = new Button { Text = $"RETURN  [{returnKey}]" };
         returnButton.Pressed += GlobalManager.Instance.OpenShootingGallery;
         titleRow.AddChild(returnButton);
         _focusButtons.Add(returnButton);

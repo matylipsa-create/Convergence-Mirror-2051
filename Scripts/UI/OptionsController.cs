@@ -24,7 +24,13 @@ public partial class OptionsController : Control
         ("Interact", "interact"),
         ("Pause", "pause"),
         ("Shooting gallery", "open_gallery"),
-        ("Dodge", "dodge")
+        ("Dodge", "dodge"),
+        ("Cycle camera", "camera_cycle"),
+        ("Tactical camera", "tactical_camera"),
+        ("Use medkit", "medkit"),
+        ("Use armor patch", "armor_patch"),
+        ("Tactical lidar", "tactical_lidar"),
+        ("Shelter panel", "shelter_menu")
     };
 
     [Signal]

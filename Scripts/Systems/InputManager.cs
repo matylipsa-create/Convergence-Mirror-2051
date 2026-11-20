@@ -26,13 +26,17 @@ namespace Sinerys.Systems
 				}
 			}
 
-			if (@event is InputEventKey key && key.Pressed && !key.Echo)
-			{
-				if (key.Keycode == Key.Q) EmitSignal(SignalName.TacticalCommandIssued, "Atacar");
-				if (key.Keycode == Key.E) EmitSignal(SignalName.TacticalCommandIssued, "Defensa");
-				if (key.Keycode == Key.R) EmitSignal(SignalName.TacticalCommandIssued, "Curar");
-				if (key.Keycode == Key.F) EmitSignal(SignalName.TacticalCommandIssued, "Items");
-			}
+			if (@event is InputEventKey { Echo: true })
+				return;
+
+			if (@event.IsActionPressed("attack"))
+				EmitSignal(SignalName.TacticalCommandIssued, "Atacar");
+			else if (@event.IsActionPressed("parry"))
+				EmitSignal(SignalName.TacticalCommandIssued, "Defensa");
+			else if (@event.IsActionPressed("medkit"))
+				EmitSignal(SignalName.TacticalCommandIssued, "Curar");
+			else if (@event.IsActionPressed("interact"))
+				EmitSignal(SignalName.TacticalCommandIssued, "Items");
 		}
 
 		private void CheckRadial(Vector2 end)

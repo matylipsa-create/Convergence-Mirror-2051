@@ -230,19 +230,19 @@ horizontal_alignment = 1
 [node name="MedkitButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
 custom_minimum_size = Vector2(164, 36)
 layout_mode = 2
-text = "MEDKIT [H]"
+text = "MEDKIT"
 
 [node name="ConsumablesValue" type="Label" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
 custom_minimum_size = Vector2(164, 28)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.58, 1)
 theme_override_font_sizes/font_size = 10
-text = "MEDKIT 0/3  [H]\nARMOR 0/2  [J]"
+text = "MEDKIT 0/3\nARMOR 0/2"
 
 [node name="ArmorPatchButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
 custom_minimum_size = Vector2(164, 36)
 layout_mode = 2
-text = "ARMOR 0 [J]"
+text = "ARMOR 0"
 
 [node name="MantisButton" type="Button" parent="Overlay/BottomRight_Corner/AmmoAndItemsPanel"]
 custom_minimum_size = Vector2(164, 36)

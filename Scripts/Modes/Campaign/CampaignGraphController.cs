@@ -34,6 +34,7 @@ public partial class CampaignGraphController : Node3D
     private Node3D? _nodesContainer;
     private Label? _statusLabel;
     private CampaignManager? _campaignManager;
+    private UserSettingsManager? _userSettings;
     private DataMasterLoader? _dataMaster;
     private SpecializedGameData? _specializedData;
     private TacticalRadarMapUI? _tacticalRadar;
@@ -53,6 +54,8 @@ public partial class CampaignGraphController : Node3D
     public override void _Ready()
     {
         UiNavigation.EnsureGamepadNavigationActions();
+        _userSettings = GetTree().Root.GetNodeOrNull<UserSettingsManager>("/root/UserSettingsManager")
+            ?? throw new InvalidOperationException("UserSettingsManager autoload is unavailable.");
         _campaignManager = CampaignManager.Instance;
         if (_campaignManager is null)
             throw new InvalidOperationException("Campaign graph requires the existing CampaignManager.");
@@ -113,11 +116,18 @@ public partial class CampaignGraphController : Node3D
 
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("ui_left") || Input.IsActionJustPressed("ui_up"))
+        if (Input.IsActionJustPressed("move_left") ||
+            Input.IsActionJustPressed("move_forward") ||
+            Input.IsActionJustPressed("ui_left") ||
+            Input.IsActionJustPressed("ui_up"))
             MoveNodeFocus(-1);
-        else if (Input.IsActionJustPressed("ui_right") || Input.IsActionJustPressed("ui_down"))
+        else if (Input.IsActionJustPressed("move_right") ||
+                 Input.IsActionJustPressed("move_back") ||
+                 Input.IsActionJustPressed("ui_right") ||
+                 Input.IsActionJustPressed("ui_down"))
             MoveNodeFocus(1);
-        else if (Input.IsActionJustPressed("ui_accept"))
+        else if (Input.IsActionJustPressed("interact") ||
+                 Input.IsActionJustPressed("ui_accept"))
             SelectNode(_focusedNodeId);
     }
 
@@ -176,12 +186,16 @@ public partial class CampaignGraphController : Node3D
             string availability = focusedNode.IsCompleted
                 ? "COMPLETED"
                 : focusedNode.IsUnlocked ? "READY" : "LOCKED";
+            UserSettingsManager settings = _userSettings
+                ?? throw new InvalidOperationException("Campaign controls are not initialized.");
             _statusLabel.Text =
                 $"{focusedNode.Name.ToUpperInvariant()}  [{availability}]\n" +
                 $"BIOME: {focusedNode.BiomeId}\n" +
                 $"MECHANIC PROFILE: {focusedNode.BossMechanic}\n" +
                 $"{completedCount}/{nodes.Count} bosses complete\n" +
-                "Arrows / D-Pad: navigate   Enter / A: select";
+                $"Move [{settings.GetKeyBinding("move_forward")}/{settings.GetKeyBinding("move_left")}/" +
+                $"{settings.GetKeyBinding("move_back")}/{settings.GetKeyBinding("move_right")}] / Arrows / D-Pad: navigate   " +
+                $"[{settings.GetKeyBinding("interact")}] / Enter / A: select";
         }
         _tacticalRadar?.Refresh(GetOperatorMentalStability());
     }

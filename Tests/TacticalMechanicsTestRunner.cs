@@ -200,7 +200,8 @@ public partial class TacticalMechanicsTestRunner : Node
         {
             "move_forward", "move_back", "move_left", "move_right", "jump", "parry", "crouch",
             "transform", "aegis_sync", "harpoon", "harpoon_mode", "spectrum_visor", "cycle_mutagen",
-            "interact", "pause", "open_gallery", "dodge"
+            "interact", "pause", "open_gallery", "dodge", "camera_cycle", "tactical_camera",
+            "medkit", "armor_patch", "tactical_lidar", "shelter_menu"
         };
         var boundKeys = new HashSet<Key>();
         foreach (string action in actions)

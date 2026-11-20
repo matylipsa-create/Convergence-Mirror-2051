@@ -230,17 +230,21 @@ public partial class HUDLayer : CanvasLayer
 
         if (_consumablesLabel is not null)
         {
+            UserSettingsManager settings = UserSettingsManager.Instance;
             string medkitStatus = medkitUseSeconds > 0
                 ? $"USING MEDKIT {medkitUseSeconds}s"
-                : $"MEDKIT {medkits}/{PlayerController.MaxMedkits}  [H]";
+                : $"MEDKIT {medkits}/{PlayerController.MaxMedkits}  [{settings.GetKeyBinding("medkit")}]";
             string armorStatus = armorPatchSeconds > 0
                 ? $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches}  {armorPatchSeconds}s"
-                : $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches}  [J]";
+                : $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches}  [{settings.GetKeyBinding("armor_patch")}]";
             _consumablesLabel.Text = $"{medkitStatus}\n{armorStatus}";
         }
 
         if (_armorPatchButton is not null)
-            _armorPatchButton.Text = $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches} [J]";
+        {
+            Key armorPatchKey = UserSettingsManager.Instance.GetKeyBinding("armor_patch");
+            _armorPatchButton.Text = $"ARMOR {armorPatches}/{PlayerController.MaxArmorPatches} [{armorPatchKey}]";
+        }
     }
 
     public void ToggleMantisVision()
@@ -276,10 +280,8 @@ public partial class HUDLayer : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey key ||
-            !key.Pressed ||
-            key.Echo ||
-            key.Keycode != Key.B ||
+        if (!@event.IsActionPressed("shelter_menu") ||
+            @event is InputEventKey { Echo: true } ||
             _shelterPanel is null)
         {
             return;

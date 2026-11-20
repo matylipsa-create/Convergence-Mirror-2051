@@ -491,7 +491,8 @@ public partial class CombatDamageTestRunner : Node
         player._UnhandledInput(new InputEventKey
         {
             Pressed = true,
-            Keycode = Key.L
+            Keycode = Key.L,
+            PhysicalKeycode = Key.L
         });
         if (!player.TacticalLidarActive)
             throw new InvalidOperationException("L key did not activate the player's tactical LIDAR.");
@@ -503,7 +504,8 @@ public partial class CombatDamageTestRunner : Node
         player._UnhandledInput(new InputEventKey
         {
             Pressed = true,
-            Keycode = Key.L
+            Keycode = Key.L,
+            PhysicalKeycode = Key.L
         });
         if (player.TacticalLidarActive)
             throw new InvalidOperationException("L key did not deactivate the tactical LIDAR.");

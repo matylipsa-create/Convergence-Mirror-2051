@@ -302,6 +302,7 @@ public partial class DynamicCameraTestRunner : Node
         return new InputEventKey
         {
             Keycode = keycode,
+            PhysicalKeycode = keycode,
             Pressed = true
         };
     }

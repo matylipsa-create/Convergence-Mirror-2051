@@ -33,6 +33,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     }
 
     private const string GravitySetting = "physics/3d/default_gravity";
+    private const string CameraCycleAction = "camera_cycle";
+    private const string TacticalCameraAction = "tactical_camera";
+    private const string MedkitAction = "medkit";
+    private const string ArmorPatchAction = "armor_patch";
+    private const string TacticalLidarAction = "tactical_lidar";
     private const float MedkitUseDurationSeconds = 2.0f;
     private const float SmallMedkitHealing = 25.0f;
     private const float LargeMedkitHealing = 75.0f;
@@ -414,10 +419,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (!InputMap.HasAction(TransformAction) ||
             !InputMap.HasAction(HarpoonAction) ||
             !InputMap.HasAction(HarpoonModeAction) ||
-            !InputMap.HasAction(AegisSyncAction))
+            !InputMap.HasAction(AegisSyncAction) ||
+            !InputMap.HasAction(CameraCycleAction) ||
+            !InputMap.HasAction(TacticalCameraAction) ||
+            !InputMap.HasAction(MedkitAction) ||
+            !InputMap.HasAction(ArmorPatchAction) ||
+            !InputMap.HasAction(TacticalLidarAction))
         {
             throw new InvalidOperationException(
-                $"Player actions '{TransformAction}', '{HarpoonAction}', '{HarpoonModeAction}', and '{AegisSyncAction}' must be configured in the Input Map.");
+                "Player actions are missing from the Input Map.");
         }
         if (!float.IsFinite(HarpoonRange) || HarpoonRange <= 0.0f ||
             !float.IsFinite(HarpoonDamage) || HarpoonDamage < 0.0f ||
@@ -1247,14 +1257,16 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
+        if (@event.IsActionPressed(MedkitAction) &&
+            @event is not InputEventKey { Echo: true })
         {
             UseMedkit();
             GetViewport().SetInputAsHandled();
             return;
         }
 
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.J })
+        if (@event.IsActionPressed(ArmorPatchAction) &&
+            @event is not InputEventKey { Echo: true })
         {
             UseArmorPatch();
             GetViewport().SetInputAsHandled();
@@ -1323,7 +1335,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.L })
+        if (@event.IsActionPressed(TacticalLidarAction) &&
+            @event is not InputEventKey { Echo: true })
         {
             SetTacticalLidarActive(!_tacticalLidarActive);
             GetViewport().SetInputAsHandled();
@@ -1343,10 +1356,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (@event.IsActionPressed("fire"))
             _inputBuffer?.RegisterPress("fire");
 
-        if (@event is InputEventKey tacticalToggle &&
-            tacticalToggle.Pressed &&
-            !tacticalToggle.Echo &&
-            tacticalToggle.Keycode == Key.C)
+        if (@event.IsActionPressed(TacticalCameraAction) &&
+            @event is not InputEventKey { Echo: true })
         {
             SetCameraMode(_cameraMode == CameraMode.Isometric
                 ? CameraMode.FirstPerson
@@ -1354,10 +1365,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        if (@event is InputEventKey cameraToggle &&
-            cameraToggle.Pressed &&
-            !cameraToggle.Echo &&
-            cameraToggle.Keycode == Key.V)
+        if (@event.IsActionPressed(CameraCycleAction) &&
+            @event is not InputEventKey { Echo: true })
         {
             CameraMode nextMode = _cameraMode switch
             {
@@ -1369,9 +1378,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        if (@event is InputEventKey keyEvent &&
-            keyEvent.Pressed &&
-            keyEvent.Keycode == Key.Escape)
+        if (@event.IsActionPressed("pause") &&
+            @event is not InputEventKey { Echo: true })
         {
             Input.MouseMode = Input.MouseMode == Input.MouseModeEnum.Captured
                 ? Input.MouseModeEnum.Visible

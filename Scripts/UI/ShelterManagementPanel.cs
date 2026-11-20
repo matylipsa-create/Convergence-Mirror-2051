@@ -111,7 +111,10 @@ public partial class ShelterManagementPanel : Control
         title.AddThemeColorOverride("font_color", new Color(0.36f, 0.95f, 0.79f));
         title.AddThemeFontSizeOverride("font_size", 24);
         heading.AddChild(title);
-        Button closeButton = new() { Text = "CLOSE  [B]" };
+        Button closeButton = new()
+        {
+            Text = $"CLOSE  [{UserSettingsManager.Instance.GetKeyBinding("shelter_menu")}]"
+        };
         closeButton.Pressed += Close;
         heading.AddChild(closeButton);
 
@@ -168,7 +171,7 @@ public partial class ShelterManagementPanel : Control
 
         Label hint = new()
         {
-            Text = "Campaign saves automatically  •  Press B to return to deployment"
+            Text = $"Campaign saves automatically  •  Press {UserSettingsManager.Instance.GetKeyBinding("shelter_menu")} to return to deployment"
         };
         hint.AddThemeColorOverride("font_color", new Color(0.53f, 0.65f, 0.68f));
         layout.AddChild(hint);
