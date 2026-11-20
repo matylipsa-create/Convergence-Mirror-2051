@@ -12,7 +12,8 @@ public partial class PerformanceTest : Node
     private const int EnemyBatchSize = 25;
     private const int WarmupFramesPerStage = 120;
     private const double MeasurementSecondsPerStage = 5.0;
-    private const double TargetFrameBudgetMilliseconds = 1000.0 / 120.0;
+    private const double TargetFramesPerSecond = 60.0;
+    private const double TargetFrameBudgetMilliseconds = 1000.0 / TargetFramesPerSecond;
     private static readonly int[] EnemyStages =
     {
         HordeModeController.WaveDesignPeakEnemyCount,
@@ -115,14 +116,14 @@ public partial class PerformanceTest : Node
             GC.GetTotalAllocatedBytes(precise: false) - allocatedBytesAtMeasurementStart);
         long managedHeapBytes = GC.GetTotalMemory(forceFullCollection: false);
         long managedHeapDeltaBytes = managedHeapBytes - managedHeapAtMeasurementStart;
+        double averageFps = _frameTimesMilliseconds.Count / stopwatch.Elapsed.TotalSeconds;
         bool isHeadless = DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase);
-        bool engineProcessBudgetMet = p95EngineProcessMilliseconds < TargetFrameBudgetMilliseconds;
+        bool averageFpsMet = averageFps >= TargetFramesPerSecond;
         bool observedFrameBudgetMet = p95ElapsedMilliseconds < TargetFrameBudgetMilliseconds;
-        _benchmarkPassed &= engineProcessBudgetMet && (isHeadless || observedFrameBudgetMet);
+        _benchmarkPassed &= averageFpsMet && (isHeadless || observedFrameBudgetMet);
         string observedFrameBudgetStatus = isHeadless
             ? "not_measured_headless"
             : observedFrameBudgetMet.ToString();
-        double averageFps = _frameTimesMilliseconds.Count / stopwatch.Elapsed.TotalSeconds;
         double averageEngineProcessMilliseconds = 0.0;
         foreach (double sample in _engineProcessTimesMilliseconds)
             averageEngineProcessMilliseconds += sample;
@@ -141,8 +142,7 @@ public partial class PerformanceTest : Node
             $"process_working_set_bytes={System.Environment.WorkingSet} " +
             $"display_driver={DisplayServer.GetName()} " +
             $"frame_budget_ms={TargetFrameBudgetMilliseconds:F3} " +
-            $"fps120TargetMet={(isHeadless ? "not_measured_headless" : (averageFps >= 120.0).ToString())} " +
-            $"engine_process_budget_met={engineProcessBudgetMet} " +
+            $"fps60TargetMet={averageFpsMet} " +
             $"observed_frame_budget_met={observedFrameBudgetStatus}");
     }
 

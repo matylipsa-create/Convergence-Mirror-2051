@@ -1688,7 +1688,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     internal bool HasPendingAegisSyncTap => _aegisSyncTapTimeRemaining >= 0.0f;
 
-    internal void HandleAegisSyncPress()
+    private void HandleAegisSyncPress()
     {
         if (IsAegisUnavailable())
         {

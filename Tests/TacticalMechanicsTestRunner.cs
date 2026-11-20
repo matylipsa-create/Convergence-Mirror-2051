@@ -239,20 +239,20 @@ public partial class TacticalMechanicsTestRunner : Node
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
 
         int aegisCount = GetTree().GetNodesInGroup("Aegis").Count;
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         Assert(player.HasPendingAegisSyncTap, "A single Z did not start its confirmation window.");
         Assert(
             GetTree().GetNodesInGroup("Aegis").Count == aegisCount,
             "A single Z deployed A.E.G.I.S. before the confirmation window expired.");
 
         player.AdvanceAegisSyncWindow(0.1);
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         Assert(!player.HasPendingAegisSyncTap, "ZZ did not cancel its pending single-tap action.");
         Assert(
             GetTree().GetNodesInGroup("Aegis").Count == aegisCount,
             "ZZ without a deployed frame caused an accidental deployment.");
 
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         player.AdvanceAegisSyncWindow(0.2);
         Assert(!player.HasPendingAegisSyncTap, "The single-tap window did not expire.");
         Assert(
@@ -267,25 +267,36 @@ public partial class TacticalMechanicsTestRunner : Node
         Assert(!aegis.TryFusePilot(foreignPilot), "A.E.G.I.S. accepted a different assigned pilot.");
         foreignPilot.QueueFree();
 
-        player.HandleAegisSyncPress();
+        Vector3 nearbyAegisPosition = aegis.GlobalPosition;
+        aegis.GlobalPosition = player.GlobalPosition + Vector3.Right * 10.0f;
+        SimulateAegisSyncPress(player);
+        player.AdvanceAegisSyncWindow(0.1);
+        SimulateAegisSyncPress(player);
+        Assert(!aegis.IsPiloted, "ZZ fused with A.E.G.I.S. outside the 4.5m range.");
+        Assert(
+            GetTree().GetNodesInGroup("Aegis").Count == aegisCount + 1,
+            "An out-of-range ZZ triggered an accidental deployment.");
+        aegis.GlobalPosition = nearbyAegisPosition;
+
+        SimulateAegisSyncPress(player);
         player.AdvanceAegisSyncWindow(0.2);
         Assert(!aegis.IsPiloted, "A single Z fused instead of calling or regrouping A.E.G.I.S.");
         Assert(
             aegis.CurrentCoreGambit == GambitAction.AegisRegroup,
             "A single Z near A.E.G.I.S. did not request regroup.");
 
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         player.AdvanceAegisSyncWindow(0.1);
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         Assert(aegis.IsPiloted, "ZZ did not fuse with the nearby A.E.G.I.S.");
 
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         player.AdvanceAegisSyncWindow(0.1);
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         Assert(!aegis.IsPiloted, "ZZ did not unfuse the assigned pilot.");
 
         GambitAction gambitBeforeCancel = aegis.CurrentCoreGambit;
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         player.CancelPendingAegisSync();
         player.AdvanceAegisSyncWindow(0.2);
         Assert(!player.HasPendingAegisSyncTap, "Explicit action cancellation left a pending Z.");
@@ -293,7 +304,7 @@ public partial class TacticalMechanicsTestRunner : Node
             aegis.CurrentCoreGambit == gambitBeforeCancel,
             "A canceled single Z executed after its window.");
 
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         player._UnhandledInput(new InputEventAction { Action = "pause", Pressed = true });
         Assert(!player.HasPendingAegisSyncTap, "The cancel/pause action did not clear pending Z.");
         player.AdvanceAegisSyncWindow(0.2);
@@ -301,7 +312,7 @@ public partial class TacticalMechanicsTestRunner : Node
             aegis.CurrentCoreGambit == gambitBeforeCancel,
             "The cancel/pause action allowed a pending single Z to execute.");
 
-        player.HandleAegisSyncPress();
+        SimulateAegisSyncPress(player);
         aegis.ApplyDamage(aegis.MaxHp * 1000.0f);
         Assert(aegis.IsDefeated && aegis.IsRampage, "The A.E.G.I.S. defeat did not enter rampage state.");
         Assert(!player.HasPendingAegisSyncTap, "A.E.G.I.S. defeat did not cancel pending Z.");
@@ -312,7 +323,7 @@ public partial class TacticalMechanicsTestRunner : Node
 
         var exitingPlayer = playerScene.Instantiate<PlayerController>();
         AddChild(exitingPlayer);
-        exitingPlayer.HandleAegisSyncPress();
+        SimulateAegisSyncPress(exitingPlayer);
         Assert(exitingPlayer.HasPendingAegisSyncTap, "The exit-tree test did not create a pending Z.");
         RemoveChild(exitingPlayer);
         Assert(!exitingPlayer.HasPendingAegisSyncTap, "_ExitTree did not cancel pending Z.");
@@ -321,6 +332,12 @@ public partial class TacticalMechanicsTestRunner : Node
         player.QueueFree();
         aegis.QueueFree();
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    private static void SimulateAegisSyncPress(PlayerController player)
+    {
+        Key key = UserSettingsManager.Instance.GetKeyBinding("aegis_sync");
+        player._UnhandledInput(new InputEventKey { PhysicalKeycode = key, Pressed = true });
     }
 
     private Destructible CreateGrenadeTarget(string nodeName, Vector3 position)
