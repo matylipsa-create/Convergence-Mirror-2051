@@ -25,6 +25,9 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     [Signal]
     public delegate void PilotEjectedEventHandler();
 
+    [Signal]
+    public delegate void PilotFusionChangedEventHandler(bool isPiloted);
+
     [Export(PropertyHint.Range, "1,2000,1")]
     public float MaxHp { get; private set; } = 500.0f;
 
@@ -67,6 +70,8 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     private bool _isRampage;
     private bool _isDefeated;
     private bool _isPiloted;
+    private bool _isWeaponEquipped;
+    private bool _holsterEventsSubscribed;
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
@@ -111,11 +116,27 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
         _gambitSystem = new GambitSystem { Name = "CoreGambitSystem" };
         AddChild(_gambitSystem);
+        Convergence.Binders.MechaWeaponHolsterBinder? holster =
+            GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
+        if (holster is not null && !_holsterEventsSubscribed)
+        {
+            holster.StateChanged += OnHolsterStateChanged;
+            _holsterEventsSubscribed = true;
+            OnHolsterStateChanged((int)holster.CurrentState);
+        }
         AddToGroup("Aegis");
     }
 
     public override void _ExitTree()
     {
+        Convergence.Binders.MechaWeaponHolsterBinder? holster =
+            GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
+        if (holster is not null && _holsterEventsSubscribed)
+        {
+            holster.StateChanged -= OnHolsterStateChanged;
+        }
+        _holsterEventsSubscribed = false;
+
         if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
         {
             PlayerController pilot = _pilot;
@@ -172,7 +193,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
             direction = GetPilotMovementDirection();
             if (Input.IsActionJustPressed("jump") && IsOnFloor())
                 currentVelocity.Y = 4.5f;
-            if (Input.IsActionJustPressed("fire"))
+            if (_isWeaponEquipped && Input.IsActionJustPressed("fire"))
                 FirePilotedWeapon();
         }
         else if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
@@ -214,6 +235,8 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
     public bool TryFusePilot(PlayerController pilot)
     {
+        if (_isPiloted)
+            return false;
         if (_isRampage || _isDefeated ||
             (_pilot is not null && GodotObject.IsInstanceValid(_pilot) && _pilot != pilot) ||
             !GodotObject.IsInstanceValid(pilot) ||
@@ -227,6 +250,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         _currentGambit = GambitAction.AegisHoldPosition;
         pilot.EnterAegisFusion(this);
         _camera.MakeCurrent();
+        EmitSignal(SignalName.PilotFusionChanged, true);
         return true;
     }
 
@@ -242,6 +266,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
             _camera.Current = false;
         _enemyRefreshRemaining = 0.0f;
         _gambitRefreshRemaining = 0.0f;
+        EmitSignal(SignalName.PilotFusionChanged, false);
         return true;
     }
 
@@ -531,6 +556,13 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         direction.Y = 0.0f;
         if (direction.LengthSquared() > Mathf.Epsilon)
             LookAt(GlobalPosition + direction, Vector3.Up);
+    }
+
+    private void OnHolsterStateChanged(int state)
+    {
+        _isWeaponEquipped =
+            (Convergence.Binders.MechaWeaponHolsterState)state ==
+            Convergence.Binders.MechaWeaponHolsterState.Equipped;
     }
 
     private void FirePilotedWeapon()

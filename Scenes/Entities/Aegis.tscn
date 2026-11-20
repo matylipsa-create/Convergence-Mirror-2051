@@ -6,6 +6,7 @@
 [ext_resource type="Shader" path="res://Shaders/Styles/cell_shade_outline.gdshader" id="4_outline"]
 [ext_resource type="Script" path="res://Scripts/Binders/AegisAssemblyBinder.cs" id="5_assembly"]
 [ext_resource type="Script" path="res://Scripts/Equipment/AegisCoreSystem.cs" id="6_core"]
+[ext_resource type="Script" path="res://Scripts/Binders/MechaWeaponHolsterBinder.cs" id="7_holster"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_aegis"]
 radius = 0.82
@@ -21,6 +22,9 @@ size = Vector3(2.25, 0.62, 0.92)
 [sub_resource type="SphereMesh" id="SphereMesh_aegis_core"]
 radius = 0.32
 height = 0.64
+
+[sub_resource type="BoxMesh" id="BoxMesh_holster_weapon"]
+size = Vector3(0.18, 0.18, 0.92)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aegis_outline"]
 shader = ExtResource("4_outline")
@@ -76,6 +80,16 @@ fov = 75.0
 
 [node name="AegisAssembly" type="Node3D" parent="."]
 script = ExtResource("5_assembly")
+
+[node name="MechaWeaponHolster" type="Node" parent="."]
+script = ExtResource("7_holster")
+WeaponVisualPath = NodePath("../HolsterWeapon")
+
+[node name="HolsterWeapon" type="Node3D" parent="."]
+visible = false
+
+[node name="BlockoutBarrel" type="MeshInstance3D" parent="HolsterWeapon"]
+mesh = SubResource("BoxMesh_holster_weapon")
 
 [node name="CoreSystem" type="Node" parent="."]
 script = ExtResource("6_core")

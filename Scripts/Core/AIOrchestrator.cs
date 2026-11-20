@@ -77,6 +77,13 @@ public partial class AIOrchestrator : Node
     public void RegisterAgent(ISynapseAgent agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
+        if (agent is Node node &&
+            (!GodotObject.IsInstanceValid(node) || !node.IsInsideTree()))
+        {
+            throw new ArgumentException(
+                "A Synapse agent node must be valid and inside the scene tree.",
+                nameof(agent));
+        }
         if (_agents.Contains(agent))
         {
             return;
@@ -89,6 +96,12 @@ public partial class AIOrchestrator : Node
 
     public void UnregisterAgent(ISynapseAgent agent)
     {
+        ArgumentNullException.ThrowIfNull(agent);
+        if (agent is Node node && !GodotObject.IsInstanceValid(node))
+        {
+            _agents.Remove(agent);
+            return;
+        }
         if (_agents.Remove(agent))
         {
             agent.ShutdownSynapse();
