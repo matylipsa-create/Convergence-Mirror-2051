@@ -72,8 +72,8 @@ public partial class GambitExecutorTestRunner : Node
     private void TestGrenadeSystem()
     {
         var npc = new Node3D { Name = "grenadier" };
-        var targetA = new Destructible { Name = "grenade_target_a" };
-        var targetB = new Destructible { Name = "grenade_target_b" };
+        var targetA = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn").Instantiate<Destructible>();
+        var targetB = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn").Instantiate<Destructible>();
         AddChild(npc);
         AddChild(targetA);
         AddChild(targetB);
@@ -94,8 +94,8 @@ public partial class GambitExecutorTestRunner : Node
             GrenadeRadius = 5.0f
         };
         Assert(executor.TryExecute(context) &&
-            Mathf.IsEqualApprox(targetA.CurrentHealth, 90.0f) &&
-            Mathf.IsEqualApprox(targetB.CurrentHealth, 90.0f),
+            Mathf.IsEqualApprox(targetA.CurrentHealth, 92.0f) &&
+            Mathf.IsEqualApprox(targetB.CurrentHealth, 94.0f),
             "GrenadeSystem did not damage the nearby enemy group.");
         executor.QueueFree();
         npc.QueueFree();

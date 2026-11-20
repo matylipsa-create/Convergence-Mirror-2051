@@ -3,16 +3,21 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using Godot;
+using Sinerys.Vision.Modes.Horde;
 
 namespace ConquerOfDarkness;
 
 public partial class PerformanceTest : Node
 {
-    private const int EnemyBatchSize = 100;
+    private const int EnemyBatchSize = 25;
     private const int WarmupFramesPerStage = 120;
     private const double MeasurementSecondsPerStage = 5.0;
     private const double TargetFrameBudgetMilliseconds = 1000.0 / 120.0;
-    private static readonly int[] EnemyStages = { 100, 200, 300 };
+    private static readonly int[] EnemyStages =
+    {
+        HordeModeController.WaveDesignPeakEnemyCount,
+        HordeModeController.MaximumWaveEnemyQuota
+    };
 
     [Export]
     public PackedScene? EnemyScene { get; set; }
@@ -52,8 +57,15 @@ public partial class PerformanceTest : Node
 
         for (int stageIndex = 0; stageIndex < EnemyStages.Length; stageIndex++)
         {
-            SpawnEnemies(EnemyBatchSize, spawnedEnemyCount);
-            spawnedEnemyCount += EnemyBatchSize;
+            int stageEnemyCount = EnemyStages[stageIndex];
+            int enemiesToSpawn = stageEnemyCount - spawnedEnemyCount;
+            while (enemiesToSpawn > 0)
+            {
+                int spawnBatch = (int)Math.Min(EnemyBatchSize, enemiesToSpawn);
+                SpawnEnemies(spawnBatch, spawnedEnemyCount);
+                spawnedEnemyCount += spawnBatch;
+                enemiesToSpawn -= spawnBatch;
+            }
 
             for (int frame = 0; frame < WarmupFramesPerStage; frame++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

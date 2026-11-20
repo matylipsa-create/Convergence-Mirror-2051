@@ -80,22 +80,26 @@ public partial class GameModesIntegrationTestRunner : Node
             Assert(startedWave == 1, "Horde wave-start event was not forwarded.");
             Assert(progressWave == 1, "Horde wave-progress event was not forwarded.");
             int expectedWaveCount = Mathf.Min(
-                3000,
-                Mathf.CeilToInt(
-                    HordeModeController.GetEnemyCountForWave(1) *
-                    horde.CurrentBreachDirective.SpawnPressureMultiplier *
-                    horde.DynamicSpawnMultiplier));
+                HordeModeController.MaximumWaveEnemyQuota,
+                Mathf.Min(
+                    3000,
+                    Mathf.CeilToInt(
+                        HordeModeController.GetEnemyCountForWave(1) *
+                        horde.CurrentBreachDirective.SpawnPressureMultiplier *
+                        horde.DynamicSpawnMultiplier)));
             Assert(horde.CurrentWaveEnemyCount == expectedWaveCount,
                 "Horde wave size did not reflect the dynamic spawn multiplier.");
             Assert(bossWave == 0, "A non-leader wave emitted a boss event.");
 
             horde.SetDynamicSpawnMultiplier(2.0f);
             int expectedUpdatedWaveCount = Mathf.Min(
-                3000,
-                Mathf.CeilToInt(
-                    HordeModeController.GetEnemyCountForWave(1) *
-                    horde.CurrentBreachDirective.SpawnPressureMultiplier *
-                    horde.DynamicSpawnMultiplier));
+                HordeModeController.MaximumWaveEnemyQuota,
+                Mathf.Min(
+                    3000,
+                    Mathf.CeilToInt(
+                        HordeModeController.GetEnemyCountForWave(1) *
+                        horde.CurrentBreachDirective.SpawnPressureMultiplier *
+                        horde.DynamicSpawnMultiplier)));
             Assert(horde.CurrentWaveEnemyCount == expectedUpdatedWaveCount,
                 "Changing the dynamic multiplier did not update the active wave target.");
 

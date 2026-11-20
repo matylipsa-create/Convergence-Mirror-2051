@@ -1,5 +1,6 @@
 using Godot;
 using ConquerOfDarkness.AI.Executors;
+using Sinerys.Combat;
 
 namespace ConquerOfDarkness;
 
@@ -10,6 +11,7 @@ public partial class TacticalMechanicsTestRunner : Node
     private int _destroyedSignals;
     private PlayerController? _player;
     private Destructible? _destructible;
+    private AegisController? _aegis;
 
     public override async void _Ready()
     {
@@ -69,6 +71,7 @@ public partial class TacticalMechanicsTestRunner : Node
         await TestEnemyImpulseAndDeathDebris();
         await TestGrenadeFalloff();
         await TestProjectileGravity();
+        await TestAegisFusionCycle();
         Assert(
             ProjectSettings.GetSetting("physics/3d/physics_engine").AsString() == "Jolt Physics",
             "The project is not configured to use Jolt Physics.");
@@ -148,6 +151,37 @@ public partial class TacticalMechanicsTestRunner : Node
         Assert(projectile.GlobalPosition.Y < initialHeight,
             "Projectile trajectory did not curve downward under gravity.");
         projectile.QueueFree();
+    }
+
+    private async System.Threading.Tasks.Task TestAegisFusionCycle()
+    {
+        PackedScene aegisScene = GD.Load<PackedScene>("res://Scenes/Entities/Aegis.tscn");
+        AegisController? aegis = aegisScene.Instantiate<AegisController>();
+        AddChild(aegis);
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+        aegis.GlobalPosition = player.GlobalPosition;
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        Assert(!aegis.IsPiloted, "The A.E.G.I.S. fusion state did not start unfused.");
+
+        aegis.GlobalPosition = player.GlobalPosition + Vector3.Right * 10.0f;
+        Assert(
+            !aegis.TryFusePilot(player),
+            "The A.E.G.I.S. fusion accepted a pilot beyond the 4.5m range.");
+
+        aegis.GlobalPosition = player.GlobalPosition;
+        Assert(aegis.TryFusePilot(player), "The A.E.G.I.S. fusion rejected a pilot within the 4.5m range.");
+        Assert(aegis.IsPiloted, "The A.E.G.I.S. fusion did not enter pilot mode.");
+
+        Convergence.Binders.MechaWeaponHolsterBinder? holster =
+            aegis.GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
+        Assert(
+            holster is not null && holster.IsActive,
+            "The A.E.G.I.S. weapon holster did not initialize during fusion.");
+
+        Assert(aegis.TryUnfusePilot(), "The A.E.G.I.S. pilot unfusion was rejected after fusion.");
+        Assert(!aegis.IsPiloted, "The A.E.G.I.S. pilot unfusion did not release fusion.");
     }
 
     private Destructible CreateGrenadeTarget(string nodeName, Vector3 position)

@@ -27,6 +27,8 @@ public partial class HordeModeController : Node3D
     public const float MaximumDynamicSpawnMultiplier = 2.5f;
     public const float MinimumDynamicSpawnMultiplier = 0.5f;
     public const float RiskRewardMultiplier = 2.0f;
+    public const int WaveDesignPeakEnemyCount = 50;
+    public const int MaximumWaveEnemyQuota = 75;
     private const float NearbyHordeRadius = 32.0f;
     private const float NearbyHordeRadiusSquared = NearbyHordeRadius * NearbyHordeRadius;
     private const float DefaultSpawnDistance = 42.0f;
@@ -982,6 +984,8 @@ public partial class HordeModeController : Node3D
         finally
         {
             _enemyDefeatsInFlight--;
+            if (_spawningEnabled && _pendingEnemies > 0)
+                CallDeferred(nameof(SpawnWithinBudget));
             if (_spawningEnabled && _pendingEnemies == 0 && _activeEnemies.Count == 0)
                 CallDeferred(nameof(SpawnWithinBudget));
         }
@@ -1255,10 +1259,12 @@ public partial class HordeModeController : Node3D
         int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
         int eliteCount = GetConfiguredEliteCount(CurrentWave);
         int scheduledCount = baseCount + eliteCount;
-        return Math.Min(MaximumWaveEnemyCount, Mathf.CeilToInt(
-            scheduledCount *
-            _currentDirective.SpawnPressureMultiplier *
-            _dynamicSpawnMultiplier));
+        return Math.Min(
+            MaximumWaveEnemyQuota,
+            Math.Min(MaximumWaveEnemyCount, Mathf.CeilToInt(
+                scheduledCount *
+                _currentDirective.SpawnPressureMultiplier *
+                _dynamicSpawnMultiplier)));
     }
 
     private static int GetConfiguredBaseEnemyCount(int wave)
@@ -1293,7 +1299,7 @@ public partial class HordeModeController : Node3D
 
         int updatedWaveCount = CalculateWaveEnemyCount();
         bool spawnTargetIncreased = updatedWaveCount > _waveEnemyCount;
-        _waveEnemyCount = Math.Max(_spawnedInWave, updatedWaveCount);
+        _waveEnemyCount = Math.Max(_spawnedInWave, Math.Min(updatedWaveCount, MaximumWaveEnemyQuota));
         _pendingEnemies = Math.Max(0, _waveEnemyCount - _spawnedInWave);
         if (spawnTargetIncreased && _pendingEnemies > 0)
             CallDeferred(nameof(SpawnWithinBudget));
