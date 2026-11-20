@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cipfpi4uib47d"
+path="res://.godot/imported/crops_dirtDoubleRowEnd.obj-c227a67f4b172fb308411e8930fb5ccb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/crops_dirtDoubleRowEnd.obj-c227a67f4b172fb308411e8930fb5ccb.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/crops_dirtDoubleRowEnd.obj"
+dest_files=["res://.godot/imported/crops_dirtDoubleRowEnd.obj-c227a67f4b172fb308411e8930fb5ccb.mesh", "res://.godot/imported/crops_dirtDoubleRowEnd.obj-c227a67f4b172fb308411e8930fb5ccb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

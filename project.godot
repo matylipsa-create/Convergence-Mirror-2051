@@ -50,6 +50,9 @@ Weather="*res://Scripts/Systems/WeatherSystem.cs"
 FourthWall="*res://Scripts/Systems/FourthWallSystem.cs"
 MutagenSystem="*res://Scripts/Progression/MutagenSystem.cs"
 VehicleManager="*res://Scripts/Vehicles/VehicleManager.cs"
+CombatManager="*res://Scripts/Combat/CombatManager.cs"
+HardwareCapabilityDetector="*res://Scripts/Visuals/HardwareCapabilityDetector.cs"
+UserSettingsManager="*res://Scripts/Settings/UserSettingsManager.cs"
 
 [display]
 
@@ -63,6 +66,7 @@ editor/hot_reload=false
 
 [editor]
 
+run/main_run_args="--ignore-error-breaks"
 version_control/autoload_on_startup=true
 
 [filesystem]

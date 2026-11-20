@@ -48,6 +48,8 @@ public partial class AdaptiveGraphicsManager : Node
         VideoAdapterName = RenderingServer.GetVideoAdapterName();
         VideoAdapterType = RenderingServer.GetVideoAdapterType().ToString();
         _hardwareCeiling = GetHardwareCeiling(VideoAdapterType);
+        if (_isCompatibilityRenderer)
+            _hardwareCeiling = 0;
         _currentTier = _hardwareCeiling;
 
         ApplyQuality();

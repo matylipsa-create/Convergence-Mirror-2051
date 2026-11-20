@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://fayovebnisve"
+path="res://.godot/imported/wall-corner-round.obj-0e040c1f8ad2e20062782b55e6c7a416.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall-corner-round.obj-0e040c1f8ad2e20062782b55e6c7a416.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/wall-corner-round.obj"
+dest_files=["res://.godot/imported/wall-corner-round.obj-0e040c1f8ad2e20062782b55e6c7a416.mesh", "res://.godot/imported/wall-corner-round.obj-0e040c1f8ad2e20062782b55e6c7a416.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

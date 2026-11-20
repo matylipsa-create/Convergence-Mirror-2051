@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://de77t0t0o4ppc"
+path="res://.godot/imported/wall-b-roof-slant-detailed.obj-38bed4d621a1e15ea7c286c330516993.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall-b-roof-slant-detailed.obj-38bed4d621a1e15ea7c286c330516993.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/wall-b-roof-slant-detailed.obj"
+dest_files=["res://.godot/imported/wall-b-roof-slant-detailed.obj-38bed4d621a1e15ea7c286c330516993.mesh", "res://.godot/imported/wall-b-roof-slant-detailed.obj-38bed4d621a1e15ea7c286c330516993.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

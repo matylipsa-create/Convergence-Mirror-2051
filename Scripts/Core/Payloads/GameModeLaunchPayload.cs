@@ -7,7 +7,7 @@ public enum GameModeLaunch
     Campaign,
     Horde,
     PvPvE,
-    Shelter
+    SSAlluvion
 }
 
 public sealed class GameModeLaunchPayload

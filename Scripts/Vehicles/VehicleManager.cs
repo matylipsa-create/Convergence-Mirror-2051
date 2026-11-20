@@ -267,8 +267,8 @@ public partial class VehicleManager : Node
         {
             _returnToShelterAfterStage = false;
             CampaignManager.Instance.CancelActiveNodeFlow();
-            global.OpenShelterCamp();
-            SceneTransitionManager.Instance?.TransitionToShelterCamp();
+            global.OpenSSAlluvion();
+            SceneTransitionManager.Instance?.TransitionToSSAlluvion();
             return;
         }
 

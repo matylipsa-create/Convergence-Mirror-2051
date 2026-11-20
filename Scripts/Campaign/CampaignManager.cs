@@ -272,8 +272,8 @@ namespace Sinerys.Vision.Campaign
                     break;
                 case CampaignNodeType.Camp:
                     CompleteOptionalNode(node);
-                    GlobalManager.Instance.OpenShelterCamp();
-                    SceneTransitionManager.Instance.TransitionToShelterCamp();
+                    GlobalManager.Instance.OpenSSAlluvion();
+                    SceneTransitionManager.Instance.TransitionToSSAlluvion();
                     break;
                 case CampaignNodeType.Hub:
                     var mission = GetMissionForNode(node);

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://76s66yjpjrgo"
+path="res://.godot/imported/road-asphalt-corner-outer.obj-ea44a8c74cd8f2a0a3557f1470ca5b47.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-asphalt-corner-outer.obj-ea44a8c74cd8f2a0a3557f1470ca5b47.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/road-asphalt-corner-outer.obj"
+dest_files=["res://.godot/imported/road-asphalt-corner-outer.obj-ea44a8c74cd8f2a0a3557f1470ca5b47.mesh", "res://.godot/imported/road-asphalt-corner-outer.obj-ea44a8c74cd8f2a0a3557f1470ca5b47.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

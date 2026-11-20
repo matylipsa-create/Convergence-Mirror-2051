@@ -143,7 +143,7 @@ public partial class CharacterCreatorController : Control
             return;
         }
 
-        Error error = GetTree().ChangeSceneToFile("res://Scenes/World/ShelterCamp.tscn");
+        Error error = GetTree().ChangeSceneToFile("res://Scenes/World/SSAlluvion.tscn");
         if (error != Error.Ok)
         {
             _statusLabel.Text = $"Personaje guardado, pero no se pudo abrir el Hub: {error}.";

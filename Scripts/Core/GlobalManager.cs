@@ -13,7 +13,7 @@ namespace Sinerys.Vision.Core
         CampaignMap,
         Combat,
         VehicleBonus,
-        ShelterCamp,
+        SSAlluvion,
         Horde,
         PvPvE,
         Paused,
@@ -103,9 +103,9 @@ namespace Sinerys.Vision.Core
                     SetState(GameState.PvPvE);
                     SceneTransitionManager.Instance.TransitionToPvPvE();
                     break;
-                case GameModeLaunch.Shelter:
-                    OpenShelterCamp();
-                    SceneTransitionManager.Instance.TransitionToShelterCamp();
+                case GameModeLaunch.SSAlluvion:
+                    OpenSSAlluvion();
+                    SceneTransitionManager.Instance.TransitionToSSAlluvion();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(payload.Mode));
@@ -251,6 +251,20 @@ namespace Sinerys.Vision.Core
             CurrentState = newState;
             EmitSignal(SignalName.StateChanged, (int)newState, (int)old);
             GD.Print($"[GlobalManager] State: {old} → {newState}");
+
+            if (newState == GameState.Paused)
+            {
+                GetTree().Paused = true;
+            }
+            else if (old == GameState.Paused && newState == GameState.Combat)
+            {
+                GetTree().Paused = false;
+            }
+
+            if (newState == GameState.GameOver)
+            {
+                SceneTransitionManager.Instance.TransitionToMainMenu();
+            }
         }
 
         public void SetMode(GameMode newMode)
@@ -288,10 +302,10 @@ namespace Sinerys.Vision.Core
             SetState(GameState.VehicleBonus);
         }
 
-        public void OpenShelterCamp()
+        public void OpenSSAlluvion()
         {
             SetMode(GameMode.FFTCampaign);
-            SetState(GameState.ShelterCamp);
+            SetState(GameState.SSAlluvion);
         }
 
         public void MissionCompleted(int index)

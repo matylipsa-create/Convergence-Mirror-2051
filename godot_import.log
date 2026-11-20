@@ -1,0 +1,800 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+
+[BOOT] License: "GODOT"
+[BOOT] Version: v2.25.3.28568
+[BOOT] PopcornFX SDK build config: ...... RELEASE
+[Kernel|Scheduler] Created thread-pool with 2 threads.
+[Geometrics|Mesh] CPU Dispatch mapped implementation of Mesh sampler to 'Generic SIMD'
+[Particles] Script bindings setup : 2.92 ms
+[ParticlesToolbox] CPU Dispatch mapped implementation of Skeletal Skinner to 'SIMD'
+[2026-11-15 17:52:47.456] [info] [ProjectSettingsSyncZiva.cpp:339] project.godot changed on disk; synchronized native settings and saved timestamp
+[2026-11-15 17:52:47.566] [info] [PlaytestDebuggerPluginZiva.cpp:37] [playtest] debugger session 0 started
+[2026-11-15 17:52:51.054] [warning] [EditorPluginZiva.cpp:145] Duplicate Ziva editor plugin instance detected; skipping startup for this instance
+[2026-11-15 17:52:51.055] [info] [EditorPluginZiva.cpp:477] EditorPluginZiva destroyed (active=false)
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Inicialización del proyecto (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Escaneando la estructura del archivo...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Cargando nombres de clases globales...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verificando GDExtensions...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creando scripts de carga automática...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Inicializando plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Iniciando escaneo de archivos...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Escaneando acciones... (220 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.08.19 PM.jpg[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.10.11 PM.jpg[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.11.45 PM.jpg[39m[0m
+[   1% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.14.03 PM.jpg[39m[0m
+[   1% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.17.26 PM.jpg[39m[0m
+[   2% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.20.16 PM.jpg[39m[0m
+[   2% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.21.19 PM.jpg[39m[0m
+[   3% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.22.25 PM.jpg[39m[0m
+[   3% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.25.43 PM.jpg[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.29.22 PM.jpg[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.30.41 PM.jpg[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 5.50.43 PM.jpg[39m[0m
+[   5% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 7.47.15 AM.jpg[39m[0m
+[   5% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.13.33 PM.jpg[39m[0m
+[   6% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.14.53 PM.jpg[39m[0m
+[   6% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.16.00 PM.jpg[39m[0m
+[   7% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.16.44 AM.jpg[39m[0m
+[   7% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.16.49 PM.jpg[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.17.34 PM.jpg[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.18.20 PM.jpg[39m[0m
+[   9% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.18.40 AM.jpg[39m[0m
+[   9% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.19.24 PM.jpg[39m[0m
+[   9% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.19.58 PM.jpg[39m[0m
+[  10% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.20.37 AM.jpg[39m[0m
+[  10% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.20.54 PM.jpg[39m[0m
+[  11% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.21.33 AM.jpg[39m[0m
+[  11% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.21.48 PM.jpg[39m[0m
+[  12% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.22.20 PM.jpg[39m[0m
+[  12% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.22.28 AM.jpg[39m[0m
+[  13% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.23.36 PM.jpg[39m[0m
+[  13% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.23.39 AM (1).jpg[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.23.39 AM.jpg[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.24.16 PM.jpg[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.25.05 PM.jpg[39m[0m
+[  15% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.25.43 PM.jpg[39m[0m
+[  15% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.27.50 PM.jpg[39m[0m
+[  16% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.30.21 PM.jpg[39m[0m
+[  16% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.31.14 PM.jpg[39m[0m
+[  17% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.32.19 PM.jpg[39m[0m
+[  17% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.33.04 PM.jpg[39m[0m
+[  18% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.33.59 PM.jpg[39m[0m
+[  18% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.35.12 PM.jpg[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.38.55 PM.jpg[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-10-31 at 6.21.36 PM.jpg[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.40.00 PM.jpg[39m[0m
+[  20% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.42.18 PM.jpg[39m[0m
+[  20% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.43.16 PM.jpg[39m[0m
+[  21% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.44.17 PM.jpg[39m[0m
+[  21% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.47.51 PM.jpg[39m[0m
+[  22% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.49.28 PM.jpg[39m[0m
+[  22% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.51.37 PM.jpg[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.52.26 PM.jpg[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.54.18 PM.jpg[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.58.07 PM.jpg[39m[0m
+[  24% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 9.59.07 PM.jpg[39m[0m
+[  24% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.00.24 PM.jpg[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.02.38 PM.jpg[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 10.03.35 PM.jpg[39m[0m
+[  26% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.01.59 PM.jpg[39m[0m
+[  26% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.08.54 PM.jpg[39m[0m
+[  27% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.14.09 PM.jpg[39m[0m
+[  27% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.18.51 PM (1).jpg[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.18.51 PM (2).jpg[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.18.51 PM.jpg[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.27.21 PM.jpg[39m[0m
+[  29% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.28.36 PM.jpg[39m[0m
+[  29% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.32.40 PM.jpg[39m[0m
+[  30% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.39.28 PM.jpg[39m[0m
+[  30% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.45.41 PM.jpg[39m[0m
+[  31% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.46.47 PM (1).jpg[39m[0m
+[  31% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.46.47 PM (2).jpg[39m[0m
+[  32% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.46.47 PM (3).jpg[39m[0m
+[  32% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.46.47 PM (4).jpg[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.46.47 PM.jpg[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.49.22 PM.jpg[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.52.27 PM.jpg[39m[0m
+[  34% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 1.59.53 PM.jpg[39m[0m
+[  34% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 2.15.24 PM.jpg[39m[0m
+[  35% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.29.49 AM (1).jpg[39m[0m
+[  35% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.29.49 AM (2).jpg[39m[0m
+[  36% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.29.49 AM.jpg[39m[0m
+[  36% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.32.16 AM (1).jpg[39m[0m
+[  37% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.32.16 AM (2).jpg[39m[0m
+[  37% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.32.16 AM.jpg[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.37.34 AM (1).jpg[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.37.34 AM (2).jpg[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.37.34 AM.jpg[39m[0m
+[  39% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.42.15 AM (1).jpg[39m[0m
+[  39% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.42.15 AM (2).jpg[39m[0m
+[  40% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.42.15 AM (3).jpg[39m[0m
+[  40% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.42.15 AM (4).jpg[39m[0m
+[  41% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.42.15 AM.jpg[39m[0m
+[  41% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 9.54.27 AM.jpg[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.04.39 AM.jpg[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.17.07 AM (1).jpg[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.17.07 AM (2).jpg[39m[0m
+[  43% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.17.07 AM (3).jpg[39m[0m
+[  43% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.17.07 AM.jpg[39m[0m
+[  44% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.18.56 AM (1).jpg[39m[0m
+[  44% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.18.56 AM.jpg[39m[0m
+[  45% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.22.29 AM (1).jpg[39m[0m
+[  45% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.22.29 AM.jpg[39m[0m
+[  46% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.26.22 AM.jpg[39m[0m
+[  46% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 10.37.27 AM.jpg[39m[0m
+[  47% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.00.34 AM (1).jpg[39m[0m
+[  47% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.00.34 AM (2).jpg[39m[0m
+[  47% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.00.34 AM.jpg[39m[0m
+[  48% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.14.44 AM.jpg[39m[0m
+[  48% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.27.12 AM.jpg[39m[0m
+[  49% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.38.14 AM.jpg[39m[0m
+[  49% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 11.59.12 AM.jpg[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.09.38 PM.jpg[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.19.06 PM.jpg[39m[0m
+[  51% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.20.39 PM (1).jpg[39m[0m
+[  51% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.20.39 PM (2).jpg[39m[0m
+[  52% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.20.39 PM.jpg[39m[0m
+[  52% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.29.21 PM.jpg[39m[0m
+[  52% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.39.29 PM.jpg[39m[0m
+[  53% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-15 at 12.59.41 PM.jpg[39m[0m
+[  53% ] [90m[1m_update_scan_actions[22m | Gemini_Generated_Image.jpeg[39m[0m
+[  54% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.39.40 AM.jpg[39m[0m
+[  54% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.41.35 AM.jpg[39m[0m
+[  55% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.44.22 AM.jpg[39m[0m
+[  55% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.47.25 AM.jpg[39m[0m
+[  56% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.48.26 AM.jpg[39m[0m
+[  56% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.48.49 AM.jpg[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.49.55 AM.jpg[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.51.20 AM.jpg[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | WhatsApp Image 2026-11-09 at 4.51.52 AM.jpg[39m[0m
+[  58% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_4.08.04_PM.jpg[39m[0m
+[  58% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_4.56.07_PM.jpg[39m[0m
+[  59% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_4.56.58_PM.jpg[39m[0m
+[  59% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_4.59.12_PM.jpg[39m[0m
+[  60% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.00.13_PM.jpg[39m[0m
+[  60% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.05.00_PM.jpg[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.05.00_PM_(1).jpg[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.07.15_PM.jpg[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.10.29_PM.jpg[39m[0m
+[  62% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.11.39_PM.jpg[39m[0m
+[  62% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.13.24_PM.jpg[39m[0m
+[  63% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.14.41_PM.jpg[39m[0m
+[  63% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.15.29_PM.jpg[39m[0m
+[  64% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.20.45_PM.jpg[39m[0m
+[  64% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.22.25_PM.jpg[39m[0m
+[  65% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.23.01_PM.jpg[39m[0m
+[  65% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.26.34_PM.jpg[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.31.31_PM.jpg[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.34.36_PM.jpg[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.37.12_PM.jpg[39m[0m
+[  67% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.39.01_PM.jpg[39m[0m
+[  67% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.44.16_PM.jpg[39m[0m
+[  68% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.50.51_PM.jpg[39m[0m
+[  68% ] [90m[1m_update_scan_actions[22m | WhatsApp_Image_2026-11-08_at_5.53.51_PM.jpg[39m[0m
+[  69% ] [90m[1m_update_scan_actions[22m | RPG-Character.png[39m[0m
+[  69% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Activate.FBX[39m[0m
+[  70% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-Kick-L1.FBX[39m[0m
+[  70% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-Kick-R1.FBX[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-L1.FBX[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-L2.FBX[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-L3.FBX[39m[0m
+[  72% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-R1.FBX[39m[0m
+[  72% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-R2.FBX[39m[0m
+[  73% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Attack-R3.FBX[39m[0m
+[  73% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Block-Break1.FBX[39m[0m
+[  74% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Block-GetHit1.FBX[39m[0m
+[  74% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Block-GetHit2.FBX[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Block.FBX[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Boost1.FBX[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Death1.FBX[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-DiveRoll-Forward1.FBX[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Dodge-Backward.FBX[39m[0m
+[  77% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Dodge-Left.FBX[39m[0m
+[  77% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Dodge-Right.FBX[39m[0m
+[  78% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Fall.FBX[39m[0m
+[  78% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-GetHit-B1.FBX[39m[0m
+[  79% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-GetHit-F1.FBX[39m[0m
+[  79% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-GetHit-L1.FBX[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-GetHit-R1.FBX[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Getup1.FBX[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Idle-Alert1.FBX[39m[0m
+[  81% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Idle-Injured.FBX[39m[0m
+[  81% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Idle.FBX[39m[0m
+[  82% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Jump.FBX[39m[0m
+[  82% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Knockback-Back1.FBX[39m[0m
+[  83% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Knockback-Back2.FBX[39m[0m
+[  83% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Knockdown1.FBX[39m[0m
+[  84% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Land.FBX[39m[0m
+[  84% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Pickup.FBX[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Revive1.FBX[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Roll-Backward.FBX[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Roll-Forward.FBX[39m[0m
+[  86% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Roll-Left.FBX[39m[0m
+[  86% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Roll-Right.FBX[39m[0m
+[  87% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Backward-Left.FBX[39m[0m
+[  87% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Backward-Right.FBX[39m[0m
+[  88% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Backward.FBX[39m[0m
+[  88% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Forward-Left.FBX[39m[0m
+[  89% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Forward-Right.FBX[39m[0m
+[  89% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Forward.FBX[39m[0m
+[  90% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Left.FBX[39m[0m
+[  90% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Run-Right.FBX[39m[0m
+[  90% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Sprint.FBX[39m[0m
+[  91% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Backward-Left.FBX[39m[0m
+[  91% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Backward-Right.FBX[39m[0m
+[  92% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Backward.FBX[39m[0m
+[  92% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Forward-Left.FBX[39m[0m
+[  93% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Forward-Right.FBX[39m[0m
+[  93% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Forward.FBX[39m[0m
+[  94% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Left.FBX[39m[0m
+[  94% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Strafe-Right.FBX[39m[0m
+[  95% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Stunned.FBX[39m[0m
+[  95% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn180-Left.FBX[39m[0m
+[  95% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn180-Right.FBX[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn-Left-90.FBX[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn-Left-Loop.FBX[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn-Right-90.FBX[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Turn-Right-Loop.FBX[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | RPG-Character@Unarmed-Walk-Injured.FBX[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | RPG-Character-Bones.FBX[39m[0m
+[  99% ] [90m[1m_update_scan_actions[22m | RPG-Character.png[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importación de Assets (67 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   1% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   2% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   4% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   5% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   7% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   8% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  10% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  11% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  13% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  14% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  16% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  17% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  19% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  20% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  22% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  23% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  25% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  26% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  27% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  29% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  30% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  32% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  33% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  35% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  36% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  38% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  39% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  41% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  42% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  44% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  45% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  47% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  48% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  51% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  52% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  54% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  55% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  57% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  58% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  60% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  61% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  63% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  64% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  66% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  67% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  69% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  70% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  72% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  73% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  75% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  76% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  77% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  79% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  80% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  82% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  83% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  85% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  86% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  88% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  89% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  91% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  92% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  94% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  95% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[  97% ] [90m[1mreimport[22m | Preparando archivos para reimportarlos...[39m[0m
+[   0% ] [90m[1mreimport[22m | Ejecutando operaciones de pre-reimportación...[39m[0m
+[   0% ] [90m[1mpreload_reimporting_scene[22m | Started Preparando escenas para recargar (1 steps)[39m[0m
+[   0% ] [90m[1mpreload_reimporting_scene[22m | Analizando escena [vacío][39m[0m
+[  50% ] [90m[1mpreload_reimporting_scene[22m | Preparación terminada.[39m[0m
+[92m[ DONE ][39m [1mpreload_reimporting_scene[22m
+[0m
+[   0% ] [90m[1mreimport[22m | RPG-Character.png[39m[0m
+[   1% ] [90m[1mreimport[22m | RPG-Character.png[39m[0m
+[   2% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Backward-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[   4% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Sprint.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[   5% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[   7% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[   8% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Forward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  10% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Forward-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  11% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Forward-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  13% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Backward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  14% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Backward-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  16% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Run-Backward-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  17% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Roll-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  19% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Roll-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  20% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Roll-Forward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  22% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Roll-Backward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  23% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Revive1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  25% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Pickup.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  26% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Backward-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  27% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Backward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  29% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Forward-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  30% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Forward-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  32% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Forward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  33% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  35% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Strafe-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  36% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Stunned.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  38% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn180-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  39% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn180-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  41% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn-Left-90.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  42% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn-Left-Loop.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  44% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn-Right-90.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  45% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Turn-Right-Loop.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  47% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Walk-Injured.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  48% ] [90m[1mreimport[22m | RPG-Character-Bones.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  50% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Activate.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  51% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-Kick-L1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  52% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-Kick-R1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  54% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-L1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  55% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-L2.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  57% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-L3.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  58% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-R1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  60% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-R2.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  61% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Attack-R3.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  63% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Block-Break1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  64% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Block-GetHit1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  66% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Block-GetHit2.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  67% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Block.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  69% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Boost1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  70% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Death1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  72% ] [90m[1mreimport[22m | RPG-Character@Unarmed-DiveRoll-Forward1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  73% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Land.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  75% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Knockdown1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  76% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Knockback-Back2.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  77% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Knockback-Back1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  79% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Jump.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  80% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Idle.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  82% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Idle-Injured.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  83% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Idle-Alert1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  85% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Getup1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  86% ] [90m[1mreimport[22m | RPG-Character@Unarmed-GetHit-R1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  88% ] [90m[1mreimport[22m | RPG-Character@Unarmed-GetHit-L1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  89% ] [90m[1mreimport[22m | RPG-Character@Unarmed-GetHit-F1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  91% ] [90m[1mreimport[22m | RPG-Character@Unarmed-GetHit-B1.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  92% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Fall.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  94% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Dodge-Right.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  95% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Dodge-Left.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  97% ] [90m[1mreimport[22m | RPG-Character@Unarmed-Dodge-Backward.FBX[39m[0m
+[   0% ] [90m[1mimport[22m | Started Importar Escena (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importando Escena...[39m[0m
+[   1% ] [90m[1mimport[22m | Ejecutando Script Personalizado...[39m[0m
+[  99% ] [90m[1mimport[22m | Guardando...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  98% ] [90m[1mreimport[22m | Finalizando la importación de recursos...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importación de Assets (67 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Ejecutando operaciones post-reimportación...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Cargando editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Cargando diseño del editor...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Cargando docks...[39m[0m
+[  33% ] [90m[1mloading_editor_layout[22m | Reabriendo escenas...[39m[0m
+[  50% ] [90m[1mloading_editor_layout[22m | Cargando el diseño del editor central...[39m[0m
+[  66% ] [90m[1mloading_editor_layout[22m | Cargando Layout de la ventana del plugin...[39m[0m
+[  83% ] [90m[1mloading_editor_layout[22m | Diseño del editor listo.[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+[2026-11-15 17:53:27.064] [info] [EditorPluginZiva.cpp:490] EditorPluginZiva teardown (predelete)
+[2026-11-15 17:53:27.065] [info] [PluginUpdater.cpp:717] Cancelling update thread and waiting for it to exit...
+[2026-11-15 17:53:27.066] [info] [PluginUpdater.cpp:723] Update thread cancelled/joined
+[2026-11-15 17:53:27.066] [info] [EditorPluginZiva.cpp:477] EditorPluginZiva destroyed (active=false)
+
+--- STDERR (Godot diagnostics) ---
+WARNING: PopcornFX: No Source Pack set. Please set this setting under PopcornFX/Editor.
+   at: PKProjectSettings::load_ifn (src\integration\internal\pk_project_settings.cpp:29)

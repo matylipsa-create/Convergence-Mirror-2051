@@ -1,19 +1,30 @@
 using Godot;
+using ConquerOfDarkness;
 using Sinerys.Vision.Core;
 
 namespace Sinerys.Vision.Combat
 {
     public partial class CombatLevelController : Node3D
     {
-        private PlayerController _player = null!;
+        private ConquerOfDarkness.PlayerController _player = null!;
+        private CombatManager _combatManager = null!;
+        private GlobalManager _globalManager = null!;
         private PortalSpawner _portals = null!;
         private Label _hud = null!;
         private Label _waveInfo = null!;
+        private CanvasLayer _pauseLayer = null!;
+        private Control _pauseRoot = null!;
+        private OptionsController? _pauseOptions;
 
         public override void _Ready()
         {
-            _player = new PlayerController();
+            _combatManager = CombatManager.Instance;
+            _globalManager = GlobalManager.Instance;
+            PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
+                ?? throw new System.InvalidOperationException("Combat level requires the Player scene.");
+            _player = playerScene.Instantiate<ConquerOfDarkness.PlayerController>();
             AddChild(_player);
+            _player.Died += OnPlayerDied;
 
             _portals = new PortalSpawner();
             AddChild(_portals);
@@ -34,17 +45,111 @@ namespace Sinerys.Vision.Combat
             };
             AddChild(_waveInfo);
 
-            CombatManager.Instance.WaveStarted += OnWaveStarted;
-            CombatManager.Instance.EnemyKilled += OnEnemyKilled;
-            CombatManager.Instance.CombatComplete += OnCombatComplete;
+            _combatManager.WaveStarted += OnWaveStarted;
+            _combatManager.EnemyKilled += OnEnemyKilled;
+            _combatManager.CombatComplete += OnCombatComplete;
+            _globalManager.StateChanged += OnGlobalStateChanged;
+            BuildPauseMenu();
+            _pauseRoot.Visible = _globalManager.CurrentState == GameState.Paused;
 
             GD.Print("[CombatLevelController] Combat level initialized.");
         }
 
+        public override void _ExitTree()
+        {
+            if (_player is not null && GodotObject.IsInstanceValid(_player))
+                _player.Died -= OnPlayerDied;
+            if (_combatManager is not null && GodotObject.IsInstanceValid(_combatManager))
+            {
+                _combatManager.WaveStarted -= OnWaveStarted;
+                _combatManager.EnemyKilled -= OnEnemyKilled;
+                _combatManager.CombatComplete -= OnCombatComplete;
+            }
+            if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
+                _globalManager.StateChanged -= OnGlobalStateChanged;
+        }
+
         public override void _Process(double delta)
         {
-            _hud.Text = $"HP: {GlobalManager.Instance.PlayerHealth}  |  Score: {GlobalManager.Instance.PlayerScore}";
-            _waveInfo.Text = $"Wave: {CombatManager.Instance.CurrentWave}/{CombatManager.Instance.TotalWaves}  |  Enemies: {CombatManager.Instance.EnemiesRemaining}";
+            _hud.Text = $"HP: {_player.Health:F0}  |  Score: {GlobalManager.Instance.PlayerScore}";
+            _waveInfo.Text = $"Wave: {_combatManager.CurrentWave}/{_combatManager.TotalWaves}  |  Enemies: {_combatManager.EnemiesRemaining}";
+        }
+
+        private void BuildPauseMenu()
+        {
+            _pauseLayer = new CanvasLayer
+            {
+                Name = "PauseInterface",
+                ProcessMode = Node.ProcessModeEnum.Always
+            };
+            AddChild(_pauseLayer);
+
+            _pauseRoot = new Control();
+            _pauseRoot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _pauseLayer.AddChild(_pauseRoot);
+
+            var backdrop = new ColorRect
+            {
+                Color = new Color(0.0f, 0.0f, 0.0f, 0.72f),
+                MouseFilter = Control.MouseFilterEnum.Stop
+            };
+            backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _pauseRoot.AddChild(backdrop);
+
+            var center = new CenterContainer();
+            center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _pauseRoot.AddChild(center);
+
+            var panel = new PanelContainer
+            {
+                CustomMinimumSize = new Vector2(420.0f, 0.0f)
+            };
+            center.AddChild(panel);
+            var layout = new VBoxContainer();
+            layout.AddThemeConstantOverride("separation", 12);
+            panel.AddChild(layout);
+            layout.AddChild(new Label
+            {
+                Text = "PAUSED",
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            var resumeButton = new Button { Text = "RESUME" };
+            resumeButton.Pressed += ResumeCombat;
+            layout.AddChild(resumeButton);
+
+            var optionsButton = new Button { Text = "OPTIONS" };
+            optionsButton.Pressed += OpenPauseOptions;
+            layout.AddChild(optionsButton);
+
+            _pauseRoot.Hide();
+        }
+
+        private void OnPlayerDied() => _combatManager.HandlePlayerDied();
+
+        private void OnGlobalStateChanged(GameState newState, GameState oldState)
+        {
+            _pauseRoot.Visible = newState == GameState.Paused;
+        }
+
+        private void ResumeCombat() => _globalManager.SetState(GameState.Combat);
+
+        private void OpenPauseOptions()
+        {
+            if (_pauseOptions is not null && GodotObject.IsInstanceValid(_pauseOptions))
+                return;
+
+            _pauseRoot.Hide();
+            _pauseOptions = new OptionsController { Name = "PauseOptions" };
+            _pauseOptions.Closed += OnPauseOptionsClosed;
+            _pauseLayer.AddChild(_pauseOptions);
+        }
+
+        private void OnPauseOptionsClosed()
+        {
+            _pauseOptions = null;
+            if (_globalManager.CurrentState == GameState.Paused)
+                _pauseRoot.Show();
         }
 
         private void OnWaveStarted(int wave, int count)

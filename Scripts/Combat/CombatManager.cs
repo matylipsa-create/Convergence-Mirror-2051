@@ -33,8 +33,11 @@ namespace Sinerys.Vision.Combat
     public partial class CombatManager : Node
     {
         private static CombatManager? _instance;
+        private GlobalManager? _globalManager;
         public static CombatManager Instance =>
-            _instance ?? throw new System.InvalidOperationException("CombatManager is not initialized.");
+            _instance is { } instance && GodotObject.IsInstanceValid(instance)
+                ? instance
+                : throw new InvalidOperationException("CombatManager is not initialized.");
 
         [Signal] public delegate void PhaseChangedEventHandler(int phase);
         [Signal] public delegate void WaveStartedEventHandler(int waveNumber, int enemyCount);
@@ -79,11 +82,36 @@ namespace Sinerys.Vision.Combat
         private string _currentWaveBossId = string.Empty;
         private bool _waveBossSpawned;
 
+        public override void _EnterTree()
+        {
+            if (_instance is not null && _instance != this && GodotObject.IsInstanceValid(_instance))
+            {
+                GD.PushError("[CombatManager] A duplicate instance was rejected.");
+                QueueFree();
+                return;
+            }
+
+            _instance = this;
+        }
+
         public override void _Ready()
         {
-            _instance = this;
-            GlobalManager.Instance.StateChanged += OnStateChanged;
+            if (_instance != this)
+                return;
+
+            _globalManager = GetNode<GlobalManager>("/root/GlobalManager");
+            _globalManager.StateChanged += OnStateChanged;
+            if (_globalManager.CurrentState == GameState.Combat)
+                InitializeCombat(_globalManager.CurrentMissionIndex);
             GD.Print("[CombatManager] Ready — Serious Sam-style portal combat system.");
+        }
+
+        public override void _ExitTree()
+        {
+            if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
+                _globalManager.StateChanged -= OnStateChanged;
+            if (_instance == this)
+                _instance = null;
         }
 
         private void OnStateChanged(GameState newState, GameState oldState)
@@ -134,7 +162,9 @@ namespace Sinerys.Vision.Combat
 
         public override void _Process(double delta)
         {
-            if (GlobalManager.Instance.CurrentState != GameState.Combat) return;
+            GlobalManager globalManager = _globalManager
+                ?? throw new InvalidOperationException("CombatManager is not connected to GlobalManager.");
+            if (globalManager.CurrentState != GameState.Combat) return;
 
             switch (CurrentPhase)
             {
@@ -297,6 +327,20 @@ namespace Sinerys.Vision.Combat
                 EmitSignal(SignalName.CombatComplete, false);
                 FinishMission(false);
             }
+        }
+
+        public void HandlePlayerDied()
+        {
+            if (_missionResultHandled ||
+                _globalManager?.CurrentState != GameState.Combat ||
+                CurrentPhase == CombatPhase.MissionFailed)
+            {
+                return;
+            }
+
+            SetPhase(CombatPhase.MissionFailed);
+            EmitSignal(SignalName.CombatComplete, false);
+            FinishMission(false);
         }
 
         private async void FinishMission(bool success)

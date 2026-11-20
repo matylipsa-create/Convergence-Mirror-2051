@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dfcegscsnb4ub"
+path="res://.godot/imported/stone_largeE.obj-6d44b763994d96f9384e2cbd9c6d029e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stone_largeE.obj-6d44b763994d96f9384e2cbd9c6d029e.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/stone_largeE.obj"
+dest_files=["res://.godot/imported/stone_largeE.obj-6d44b763994d96f9384e2cbd9c6d029e.mesh", "res://.godot/imported/stone_largeE.obj-6d44b763994d96f9384e2cbd9c6d029e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

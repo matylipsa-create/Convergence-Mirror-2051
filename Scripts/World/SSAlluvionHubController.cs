@@ -1,9 +1,12 @@
 using Godot;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Convergence.Core;
 using Convergence.UI;
 using Sinerys.Core.Persistence;
+using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 
 namespace Convergence.World
@@ -30,13 +33,19 @@ namespace Convergence.World
         private CanvasLayer? _hubInterface;
         private ShopUI? _shopUi;
         private Label? _moduleTitle;
+        private OptionButton? _missionSelector;
+        private Button? _deployMissionButton;
+        private CampaignManager? _campaignManager;
+        private readonly List<int> _missionNodeIds = new();
 
         public override void _Ready()
         {
             BuildHubInterface();
             _bountyManager = BountyManager.Instance;
+            _campaignManager = CampaignManager.Instance;
             _bountyManager.BountyChanged += OnBountyChanged;
             RefreshBountyBoard();
+            RefreshMissionSelector();
             _breachEventManager = GetNodeOrNull<BreachEventManager>("BreachEventManager")
                 ?? throw new InvalidOperationException("Hub requires a BreachEventManager child.");
             _breachEventManager.StatusChanged += OnBreachStatusChanged;
@@ -109,6 +118,44 @@ namespace Convergence.World
             lobbyButton.Pressed += EnterLounge;
             serviceButtons.AddChild(lobbyButton);
 
+            layout.AddChild(new Label
+            {
+                Text = "CAMPAIGN OPERATIONS",
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            _missionSelector = new OptionButton
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            _missionSelector.ItemSelected += OnMissionSelected;
+            layout.AddChild(_missionSelector);
+
+            _deployMissionButton = new Button
+            {
+                Text = "DEPLOY SELECTED MISSION",
+                CustomMinimumSize = new Vector2(0.0f, 40.0f)
+            };
+            _deployMissionButton.Pressed += DeploySelectedMission;
+            layout.AddChild(_deployMissionButton);
+
+            var campaignActions = new HBoxContainer();
+            campaignActions.AddThemeConstantOverride("separation", 8);
+            layout.AddChild(campaignActions);
+            var campaignMapButton = new Button
+            {
+                Text = "CAMPAIGN MAP",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            campaignMapButton.Pressed += ReturnToCampaignMap;
+            campaignActions.AddChild(campaignMapButton);
+            var mainMenuButton = new Button
+            {
+                Text = "MAIN MENU",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            mainMenuButton.Pressed += ExitToMainMenu;
+            campaignActions.AddChild(mainMenuButton);
+
             var moduleNav = new HBoxContainer();
             moduleNav.AddThemeConstantOverride("separation", 8);
             layout.AddChild(moduleNav);
@@ -147,6 +194,57 @@ namespace Convergence.World
             _bountyList = new VBoxContainer();
             _bountyList.AddThemeConstantOverride("separation", 6);
             layout.AddChild(_bountyList);
+        }
+
+        private void RefreshMissionSelector()
+        {
+            if (_missionSelector is null || _deployMissionButton is null)
+                return;
+
+            _missionSelector.Clear();
+            _missionNodeIds.Clear();
+            CampaignManager campaign = _campaignManager
+                ?? throw new InvalidOperationException("CampaignManager is unavailable.");
+            foreach (CampaignNode node in campaign.GetUnlockedNodes().OrderBy(node => node.Id))
+            {
+                _missionSelector.AddItem($"{node.Id:00}  //  {node.Name}");
+                _missionNodeIds.Add(node.Id);
+            }
+
+            bool hasAvailableMissions = _missionNodeIds.Count > 0;
+            _deployMissionButton.Disabled = !hasAvailableMissions;
+            if (hasAvailableMissions)
+                _missionSelector.Select(0);
+        }
+
+        private void OnMissionSelected(long selectedIndex)
+        {
+            if (_deployMissionButton is not null)
+                _deployMissionButton.Disabled =
+                    selectedIndex < 0 || selectedIndex >= _missionNodeIds.Count;
+        }
+
+        private void DeploySelectedMission()
+        {
+            if (_missionSelector is null ||
+                _missionSelector.Selected < 0 ||
+                _missionSelector.Selected >= _missionNodeIds.Count)
+            {
+                GD.PushWarning("[SS Alluvion] No unlocked campaign mission is selected.");
+                RefreshMissionSelector();
+                return;
+            }
+
+            CampaignManager campaign = _campaignManager
+                ?? throw new InvalidOperationException("CampaignManager is unavailable.");
+            campaign.SelectNode(_missionNodeIds[_missionSelector.Selected]);
+        }
+
+        private void ReturnToCampaignMap()
+        {
+            GlobalManager.Instance.SetMode(GameMode.FFTCampaign);
+            GlobalManager.Instance.SetState(GameState.CampaignMap);
+            SceneTransitionManager.Instance.TransitionToCampaignMap();
         }
 
         private void OpenShop()
@@ -297,11 +395,8 @@ namespace Convergence.World
         public void ExitToMainMenu()
         {
             GD.Print("[SS Alluvion] Regresando al menú principal.");
-            Error error = GetTree().ChangeSceneToFile("res://Scenes/UI/MainMenu.tscn");
-            if (error != Error.Ok)
-            {
-                GD.PushError($"[SS Alluvion] No se pudo volver al menú principal: {error}.");
-            }
+            GlobalManager.Instance.SetState(GameState.MainMenu);
+            SceneTransitionManager.Instance.TransitionToMainMenu();
         }
     }
 }

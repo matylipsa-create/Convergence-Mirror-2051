@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dkdit42jnrb30"
+path="res://.godot/imported/window-wide-type-b.obj-289f61e65e6c8a12e8eee704acd2a001.mesh"
+
+[deps]
+
+files=["res://.godot/imported/window-wide-type-b.obj-289f61e65e6c8a12e8eee704acd2a001.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/window-wide-type-b.obj"
+dest_files=["res://.godot/imported/window-wide-type-b.obj-289f61e65e6c8a12e8eee704acd2a001.mesh", "res://.godot/imported/window-wide-type-b.obj-289f61e65e6c8a12e8eee704acd2a001.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

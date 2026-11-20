@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://yumu04viwqb5"
+path="res://.godot/imported/chest.obj-48de15ce2555aa9aa228fd22adb6d9aa.mesh"
+
+[deps]
+
+files=["res://.godot/imported/chest.obj-48de15ce2555aa9aa228fd22adb6d9aa.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/chest.obj"
+dest_files=["res://.godot/imported/chest.obj-48de15ce2555aa9aa228fd22adb6d9aa.mesh", "res://.godot/imported/chest.obj-48de15ce2555aa9aa228fd22adb6d9aa.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

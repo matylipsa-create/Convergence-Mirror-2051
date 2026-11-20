@@ -106,6 +106,8 @@ public partial class HordeModeController : Node3D
     private int _nextFront;
     private bool _spawningEnabled;
     private bool _completionSavePending;
+    private bool _deathExitPending;
+    private bool _deathFinalizationStarted;
     private bool _awaitingExtractionChoice;
     private bool _riskRunActive;
     private bool _runEnded;
@@ -456,7 +458,7 @@ public partial class HordeModeController : Node3D
         _runEnded = true;
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
         UpdateHordeHud();
-        SceneTransitionManager.Instance.TransitionToShelterCamp();
+        SceneTransitionManager.Instance.TransitionToSSAlluvion();
     }
 
     private async void RetryBaseRewardAndExtract()
@@ -498,7 +500,7 @@ public partial class HordeModeController : Node3D
         _runEnded = true;
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
         UpdateHordeHud();
-        SceneTransitionManager.Instance.TransitionToShelterCamp();
+        SceneTransitionManager.Instance.TransitionToSSAlluvion();
     }
 
     private void OnContinueRiskRun()
@@ -568,7 +570,7 @@ public partial class HordeModeController : Node3D
         _runEnded = true;
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
         UpdateHordeHud();
-        SceneTransitionManager.Instance.TransitionToShelterCamp();
+        SceneTransitionManager.Instance.TransitionToSSAlluvion();
     }
 
     public bool DeployDefense(string defenseType, Vector3 position)
@@ -1075,6 +1077,11 @@ public partial class HordeModeController : Node3D
         }
 
         _completionSavePending = false;
+        if (_deathExitPending)
+        {
+            await FinalizePlayerDeathAsync();
+            return;
+        }
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == TotalWaves && !_runEnded)
@@ -1088,7 +1095,7 @@ public partial class HordeModeController : Node3D
                 _riskRunActive = false;
                 _runEnded = true;
                 AIOrchestrator.Instance?.StateMachine?.StartExtraction();
-                SceneTransitionManager.Instance.TransitionToShelterCamp();
+                SceneTransitionManager.Instance.TransitionToSSAlluvion();
             }
             else
             {
@@ -1113,10 +1120,21 @@ public partial class HordeModeController : Node3D
         _pendingEnemies = 0;
         if (_completionSavePending)
         {
+            _deathExitPending = true;
             UpdateHordeHud();
             return;
         }
 
+        await FinalizePlayerDeathAsync();
+    }
+
+    private async Task FinalizePlayerDeathAsync()
+    {
+        if (_deathFinalizationStarted)
+            return;
+
+        _deathFinalizationStarted = true;
+        _deathExitPending = false;
         _completionSavePending = true;
         bool lostHalfOfRiskLoot = _riskRunActive && CurrentWave > TotalWaves;
         if (!await FlushPendingScrapAsync(
@@ -1146,6 +1164,9 @@ public partial class HordeModeController : Node3D
 
         _completionSavePending = false;
         UpdateHordeHud();
+
+        GlobalManager.Instance.SetState(GameState.MainMenu);
+        SceneTransitionManager.Instance.TransitionToMainMenu();
     }
 
     private void UnlockMutagensForWave(int wave)

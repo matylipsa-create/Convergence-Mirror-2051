@@ -115,9 +115,9 @@ namespace Sinerys.Vision.Core
             TransitionTo("res://Scenes/Campaign/NpcDialogue.tscn", type, 0.6f);
         }
 
-        public void TransitionToShelterCamp(TransitionType type = TransitionType.IrisWipe)
+        public void TransitionToSSAlluvion(TransitionType type = TransitionType.IrisWipe)
         {
-            TransitionTo("res://Scenes/World/ShelterCamp.tscn", type, 0.8f);
+            TransitionTo("res://Scenes/World/SSAlluvion.tscn", type, 0.8f);
         }
 
         public void TransitionToMainMenu(TransitionType type = TransitionType.FadeToBlack)

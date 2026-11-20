@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/UI/OptionsController.cs" id="1_options_script"]
+
+[node name="Options" type="Control"]
+script = ExtResource("1_options_script")

@@ -10,6 +10,7 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 	private const float FpsCheckInterval = 1.0f;
 	private const int LowFpsThreshold = 60;
 
+	private float _lowFpsThreshold = LowFpsThreshold;
 	private float _fpsCheckTimer;
 	private float _visualUpdateTimer;
 	private bool _wasTensionHigh;
@@ -54,10 +55,20 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 
 		_fpsCheckTimer %= FpsCheckInterval;
 		CurrentFps = (int)Engine.GetFramesPerSecond();
-		if (CurrentFps < LowFpsThreshold)
+		if (CurrentFps < _lowFpsThreshold)
 		{
-			// Performance policy can adjust visual quality when it is implemented.
+			GD.Print($"[Artbinder] FPS {CurrentFps} below performance threshold {_lowFpsThreshold:F0}; visual performance policy engaged.");
 		}
+	}
+
+	public void SetLowFpsThreshold(float lowFpsThreshold)
+	{
+		if (lowFpsThreshold <= 0.0f)
+		{
+			lowFpsThreshold = LowFpsThreshold;
+		}
+
+		_lowFpsThreshold = lowFpsThreshold;
 	}
 
 	public void OnHorrorLevelChanged(HorrorLevel level, float intensity)

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://vyq8id80sfb3"
+path="res://.godot/imported/path_stoneEnd.obj-5c651eccb3f0b23ec8eb4a08df777a33.mesh"
+
+[deps]
+
+files=["res://.godot/imported/path_stoneEnd.obj-5c651eccb3f0b23ec8eb4a08df777a33.mesh"]
+
+source_file="res://Assets/Models/Environment/Models/OBJ format/path_stoneEnd.obj"
+dest_files=["res://.godot/imported/path_stoneEnd.obj-5c651eccb3f0b23ec8eb4a08df777a33.mesh", "res://.godot/imported/path_stoneEnd.obj-5c651eccb3f0b23ec8eb4a08df777a33.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

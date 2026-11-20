@@ -13,6 +13,7 @@ namespace Sinerys.Vision.UI
         private Button _pvpveButton = null!;
         private Button _hubButton = null!;
         private Button _exitButton = null!;
+        private Button _optionsButton = null!;
 
         public override void _Ready()
         {
@@ -22,15 +23,17 @@ namespace Sinerys.Vision.UI
             _pvpveButton = GetNode<Button>("PvPvEButton");
             _hubButton = GetNode<Button>("ShelterButton");
             _exitButton = GetNode<Button>("ExitButton");
+            _optionsButton = GetNode<Button>("OptionsButton");
             _createPilotButton.Pressed += OnCreatePilotPressed;
             _campaignButton.Pressed += OnCampaignPressed;
             _hordeButton.Pressed += OnHordePressed;
             _pvpveButton.Pressed += OnPvPvEPressed;
             _hubButton.Pressed += OnHubPressed;
             _exitButton.Pressed += OnExitPressed;
+            _optionsButton.Pressed += OnOptionsPressed;
             UiNavigation.Configure(
                 this,
-                new[] { _createPilotButton, _campaignButton, _hordeButton, _pvpveButton, _hubButton, _exitButton },
+                new[] { _createPilotButton, _campaignButton, _hordeButton, _pvpveButton, _hubButton, _optionsButton, _exitButton },
                 _createPilotButton);
         }
 
@@ -61,9 +64,16 @@ namespace Sinerys.Vision.UI
             GetTree().Quit();
         }
 
+        private void OnOptionsPressed()
+        {
+            Error error = GetTree().ChangeSceneToFile("res://Scenes/UI/Options.tscn");
+            if (error != Error.Ok)
+                GD.PushError($"[MainMenu] Could not open options: {error}.");
+        }
+
         private void OnHubPressed()
         {
-            Launch(GameModeLaunch.Shelter);
+            Launch(GameModeLaunch.SSAlluvion);
         }
 
         private void Launch(GameModeLaunch mode)

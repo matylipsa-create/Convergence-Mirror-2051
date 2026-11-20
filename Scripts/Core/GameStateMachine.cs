@@ -105,7 +105,7 @@ public partial class GameStateMachine : Node
         {
             case GlobalGameState.MainMenu:
             case GlobalGameState.CampaignMap:
-            case GlobalGameState.ShelterCamp:
+            case GlobalGameState.SSAlluvion:
                 ApplyState(MissionFlowState.Lobby);
                 break;
             case GlobalGameState.Combat:
