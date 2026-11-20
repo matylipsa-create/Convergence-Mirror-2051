@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Equipment;
 using Convergence.Audio;
 using Convergence.Core;
 using Sinerys.Visuals;
@@ -203,6 +204,9 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private float _shopDamageMultiplier = 1.0f;
     private float _permanentDamageMultiplier = 1.0f;
     private float _permanentMoveSpeedMultiplier = 1.0f;
+    private float _aegisDamageMultiplier = 1.0f;
+    private float _aegisMobilityMultiplier = 1.0f;
+    private float _aegisDefenseMultiplier = 1.0f;
     private float _baseMaxHealth;
     private float _dnaMaxHealthMultiplier = 1.0f;
     private float _dnaMovementSpeedMultiplier = 1.0f;
@@ -282,6 +286,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public OperatorStats? DnaStats => _dnaStats;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
+        _aegisMobilityMultiplier *
         _craftedMoveSpeedMultiplier *
         _dnaMovementSpeedMultiplier *
         (1.0f + _activeBuffs.MoveSpeedBoost) *
@@ -463,6 +468,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             _weapon.Fired += OnWeaponFired;
         Died += OnPlayerDied;
         _baseWeaponDamage = _weapon?.Damage ?? 0.0f;
+        PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
+            ?? throw new InvalidOperationException("Player requires the PlayerProgressStore autoload.");
+        CoreProfileDefinition coreProfile = AegisCoreSystem.GetProfile(
+            progressStore.CurrentProgress.CoreMutagenProfile);
+        _aegisDamageMultiplier = coreProfile.DamageMultiplier;
+        _aegisMobilityMultiplier = coreProfile.MobilityMultiplier;
+        _aegisDefenseMultiplier = coreProfile.DefenseMultiplier;
         RefreshPermanentHordeUpgrades();
         if (_dnaProfile is null &&
             NpcPopulationCatalog.LoadDefault().TryGetProfile(
@@ -884,6 +896,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         float previousMaxHealth = MaxHealth;
         MaxHealth = (_baseMaxHealth + vitalityRank * 10.0f) *
                     _dnaMaxHealthMultiplier *
+                    _aegisDefenseMultiplier *
                     (1.0f + _activeBuffs.MaxHpBuffPercentage);
         if (vitalityRank > _appliedVitalityRank)
             _health = Mathf.Min(MaxHealth, _health + MaxHealth - previousMaxHealth);
@@ -932,6 +945,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         {
             _weapon.Damage = _baseWeaponDamage *
                 _mutagenDamageMultiplier *
+                _aegisDamageMultiplier *
                 _permanentDamageMultiplier *
                 _shopDamageMultiplier *
                 _hordeDamageMultiplier *

@@ -1,5 +1,7 @@
 using System;
+using ConquerOfDarkness.Equipment;
 using Godot;
+using Sinerys.Core.Persistence;
 
 namespace Sinerys.Combat;
 
@@ -73,6 +75,14 @@ public partial class AegisController : CharacterBody3D, ConquerOfDarkness.IDamag
             ?? throw new InvalidOperationException(
                 $"{nameof(AegisController)} requires a ShaderMaterial on '{VisualPath}'.");
 
+        PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
+            ?? throw new InvalidOperationException("A.E.G.I.S. requires the PlayerProgressStore autoload.");
+        CoreProfileDefinition profile = AegisCoreSystem.GetProfile(
+            progressStore.CurrentProgress.CoreMutagenProfile);
+        MaxHp *= profile.DefenseMultiplier;
+        CurrentHp = Mathf.Min(CurrentHp, MaxHp);
+        Speed *= profile.MobilityMultiplier;
+        RampageSpeed *= profile.MobilityMultiplier;
         AddToGroup("Aegis");
     }
 

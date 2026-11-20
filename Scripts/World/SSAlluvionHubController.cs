@@ -34,6 +34,7 @@ namespace Convergence.World
         private OptionButton? _missionSelector;
         private Button? _deployMissionButton;
         private CampaignManager? _campaignManager;
+        private AegisHangarPanel? _hangarPanel;
         private readonly List<int> _missionNodeIds = new();
 
         public override void _Ready()
@@ -54,6 +55,8 @@ namespace Convergence.World
                 _bountyManager.BountyChanged -= OnBountyChanged;
             if (_shopUi is not null && GodotObject.IsInstanceValid(_shopUi))
                 _shopUi.Closed -= OnShopClosed;
+            if (_hangarPanel is not null && GodotObject.IsInstanceValid(_hangarPanel))
+                _hangarPanel.Closed -= OnHangarClosed;
         }
 
         private void BuildHubInterface()
@@ -354,9 +357,30 @@ namespace Convergence.World
             };
             _moduleTitle!.Text = $"{moduleName}  //  OPERATIONS";
             GD.Print($"[SS Alluvion] Entrando al módulo: {module}");
+            if (module == HubModule.Hangar)
+                OpenHangar();
         }
 
         public void SetModule(HubModule module) => EnterModule(module);
+
+        private void OpenHangar()
+        {
+            if (_hangarPanel is not null && GodotObject.IsInstanceValid(_hangarPanel))
+                return;
+            if (_hubInterface is null)
+                throw new InvalidOperationException("Hub interface is unavailable.");
+
+            _hangarPanel = new AegisHangarPanel { Name = "AegisHangarPanel" };
+            _hangarPanel.Closed += OnHangarClosed;
+            _hubInterface.AddChild(_hangarPanel);
+        }
+
+        private void OnHangarClosed()
+        {
+            if (_hangarPanel is not null && GodotObject.IsInstanceValid(_hangarPanel))
+                _hangarPanel.Closed -= OnHangarClosed;
+            _hangarPanel = null;
+        }
 
         public void EnterLounge()
         {

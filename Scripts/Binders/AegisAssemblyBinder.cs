@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ConquerOfDarkness.Data;
+using ConquerOfDarkness.Equipment;
 using Convergence.Core;
 using Godot;
 using Sinerys.Core.Persistence;
@@ -82,6 +84,10 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
         SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
             ?? throw new InvalidOperationException("AEGIS assembly requires the SaveManager autoload.");
+        PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
+            ?? throw new InvalidOperationException("AEGIS assembly requires the PlayerProgressStore autoload.");
+        PlayerProgressData progress = progressStore.CurrentProgress;
+        progress.Validate();
         string selectedColorKey = saveManager.CurrentData.AegisColor;
         if (!palette.Palette.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
             string.IsNullOrWhiteSpace(selectedColorHex))
@@ -134,6 +140,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             _generatedParts.Add(meshInstance);
         }
 
+        AddLoadoutVisuals(progress, baseMaterial, palette.Palette);
         _initialized = true;
         IsActive = false;
         GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
@@ -154,6 +161,113 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         _generatedParts.Clear();
         _materials.Clear();
         _initialized = false;
+    }
+
+    public void RefreshAssembly()
+    {
+        if (_initialized)
+            ShutdownSynapse();
+        InitializeSynapse();
+    }
+
+    private void AddLoadoutVisuals(
+        PlayerProgressData progress,
+        ShaderMaterial baseMaterial,
+        Dictionary<string, string?> palette)
+    {
+        foreach ((AegisCustomizationSlot slot, string pieceId) in progress.EquippedAegisPieces)
+        {
+            string colorKey = GetLoadoutColorKey(slot, pieceId);
+            if (!palette.TryGetValue(colorKey, out string? colorHex) || string.IsNullOrWhiteSpace(colorHex))
+                throw new InvalidDataException($"A.E.G.I.S. palette is missing loadout color '{colorKey}'.");
+
+            Mesh mesh;
+            Vector3 position;
+            switch (slot)
+            {
+                case AegisCustomizationSlot.Arms:
+                    mesh = new BoxMesh { Size = new Vector3(0.34f, 0.28f, 0.48f) };
+                    position = new Vector3(0.46f, 1.38f, -0.13f);
+                    break;
+                case AegisCustomizationSlot.Torso:
+                    mesh = new BoxMesh { Size = new Vector3(0.58f, 0.34f, 0.12f) };
+                    position = new Vector3(0.0f, 1.15f, -0.24f);
+                    break;
+                case AegisCustomizationSlot.Legs:
+                    mesh = new BoxMesh { Size = new Vector3(0.58f, 0.18f, 0.42f) };
+                    position = new Vector3(0.0f, 0.48f, -0.11f);
+                    break;
+                case AegisCustomizationSlot.Core:
+                    mesh = new SphereMesh { Radius = 0.14f, Height = 0.28f, RadialSegments = 12, Rings = 8 };
+                    position = new Vector3(0.0f, 1.2f, -0.31f);
+                    break;
+                case AegisCustomizationSlot.Weapon:
+                    mesh = new BoxMesh { Size = new Vector3(0.18f, 0.16f, 0.72f) };
+                    position = new Vector3(0.58f, 0.99f, -0.43f);
+                    break;
+                case AegisCustomizationSlot.Shield:
+                    mesh = new BoxMesh { Size = new Vector3(0.14f, 0.62f, 0.5f) };
+                    position = new Vector3(-0.75f, 1.07f, 0.0f);
+                    break;
+                case AegisCustomizationSlot.Unleashed:
+                    mesh = new CylinderMesh
+                    {
+                        TopRadius = 0.015f,
+                        BottomRadius = 0.17f,
+                        Height = 0.32f,
+                        RadialSegments = 8
+                    };
+                    position = new Vector3(0.0f, 1.84f, 0.0f);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(slot), slot, "Unknown A.E.G.I.S. slot.");
+            }
+
+            var loadoutPart = new MeshInstance3D
+            {
+                Name = $"Loadout_{slot}_{pieceId}",
+                Mesh = mesh,
+                Position = position,
+                MaterialOverride = GetMaterial(baseMaterial, colorKey, colorHex)
+            };
+            AddChild(loadoutPart);
+            _generatedParts.Add(loadoutPart);
+            if (slot == AegisCustomizationSlot.Arms)
+            {
+                var oppositeArm = new MeshInstance3D
+                {
+                    Name = $"Loadout_{slot}_{pieceId}_Opposite",
+                    Mesh = mesh,
+                    Position = new Vector3(-position.X, position.Y, position.Z),
+                    MaterialOverride = loadoutPart.MaterialOverride
+                };
+                AddChild(oppositeArm);
+                _generatedParts.Add(oppositeArm);
+            }
+        }
+    }
+
+    private static string GetLoadoutColorKey(AegisCustomizationSlot slot, string pieceId)
+    {
+        if (slot == AegisCustomizationSlot.Core)
+            return "tech_cyan";
+
+        string prefix = pieceId.Split('_', 2)[0];
+        return prefix switch
+        {
+            "nightmare" or "reaper" => "abyssal_red",
+            "breeders" or "darkaeon" => "golden_accent",
+            "reverso" => "tech_cyan",
+            "omnios" => "base",
+            _ => slot switch
+            {
+                AegisCustomizationSlot.Arms or AegisCustomizationSlot.Shield => "steel_blue",
+                AegisCustomizationSlot.Torso or AegisCustomizationSlot.Unleashed => "golden_accent",
+                AegisCustomizationSlot.Legs => "ink",
+                AegisCustomizationSlot.Weapon => "abyssal_red",
+                _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "Unknown A.E.G.I.S. slot.")
+            }
+        };
     }
 
     private ShaderMaterial GetMaterial(ShaderMaterial baseMaterial, string colorKey, string colorHex)

@@ -26,6 +26,7 @@ buses/default_bus_layout="uid://yl83ywtlw332"
 [autoload]
 
 EventBus="*res://Scripts/Core/EventBus.cs"
+PlayerProgressStore="*res://Scripts/Core/Persistence/PlayerProgressStore.cs"
 TimeManager="*res://Scripts/Systems/TimeManager.cs"
 SaveManager="*res://Scripts/Core/Persistence/SaveManager.cs"
 PlayerProgressionManager="*res://Scripts/Core/PlayerProgressionManager.cs"
