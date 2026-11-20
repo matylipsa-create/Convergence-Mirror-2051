@@ -42,6 +42,7 @@ public partial class DynamicCamera3D : Node3D
         TopLevel = true;
         _springArm.Position = new Vector3(CameraOffset.X, 0.0f, 0.0f);
         _springArm.SpringLength = Mathf.Abs(CameraOffset.Z);
+        Camera.Rotation = new Vector3(0.0f, Mathf.Pi, 0.0f);
         GlobalPosition = GetTargetPosition();
         UpdateCameraRotation();
     }

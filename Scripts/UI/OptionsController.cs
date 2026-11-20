@@ -1,142 +1,253 @@
 using System;
-using System.Collections.Generic;
 using Godot;
+using Convergence.UI;
 
 namespace ConquerOfDarkness;
 
 public partial class OptionsController : Control
 {
+    private static readonly (string Label, string Action)[] RebindableActions =
+    {
+        ("Move forward", "move_forward"),
+        ("Move backward", "move_back"),
+        ("Move left", "move_left"),
+        ("Move right", "move_right"),
+        ("Jump", "jump"),
+        ("Parry", "parry"),
+        ("Crouch", "crouch"),
+        ("Transform AEGIS", "transform"),
+        ("Harpoon", "harpoon"),
+        ("Harpoon mode", "harpoon_mode"),
+        ("Spectrum visor", "spectrum_visor"),
+        ("Cycle mutagen", "cycle_mutagen"),
+        ("Interact", "interact"),
+        ("Pause", "pause"),
+        ("Shooting gallery", "open_gallery"),
+        ("Dodge", "dodge")
+    };
+
     [Signal]
     public delegate void ClosedEventHandler();
 
     private VBoxContainer _content = null!;
-    private VBoxContainer _activeTab = null!;
+    private ScrollContainer _tabViewport = null!;
+    private VBoxContainer? _activeTab;
+    private Func<VBoxContainer> _activeTabBuilder = null!;
     private UserSettingsManager _settings = null!;
-    private PerformanceMonitor? _monitor;
-    private AdaptiveGraphicsManager? _graphics;
     private HardwareCapabilityDetector? _detector;
+    private bool _waitingForRebind;
+    private string? _rebindingAction;
+    private Label? _rebindStatus;
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _settings = GetTree().Root.GetNodeOrNull("/root/UserSettingsManager") as UserSettingsManager
             ?? throw new InvalidOperationException("UserSettingsManager autoload is unavailable.");
-        _monitor = GetTree().Root.GetNodeOrNull("/root/PerformanceMonitor") as PerformanceMonitor;
-        _graphics = GetTree().Root.GetNodeOrNull("/root/AdaptiveGraphics") as AdaptiveGraphicsManager;
         _detector = GetTree().Root.GetNodeOrNull("/root/HardwareCapabilityDetector") as HardwareCapabilityDetector;
 
         BuildUi();
-
         GD.Print("[Options] Options scene initialized.");
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (!_waitingForRebind || @event is not InputEventKey { Pressed: true, Echo: false } keyEvent)
+            return;
+
+        Key key = keyEvent.PhysicalKeycode != Key.None ? keyEvent.PhysicalKeycode : keyEvent.Keycode;
+        if (key == Key.Escape)
+        {
+            CancelRebind();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (key == Key.None || _rebindingAction is null)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (_settings.IsKeyBindingUsedByOtherAction(key, _rebindingAction))
+        {
+            if (_rebindStatus is not null)
+                _rebindStatus.Text = $"{key} is already assigned. Choose another key.";
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        _settings.SetKeyBinding(_rebindingAction, key);
+        _settings.Save();
+        _waitingForRebind = false;
+        _rebindingAction = null;
+        _settings.SetKeyBindingCaptureActive(false);
+        ShowTab(_activeTabBuilder);
+        GetViewport().SetInputAsHandled();
+    }
+
+    public override void _ExitTree()
+    {
+        if (_settings is not null && GodotObject.IsInstanceValid(_settings))
+            _settings.SetKeyBindingCaptureActive(false);
     }
 
     private void BuildUi()
     {
-        _content = new VBoxContainer();
-        _content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(_content);
+        var margin = new MarginContainer();
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        margin.AddThemeConstantOverride("margin_left", 24);
+        margin.AddThemeConstantOverride("margin_top", 20);
+        margin.AddThemeConstantOverride("margin_right", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 20);
+        AddChild(margin);
 
-        Button backButton = new Button();
-        backButton.Text = "Volver";
+        _content = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _content.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(_content);
+
+        var navigation = new HBoxContainer();
+        navigation.AddThemeConstantOverride("separation", 8);
+        _content.AddChild(navigation);
+
+        Button backButton = new() { Text = "Volver" };
         backButton.Pressed += OnBackPressed;
-        _content.AddChild(backButton);
+        navigation.AddChild(backButton);
 
-        Button graphicsTabButton = new Button();
-        graphicsTabButton.Text = "Gráficas";
-        graphicsTabButton.Pressed += () => ShowTab(BuildGraphicsTab());
-        _content.AddChild(graphicsTabButton);
+        Button graphicsTabButton = new() { Text = "Gráficas" };
+        graphicsTabButton.Pressed += () => ShowTab(BuildGraphicsTab);
+        navigation.AddChild(graphicsTabButton);
 
-        Button audioTabButton = new Button();
-        audioTabButton.Text = "Audio";
-        audioTabButton.Pressed += () => ShowTab(BuildAudioTab());
-        _content.AddChild(audioTabButton);
+        Button audioTabButton = new() { Text = "Audio" };
+        audioTabButton.Pressed += () => ShowTab(BuildAudioTab);
+        navigation.AddChild(audioTabButton);
 
-        Button controlsTabButton = new Button();
-        controlsTabButton.Text = "Controles";
-        controlsTabButton.Pressed += () => ShowTab(BuildControlsTab());
-        _content.AddChild(controlsTabButton);
+        Button controlsTabButton = new() { Text = "Controles" };
+        controlsTabButton.Pressed += () => ShowTab(BuildControlsTab);
+        navigation.AddChild(controlsTabButton);
 
-        ShowTab(BuildGraphicsTab());
+        _tabViewport = new ScrollContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        _content.AddChild(_tabViewport);
+        ShowTab(BuildGraphicsTab);
+        UiNavigation.ConfigureAllButtons(this);
     }
 
     private VBoxContainer BuildGraphicsTab()
     {
-        VBoxContainer tab = new VBoxContainer();
-        tab.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var tab = CreateTab();
+        tab.AddChild(new Label { Text = "PERFORMANCE PRESET" });
 
-        Label qualityLabel = new Label();
-        qualityLabel.Text = "Calidad gráfica";
-        tab.AddChild(qualityLabel);
-
+        var profiles = new HBoxContainer();
+        profiles.AddThemeConstantOverride("separation", 8);
+        tab.AddChild(profiles);
         foreach (PerformanceProfile profile in Enum.GetValues<PerformanceProfile>())
         {
-            Button profileButton = new Button();
-            profileButton.Text = profile.ToString();
+            Button profileButton = new()
+            {
+                Text = profile.ToString(),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
             profileButton.Pressed += () => ApplyProfile(profile);
-            tab.AddChild(profileButton);
+            profiles.AddChild(profileButton);
         }
 
-        Button applyRecommendedButton = new Button();
-        applyRecommendedButton.Text = "Aplicar recomendación de hardware";
+        Button applyRecommendedButton = new()
+        {
+            Text = "Apply hardware recommendation",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
         applyRecommendedButton.Pressed += ApplyRecommendedProfile;
         tab.AddChild(applyRecommendedButton);
 
-        Label qualityModeLabel = new Label();
-        qualityModeLabel.Text = "Modo de calidad";
-        tab.AddChild(qualityModeLabel);
-
+        tab.AddChild(new Label { Text = "GRAPHICS QUALITY" });
+        var qualityModes = new HBoxContainer();
+        qualityModes.AddThemeConstantOverride("separation", 8);
+        tab.AddChild(qualityModes);
         foreach (GraphicsQualityMode mode in Enum.GetValues<GraphicsQualityMode>())
         {
-            Button modeButton = new Button();
-            modeButton.Text = mode.ToString();
+            Button modeButton = new()
+            {
+                Text = mode.ToString(),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
             modeButton.Pressed += () => ApplyQualityMode(mode);
-            tab.AddChild(modeButton);
+            qualityModes.AddChild(modeButton);
         }
 
-        CheckBox vsyncCheckbox = new CheckBox();
-        vsyncCheckbox.Text = "VSync";
-        vsyncCheckbox.ButtonPressed = _settings.VsyncEnabled;
-        vsyncCheckbox.Toggled += (bool pressed) => OnVSyncToggled(pressed);
+        var frameRateLabel = new Label { Text = $"Frame-rate limit: {_settings.FrameRateCap:0} FPS" };
+        tab.AddChild(frameRateLabel);
+        var frameRateSlider = new HSlider
+        {
+            MinValue = 30.0,
+            MaxValue = 240.0,
+            Step = 15.0,
+            Value = _settings.FrameRateCap,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        frameRateSlider.ValueChanged += (double value) =>
+        {
+            frameRateLabel.Text = $"Frame-rate limit: {value:0} FPS";
+            OnFrameRateChanged(value);
+        };
+        tab.AddChild(frameRateSlider);
+
+        CheckBox vsyncCheckbox = new()
+        {
+            Text = "VSync",
+            ButtonPressed = _settings.VsyncEnabled
+        };
+        vsyncCheckbox.Toggled += OnVSyncToggled;
         tab.AddChild(vsyncCheckbox);
 
+        CheckBox fullscreenCheckbox = new()
+        {
+            Text = "Fullscreen",
+            ButtonPressed = _settings.Fullscreen
+        };
+        fullscreenCheckbox.Toggled += OnFullscreenToggled;
+        tab.AddChild(fullscreenCheckbox);
         return tab;
     }
 
     private VBoxContainer BuildAudioTab()
     {
-        VBoxContainer tab = new VBoxContainer();
-        tab.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var tab = CreateTab();
+        tab.AddChild(new Label { Text = "VOLUME" });
 
-        Label volumeLabel = new Label();
-        volumeLabel.Text = "Volumen";
-        tab.AddChild(volumeLabel);
-
-        foreach (string busName in new List<string>
+        foreach (string busName in new[]
         {
             "Master",
             "Music",
             "SFX",
             "ProceduralAmbience",
-            "Microphone",
+            "Microphone"
         })
         {
-            Label busLabel = new Label();
-            busLabel.Text = busName;
-
-            HSlider slider = new HSlider
+            tab.AddChild(new Label { Text = busName });
+            var slider = new HSlider
             {
                 MinValue = -60.0,
                 MaxValue = 0.0,
                 Step = 0.5,
-                Value = (double)_settings.GetBusVolumeDb(busName),
+                Value = _settings.GetBusVolumeDb(busName),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
             slider.ValueChanged += (double value) => OnBusVolumeChanged(busName, (float)value);
-            tab.AddChild(busLabel);
             tab.AddChild(slider);
 
-            CheckBox muteCheckbox = new CheckBox();
-            muteCheckbox.Text = "Mute";
-            muteCheckbox.ButtonPressed = _settings.GetBusMuted(busName);
+            var muteCheckbox = new CheckBox
+            {
+                Text = "Mute",
+                ButtonPressed = _settings.GetBusMuted(busName)
+            };
             muteCheckbox.Toggled += (bool pressed) => OnBusMuteToggled(busName, pressed);
             tab.AddChild(muteCheckbox);
         }
@@ -146,113 +257,177 @@ public partial class OptionsController : Control
 
     private VBoxContainer BuildControlsTab()
     {
-        VBoxContainer tab = new VBoxContainer();
-        tab.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-
-        Label sensitivityLabel = new Label();
-        sensitivityLabel.Text = "Sensibilidad";
+        var tab = CreateTab();
+        var sensitivityLabel = new Label { Text = $"Mouse sensitivity: {_settings.Sensitivity:0.00}" };
         tab.AddChild(sensitivityLabel);
-
-        HSlider sensitivitySlider = new HSlider
+        var sensitivitySlider = new HSlider
         {
             MinValue = 0.1,
             MaxValue = 3.0,
             Step = 0.05,
-            Value = (double)_settings.Sensitivity,
+            Value = _settings.Sensitivity,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        sensitivitySlider.ValueChanged += (double value) => OnSensitivityChanged((float)value);
+        sensitivitySlider.ValueChanged += (double value) =>
+        {
+            sensitivityLabel.Text = $"Mouse sensitivity: {value:0.00}";
+            OnSensitivityChanged((float)value);
+        };
         tab.AddChild(sensitivitySlider);
 
-        Button invertYButton = new Button();
-        invertYButton.Text = _settings.InvertY ? "Inversión Y: Activada" : "Inversión Y: Desactivada";
-        invertYButton.Pressed += OnInvertYPressed;
+        var invertYButton = new Button
+        {
+            Text = _settings.InvertY ? "Invert Y: On" : "Invert Y: Off"
+        };
+        invertYButton.Pressed += () =>
+        {
+            _settings.SetInvertY(!_settings.InvertY);
+            invertYButton.Text = _settings.InvertY ? "Invert Y: On" : "Invert Y: Off";
+            _settings.Save();
+        };
         tab.AddChild(invertYButton);
 
-        Label fovLabel = new Label();
-        fovLabel.Text = "FOV";
+        var fovLabel = new Label { Text = $"Field of view: {_settings.Fov:0}°" };
         tab.AddChild(fovLabel);
-
-        HSlider fovSlider = new HSlider
+        var fovSlider = new HSlider
         {
             MinValue = 20.0,
             MaxValue = 120.0,
             Step = 1.0,
-            Value = (double)_settings.Fov,
+            Value = _settings.Fov,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        fovSlider.ValueChanged += (double value) => OnFovChanged((float)value);
+        fovSlider.ValueChanged += (double value) =>
+        {
+            fovLabel.Text = $"Field of view: {value:0}°";
+            OnFovChanged((float)value);
+        };
         tab.AddChild(fovSlider);
 
-        CheckBox subtitlesCheckbox = new CheckBox();
-        subtitlesCheckbox.Text = "Subtítulos";
-        subtitlesCheckbox.ButtonPressed = _settings.Subtitles;
-        subtitlesCheckbox.Toggled += (bool pressed) => OnSubtitlesToggled(pressed);
+        var subtitlesCheckbox = new CheckBox
+        {
+            Text = "Subtitles",
+            ButtonPressed = _settings.Subtitles
+        };
+        subtitlesCheckbox.Toggled += OnSubtitlesToggled;
         tab.AddChild(subtitlesCheckbox);
 
-        CheckBox accessibilityCheckbox = new CheckBox();
-        accessibilityCheckbox.Text = "Accesibilidad";
-        accessibilityCheckbox.ButtonPressed = _settings.Accessibility;
-        accessibilityCheckbox.Toggled += (bool pressed) => OnAccessibilityToggled(pressed);
+        var accessibilityCheckbox = new CheckBox
+        {
+            Text = "Accessibility options",
+            ButtonPressed = _settings.Accessibility
+        };
+        accessibilityCheckbox.Toggled += OnAccessibilityToggled;
         tab.AddChild(accessibilityCheckbox);
 
-        Button saveButton = new Button();
-        saveButton.Text = "Guardar";
+        tab.AddChild(new Label { Text = "KEY BINDINGS  //  Select a key button, then press a key. Escape cancels." });
+        foreach ((string label, string action) in RebindableActions)
+        {
+            var row = new HBoxContainer();
+            row.AddChild(new Label
+            {
+                Text = label,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            });
+            var bindingButton = new Button
+            {
+                Text = _settings.GetKeyBinding(action).ToString(),
+                CustomMinimumSize = new Vector2(130.0f, 0.0f)
+            };
+            bindingButton.Pressed += () => BeginRebind(action, bindingButton);
+            row.AddChild(bindingButton);
+            tab.AddChild(row);
+        }
+
+        _rebindStatus = new Label { Text = "Mouse: fire/attack = left click; cast mutagen = right click." };
+        tab.AddChild(_rebindStatus);
+
+        var actions = new HBoxContainer();
+        var saveButton = new Button { Text = "Save" };
         saveButton.Pressed += OnSavePressed;
-        tab.AddChild(saveButton);
-
-        Button resetButton = new Button();
-        resetButton.Text = "Restaurar valores";
+        actions.AddChild(saveButton);
+        var resetButton = new Button { Text = "Restore defaults" };
         resetButton.Pressed += OnResetPressed;
-        tab.AddChild(resetButton);
-
+        actions.AddChild(resetButton);
+        tab.AddChild(actions);
         return tab;
     }
 
-    private void ShowTab(VBoxContainer tab)
+    private static VBoxContainer CreateTab()
     {
-        if (_activeTab != null)
+        var tab = new VBoxContainer
         {
-            _content.RemoveChild(_activeTab);
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        tab.AddThemeConstantOverride("separation", 8);
+        return tab;
+    }
+
+    private void ShowTab(Func<VBoxContainer> tabBuilder)
+    {
+        if (_waitingForRebind)
+        {
+            _waitingForRebind = false;
+            _rebindingAction = null;
+            _settings.SetKeyBindingCaptureActive(false);
         }
 
-        _activeTab = tab;
-        _content.AddChild(tab);
+        if (_activeTab is not null)
+        {
+            _tabViewport.RemoveChild(_activeTab);
+            _activeTab.QueueFree();
+        }
+
+        _activeTabBuilder = tabBuilder;
+        _activeTab = tabBuilder();
+        _tabViewport.AddChild(_activeTab);
+        UiNavigation.ConfigureAllButtons(this);
+    }
+
+    private void BeginRebind(string action, Button button)
+    {
+        _waitingForRebind = true;
+        _rebindingAction = action;
+        _settings.SetKeyBindingCaptureActive(true);
+        button.Text = "Press a key...";
+        if (_rebindStatus is not null)
+            _rebindStatus.Text = $"Waiting for a key for {action}. Escape cancels.";
+    }
+
+    private void CancelRebind()
+    {
+        _waitingForRebind = false;
+        _rebindingAction = null;
+        _settings.SetKeyBindingCaptureActive(false);
+        ShowTab(_activeTabBuilder);
     }
 
     private void ApplyProfile(PerformanceProfile profile)
     {
         int fps = HardwareCapabilityDetector.GetFrameRateForProfile(profile);
         GraphicsQualityMode mode = HardwareCapabilityDetector.GetQualityModeForProfile(profile);
-
-        if (_monitor is not null)
-        {
-            _monitor.SetTargetFps(fps);
-        }
-
-        if (_graphics is not null)
-        {
-            _graphics.SetQualityMode(mode);
-        }
-
         _settings.SetQualityMode((int)mode);
         _settings.SetFrameRateCap(fps);
         _settings.Save();
         _settings.Apply();
-
         GD.Print($"[Options] Performance profile applied: {profile} (fps={fps}, quality={mode}).");
+        ShowTab(BuildGraphicsTab);
     }
 
     private void ApplyRecommendedProfile()
     {
         _detector ??= GetTree().Root.GetNodeOrNull("/root/HardwareCapabilityDetector") as HardwareCapabilityDetector;
-        if (_detector is not null)
-        {
-            _detector.ApplyRecommendedProfile();
-            PerformanceProfile profile = _detector.RecommendedProfile;
-            _settings.SetQualityMode((int)HardwareCapabilityDetector.GetQualityModeForProfile(profile));
-            _settings.SetFrameRateCap(HardwareCapabilityDetector.GetFrameRateForProfile(profile));
-            _settings.Save();
-            GD.Print("[Options] Recommended hardware profile applied.");
-        }
+        if (_detector is null)
+            throw new InvalidOperationException("HardwareCapabilityDetector is unavailable.");
+
+        PerformanceProfile profile = _detector.RecommendedProfile;
+        _settings.SetQualityMode((int)HardwareCapabilityDetector.GetQualityModeForProfile(profile));
+        _settings.SetFrameRateCap(HardwareCapabilityDetector.GetFrameRateForProfile(profile));
+        _settings.Save();
+        _settings.Apply();
+        GD.Print($"[Options] Recommended hardware profile applied: {profile}.");
+        ShowTab(BuildGraphicsTab);
     }
 
     private void ApplyQualityMode(GraphicsQualityMode mode)
@@ -261,11 +436,26 @@ public partial class OptionsController : Control
         _settings.Save();
         _settings.Apply();
         GD.Print($"[Options] Quality mode applied: {mode}.");
+        ShowTab(BuildGraphicsTab);
+    }
+
+    private void OnFrameRateChanged(double value)
+    {
+        _settings.SetFrameRateCap((float)value);
+        _settings.Save();
+        _settings.Apply();
     }
 
     private void OnVSyncToggled(bool pressed)
     {
         _settings.SetVSyncEnabled(pressed);
+        _settings.Save();
+        _settings.Apply();
+    }
+
+    private void OnFullscreenToggled(bool pressed)
+    {
+        _settings.SetFullscreen(pressed);
         _settings.Save();
         _settings.Apply();
     }
@@ -298,23 +488,9 @@ public partial class OptionsController : Control
         QueueFree();
     }
 
-    private void OnSensitivityChanged(float value)
-    {
-        _settings.SetSensitivity(value);
-    }
+    private void OnSensitivityChanged(float value) => _settings.SetSensitivity(value);
 
-    private void OnInvertYPressed()
-    {
-        bool next = !_settings.InvertY;
-        _settings.SetInvertY(next);
-        GD.Print($"[Options] Invert Y axis set to {next}.");
-        _settings.Save();
-    }
-
-    private void OnFovChanged(float value)
-    {
-        _settings.SetFov(value);
-    }
+    private void OnFovChanged(float value) => _settings.SetFov(value);
 
     private void OnSubtitlesToggled(bool pressed)
     {
@@ -340,6 +516,7 @@ public partial class OptionsController : Control
         _settings.ResetToDefaults();
         _settings.Save();
         _settings.Apply();
+        ShowTab(_activeTabBuilder);
         GD.Print("[Options] User settings restored to defaults.");
     }
 }

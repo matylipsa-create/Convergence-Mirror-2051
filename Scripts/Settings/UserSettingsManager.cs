@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -20,6 +21,26 @@ public partial class UserSettingsManager : Node
         ["Microphone"] = 0.0f,
     };
 
+    private static readonly Dictionary<string, Key> DefaultKeyBindings = new(StringComparer.Ordinal)
+    {
+        ["move_forward"] = Key.W,
+        ["move_back"] = Key.S,
+        ["move_left"] = Key.A,
+        ["move_right"] = Key.D,
+        ["jump"] = Key.Space,
+        ["parry"] = Key.Q,
+        ["crouch"] = Key.Ctrl,
+        ["transform"] = Key.T,
+        ["harpoon"] = Key.F,
+        ["harpoon_mode"] = Key.R,
+        ["spectrum_visor"] = Key.B,
+        ["cycle_mutagen"] = Key.X,
+        ["interact"] = Key.E,
+        ["pause"] = Key.Escape,
+        ["open_gallery"] = Key.G,
+        ["dodge"] = Key.Shift
+    };
+
     private readonly Dictionary<string, float> _busVolumesDb = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Master"] = 0.0f,
@@ -36,16 +57,20 @@ public partial class UserSettingsManager : Node
         ["ProceduralAmbience"] = false,
         ["Microphone"] = false,
     };
+    private readonly Dictionary<string, Key> _keyBindings = new(DefaultKeyBindings, StringComparer.Ordinal);
 
     private int _qualityModeIndex;
     private float _frameRateCap = 120.0f;
     private bool _vsyncEnabled;
+    private bool _fullscreen;
     private float _sensitivity;
     private bool _invertY;
     private float _fov;
     private bool _subtitles;
     private bool _accessibility;
     private bool _hasLoadedSettings;
+
+    public bool IsCapturingKeyBinding { get; private set; }
 
     public static UserSettingsManager Instance =>
         _instance ?? throw new InvalidOperationException("UserSettingsManager is not initialized.");
@@ -55,6 +80,7 @@ public partial class UserSettingsManager : Node
         _qualityModeIndex = (int)GraphicsQualityMode.Auto;
         _frameRateCap = 120.0f;
         _vsyncEnabled = false;
+        _fullscreen = false;
         _sensitivity = 1.0f;
         _fov = 75.0f;
     }
@@ -64,6 +90,7 @@ public partial class UserSettingsManager : Node
         _instance = this;
         Load();
         ApplyAudio();
+        ApplyInputBindings();
         if (_hasLoadedSettings)
         {
             ApplyGraphics();
@@ -86,6 +113,8 @@ public partial class UserSettingsManager : Node
 
     public bool VsyncEnabled { get => _vsyncEnabled; private set => _vsyncEnabled = value; }
 
+    public bool Fullscreen { get => _fullscreen; private set => _fullscreen = value; }
+
     public float Sensitivity { get => _sensitivity; private set => _sensitivity = value; }
 
     public bool InvertY { get => _invertY; private set => _invertY = value; }
@@ -105,6 +134,30 @@ public partial class UserSettingsManager : Node
 
     public bool GetBusMuted(string busName) => _busMuted.TryGetValue(busName, out bool value) && value;
 
+    public Key GetKeyBinding(string action) =>
+        _keyBindings.TryGetValue(action, out Key key)
+            ? key
+            : throw new ArgumentException($"No key binding is configured for action '{action}'.", nameof(action));
+
+    public bool IsKeyBindingUsedByOtherAction(Key key, string action) =>
+        _keyBindings.Any(binding => binding.Key != action && binding.Value == key);
+
+    public void SetKeyBinding(string action, Key key)
+    {
+        if (!_keyBindings.ContainsKey(action))
+            throw new ArgumentException($"No key binding is configured for action '{action}'.", nameof(action));
+        if (key == Key.None)
+            throw new ArgumentOutOfRangeException(nameof(key));
+
+        _keyBindings[action] = key;
+        ApplyKeyBinding(action, key);
+    }
+
+    public void SetKeyBindingCaptureActive(bool active)
+    {
+        IsCapturingKeyBinding = active;
+    }
+
     public void SetBusMuted(string busName, bool muted)
     {
         _busMuted[busName] = muted;
@@ -123,6 +176,11 @@ public partial class UserSettingsManager : Node
     public void SetVSyncEnabled(bool vsyncEnabled)
     {
         _vsyncEnabled = vsyncEnabled;
+    }
+
+    public void SetFullscreen(bool fullscreen)
+    {
+        _fullscreen = fullscreen;
     }
 
     public void SetSensitivity(float sensitivity)
@@ -193,6 +251,34 @@ public partial class UserSettingsManager : Node
         if (data.TryGetValue("vsync", out Variant vsyncVariant) && vsyncVariant.VariantType == Variant.Type.Bool)
         {
             _vsyncEnabled = vsyncVariant.AsBool();
+        }
+
+        if (data.TryGetValue("fullscreen", out Variant fullscreenVariant) &&
+            fullscreenVariant.VariantType == Variant.Type.Bool)
+        {
+            _fullscreen = fullscreenVariant.AsBool();
+        }
+
+        if (data.TryGetValue("bindings", out Variant bindingsVariant) &&
+            bindingsVariant.VariantType == Variant.Type.Dictionary)
+        {
+            Godot.Collections.Dictionary bindings = bindingsVariant.AsGodotDictionary();
+            foreach (string action in DefaultKeyBindings.Keys)
+            {
+                if (!bindings.TryGetValue(action, out Variant keyVariant) ||
+                    (keyVariant.VariantType != Variant.Type.Int && keyVariant.VariantType != Variant.Type.Float))
+                {
+                    continue;
+                }
+
+                double rawKey = keyVariant.AsDouble();
+                if (!double.IsFinite(rawKey) || rawKey < 0.0 || rawKey > int.MaxValue)
+                    continue;
+
+                Key key = (Key)(int)rawKey;
+                if (key != Key.None && Enum.IsDefined(typeof(Key), key))
+                    _keyBindings[action] = key;
+            }
         }
 
         if (TryGetNumericValue(data, "sensitivity", out float sensitivity))
@@ -293,10 +379,14 @@ public partial class UserSettingsManager : Node
 
     public void Save()
     {
+        string bindingsJson = string.Join(", ",
+            _keyBindings.Select(binding => $"\"{binding.Key}\": {(int)binding.Value}"));
         string json = "{"
             + "\n  \"quality_mode\": " + _qualityModeIndex.ToString(CultureInfo.InvariantCulture) + ","
             + "\n  \"frame_rate_cap\": " + _frameRateCap.ToString(CultureInfo.InvariantCulture) + ","
             + "\n  \"vsync\": " + (_vsyncEnabled ? "true" : "false") + ","
+            + "\n  \"fullscreen\": " + (_fullscreen ? "true" : "false") + ","
+            + "\n  \"bindings\": {" + bindingsJson + "},"
             + "\n  \"sensitivity\": " + _sensitivity.ToString(CultureInfo.InvariantCulture) + ","
             + "\n  \"invert_y\": " + (_invertY ? "true" : "false") + ","
             + "\n  \"fov\": " + _fov.ToString(CultureInfo.InvariantCulture) + ","
@@ -366,6 +456,35 @@ public partial class UserSettingsManager : Node
         }
 
         ProjectSettings.SetSetting("display/vsync/enable", _vsyncEnabled);
+        DisplayServer.WindowSetVsyncMode(
+            _vsyncEnabled ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        DisplayServer.WindowSetMode(
+            _fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+    }
+
+    public void ApplyInputBindings()
+    {
+        foreach (KeyValuePair<string, Key> binding in _keyBindings)
+            ApplyKeyBinding(binding.Key, binding.Value);
+    }
+
+    private static void ApplyKeyBinding(string action, Key key)
+    {
+        StringName actionName = new(action);
+        if (!InputMap.HasAction(actionName))
+            throw new InvalidOperationException($"Input action '{action}' is missing from project.godot.");
+
+        foreach (InputEvent inputEvent in InputMap.ActionGetEvents(actionName))
+        {
+            if (inputEvent is InputEventKey)
+                InputMap.ActionEraseEvent(actionName, inputEvent);
+        }
+
+        InputMap.ActionAddEvent(actionName, new InputEventKey
+        {
+            PhysicalKeycode = key,
+            Device = -1
+        });
     }
 
     public void ResetToDefaults()
@@ -373,11 +492,16 @@ public partial class UserSettingsManager : Node
         _qualityModeIndex = (int)GraphicsQualityMode.Auto;
         _frameRateCap = 120.0f;
         _vsyncEnabled = false;
+        _fullscreen = false;
         _sensitivity = 1.0f;
         _invertY = false;
         _fov = 75.0f;
         _subtitles = true;
         _accessibility = false;
+        _keyBindings.Clear();
+        foreach (KeyValuePair<string, Key> binding in DefaultKeyBindings)
+            _keyBindings.Add(binding.Key, binding.Value);
+        ApplyInputBindings();
 
         foreach (string busName in new List<string>(_busVolumesDb.Keys))
         {

@@ -322,6 +322,11 @@ namespace Sinerys.Vision.Core
 
         public override void _Input(InputEvent @event)
         {
+            ConquerOfDarkness.UserSettingsManager? settings =
+                GetTree().Root.GetNodeOrNull<ConquerOfDarkness.UserSettingsManager>("UserSettingsManager");
+            if (settings?.IsCapturingKeyBinding == true)
+                return;
+
             if (@event is InputEventKey { Pressed: true, Echo: false } &&
                 @event.IsActionPressed("open_gallery"))
             {

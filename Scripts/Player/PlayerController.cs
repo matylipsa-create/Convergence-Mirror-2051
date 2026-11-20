@@ -165,6 +165,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
     private Camera3D? _thirdPersonCamera;
+    private UserSettingsManager? _userSettings;
     private DynamicCamera3D? _dynamicCamera;
     private TacticalCamera? _tacticalCamera;
     private MutagenMutationVisual? _mutationVisual;
@@ -421,6 +422,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         _gravity = (float)ProjectSettings.GetSetting(GravitySetting, 9.8f).AsDouble();
         _synerisAnchor = GetTree().GetFirstNodeInGroup("SynerisAnchor") as SynerisAnchor;
         _camera = GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
+        _userSettings = GetTree().Root.GetNodeOrNull<UserSettingsManager>("UserSettingsManager");
         _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
         _thirdPersonCamera = GetNodeOrNull<Camera3D>("DynamicCamera3D/SpringArm3D/Camera3D");
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
@@ -1341,13 +1343,15 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             return;
         }
 
-        RotateY(-mouseMotion.Relative.X * MouseSensitivity);
+        float sensitivity = MouseSensitivity * (_userSettings?.Sensitivity ?? 1.0f);
+        float invertY = _userSettings?.InvertY == true ? -1.0f : 1.0f;
+        RotateY(-mouseMotion.Relative.X * sensitivity);
         if (_cameraPivot is not null)
         {
             Vector3 pivotRotation = _cameraPivot.Rotation;
             float maxPitch = Mathf.DegToRad(MaximumLookAngle);
             pivotRotation.X = Mathf.Clamp(
-                pivotRotation.X - mouseMotion.Relative.Y * MouseSensitivity,
+                pivotRotation.X - mouseMotion.Relative.Y * sensitivity * invertY,
                 -maxPitch,
                 maxPitch);
             _cameraPivot.Rotation = pivotRotation;
@@ -1901,7 +1905,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         cameraPosition.Y = Mathf.MoveToward(cameraPosition.Y, targetHeight, 4.0f * deltaSeconds);
         _cameraPivot.Position = cameraPosition;
 
-        float targetFov = _isCrouching ? 70.0f : 75.0f;
+        float baseFov = _userSettings?.Fov ?? 75.0f;
+        float targetFov = _isCrouching ? Mathf.Max(20.0f, baseFov - 5.0f) : baseFov;
         if (_camera is not null)
             _camera.Fov = Mathf.MoveToward(_camera.Fov, targetFov, 20.0f * deltaSeconds);
         if (_thirdPersonCamera is not null)

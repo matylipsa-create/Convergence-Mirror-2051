@@ -11,26 +11,13 @@ using Sinerys.Vision.Core;
 
 namespace Convergence.World
 {
-    public enum HubModule
-    {
-        None,
-        Shelter,
-        Administration,
-        Research,
-        Hangar,
-        Engineering
-    }
-
     public partial class SSAlluvionHubController : Node3D
     {
-        [Export] public HubModule CurrentModule { get; private set; } = HubModule.Shelter;
-
         private BountyManager? _bountyManager;
         private VBoxContainer? _bountyList;
         private Label? _bountyStatus;
         private CanvasLayer? _hubInterface;
         private ShopUI? _shopUi;
-        private Label? _moduleTitle;
         private OptionButton? _missionSelector;
         private Button? _deployMissionButton;
         private CampaignManager? _campaignManager;
@@ -104,14 +91,14 @@ namespace Convergence.World
             shopButton.Pressed += OpenShop;
             serviceButtons.AddChild(shopButton);
 
-            var lobbyButton = new Button
+            var hangarButton = new Button
             {
-                Text = "LOBBY P2P",
-                CustomMinimumSize = new Vector2(196.0f, 44.0f),
+                Text = "HANGAR",
+                CustomMinimumSize = new Vector2(0.0f, 44.0f),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
-            lobbyButton.Pressed += EnterLounge;
-            serviceButtons.AddChild(lobbyButton);
+            hangarButton.Pressed += OpenHangar;
+            layout.AddChild(hangarButton);
 
             layout.AddChild(new Label
             {
@@ -150,32 +137,6 @@ namespace Convergence.World
             };
             mainMenuButton.Pressed += ExitToMainMenu;
             campaignActions.AddChild(mainMenuButton);
-
-            var moduleNav = new HBoxContainer();
-            moduleNav.AddThemeConstantOverride("separation", 8);
-            layout.AddChild(moduleNav);
-            string[] moduleLabels = { "FIELD SHELTER", "ADMIN", "R&D", "HANGAR", "ENGINEERING" };
-            for (int moduleIndex = 0; moduleIndex < moduleLabels.Length; moduleIndex++)
-            {
-                int capturedIndex = moduleIndex;
-                var moduleButton = new Button
-                {
-                    Text = moduleLabels[moduleIndex],
-                    ToggleMode = true,
-                    ButtonPressed = capturedIndex == 0,
-                    CustomMinimumSize = new Vector2(110.0f, 38.0f),
-                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-                };
-                moduleButton.Pressed += () => EnterModule((HubModule)(capturedIndex + 1));
-                moduleNav.AddChild(moduleButton);
-            }
-
-            _moduleTitle = new Label
-            {
-                Text = "FIELD SHELTER  //  OPERATIONS",
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            layout.AddChild(_moduleTitle);
 
             layout.AddChild(new Label { Text = "DAILY CONTRACTS" });
             _bountyStatus = new Label { Text = "Loading contracts..." };
@@ -337,32 +298,6 @@ namespace Convergence.World
             return LootRewardManager.Instance.SpendPointsAsync(amount);
         }
 
-        public void EnterModule(HubModule module)
-        {
-            if (!System.Enum.IsDefined(module))
-            {
-                GD.PushWarning($"[SS Alluvion] Módulo inválido: {module}.");
-                return;
-            }
-
-            CurrentModule = module;
-            string moduleName = module switch
-            {
-                HubModule.Shelter => "FIELD SHELTER",
-                HubModule.Administration => "ADMINISTRATION",
-                HubModule.Research => "RESEARCH",
-                HubModule.Hangar => "HANGAR",
-                HubModule.Engineering => "ENGINEERING",
-                _ => "UNKNOWN"
-            };
-            _moduleTitle!.Text = $"{moduleName}  //  OPERATIONS";
-            GD.Print($"[SS Alluvion] Entrando al módulo: {module}");
-            if (module == HubModule.Hangar)
-                OpenHangar();
-        }
-
-        public void SetModule(HubModule module) => EnterModule(module);
-
         private void OpenHangar()
         {
             if (_hangarPanel is not null && GodotObject.IsInstanceValid(_hangarPanel))
@@ -380,20 +315,6 @@ namespace Convergence.World
             if (_hangarPanel is not null && GodotObject.IsInstanceValid(_hangarPanel))
                 _hangarPanel.Closed -= OnHangarClosed;
             _hangarPanel = null;
-        }
-
-        public void EnterLounge()
-        {
-            GD.Print("[SS Alluvion] Sala de Estar: Aquí puedes gestionar tu tripulación y ver el estado del Omniverso.");
-
-            var lobbyDialog = new AcceptDialog
-            {
-                Title = "SS ALLUVION  //  LOBBY",
-                DialogText = "El Lobby P2P requiere una segunda instancia.\nPróximamente en la versión final."
-            };
-            if (_hubInterface is not null)
-                _hubInterface.AddChild(lobbyDialog);
-            lobbyDialog.PopupCentered();
         }
 
         public void ExitToMainMenu()

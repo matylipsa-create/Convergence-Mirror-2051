@@ -63,14 +63,6 @@ public partial class HordeModeController : Node3D
         "field_training"
     };
 
-    private static readonly SquadRole[] SquadRoles =
-    {
-        SquadRole.Support,
-        SquadRole.Cover,
-        SquadRole.FlankerLeft,
-        SquadRole.FlankerRight
-    };
-
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
     private readonly SemaphoreSlim _materialGate = new(1, 1);
     private readonly GlobalTelemetry _lootTelemetry = new();
@@ -84,7 +76,6 @@ public partial class HordeModeController : Node3D
     private EnemyFactory? _enemyFactory;
     private string[] _catalogEnemyIds = Array.Empty<string>();
     private Node3D? _enemiesRoot;
-    private SquadController? _squadController;
     private Node3D? _player;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
@@ -98,8 +89,6 @@ public partial class HordeModeController : Node3D
     private BreachDirectorAI? _breachDirector;
     private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
-    private Button? _squadOrderButton;
-    private Button? _squadRoleButton;
     private int _pendingEnemies;
     private int _spawnedInWave;
     private int _waveEnemyCount;
@@ -113,8 +102,6 @@ public partial class HordeModeController : Node3D
     private bool _runEnded;
     private bool _waveBossDefeated;
     private bool _pausedForPermanentReward;
-    private int _squadOrder;
-    private int _squadRole;
     private string _lastKill = "--";
     private int _pendingScrapMaterial;
     private int _enemyDefeatsInFlight;
@@ -1563,30 +1550,42 @@ public partial class HordeModeController : Node3D
     {
         var layer = new CanvasLayer { Name = "HordeHud" };
         AddChild(layer);
-        var panel = new PanelContainer
+        var statusPanel = new PanelContainer
         {
             Position = new Vector2(18.0f, 18.0f),
-            CustomMinimumSize = new Vector2(360.0f, 128.0f)
+            CustomMinimumSize = new Vector2(430.0f, 0.0f)
         };
-        layer.AddChild(panel);
+        layer.AddChild(statusPanel);
         var layout = new VBoxContainer();
         layout.AddThemeConstantOverride("separation", 6);
-        panel.AddChild(layout);
+        statusPanel.AddChild(layout);
 
-        _scoreboard = new HordeScoreboardController { Name = "ArcadeScoreboard" };
-        layout.AddChild(_scoreboard);
-        _statusLabel = new Label();
+        _statusLabel = new Label
+        {
+            CustomMinimumSize = new Vector2(400.0f, 42.0f),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
         layout.AddChild(_statusLabel);
         _nextWaveButton = new Button { Text = "START NEXT WAVE" };
         _nextWaveButton.Pressed += StartWaveFromHud;
         layout.AddChild(_nextWaveButton);
 
-        _squadOrderButton = new Button();
-        _squadOrderButton.Pressed += ToggleSquadOrder;
-        layout.AddChild(_squadOrderButton);
-        _squadRoleButton = new Button();
-        _squadRoleButton.Pressed += CycleSquadRole;
-        layout.AddChild(_squadRoleButton);
+        var scorePanel = new PanelContainer
+        {
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            OffsetLeft = -370.0f,
+            OffsetTop = 18.0f,
+            OffsetRight = -18.0f,
+            CustomMinimumSize = new Vector2(352.0f, 0.0f)
+        };
+        layer.AddChild(scorePanel);
+        _scoreboard = new HordeScoreboardController
+        {
+            Name = "ArcadeScoreboard",
+            CustomMinimumSize = new Vector2(330.0f, 92.0f)
+        };
+        scorePanel.AddChild(_scoreboard);
 
         _extractionPanel = new PanelContainer
         {
@@ -1631,50 +1630,11 @@ public partial class HordeModeController : Node3D
             _mutatorManager?.ApplyToPlayer(operatorPlayer);
         }
 
-        _squadController = new SquadController { Name = "HordeSquadController" };
-        AddChild(_squadController);
-        _squadController.AddMember(player, SquadRole.Support);
-        _squadController.SetAggro(0.8f);
     }
 
     private void StartWaveFromHud()
     {
         StartNextWave();
-        UpdateHordeHud();
-    }
-
-    private void ToggleSquadOrder()
-    {
-        _squadOrder = 1 - _squadOrder;
-        var command = new HordeSquadCommandPayload
-        {
-            Role = SquadRoles[_squadRole],
-            Retreat = _squadOrder == 1
-        };
-        ApplySquadCommandJson(GamePayloadJson.Serialize(command));
-    }
-
-    private void CycleSquadRole()
-    {
-        _squadRole = (_squadRole + 1) % SquadRoles.Length;
-        var command = new HordeSquadCommandPayload
-        {
-            Role = SquadRoles[_squadRole],
-            Retreat = _squadOrder == 1
-        };
-        ApplySquadCommandJson(GamePayloadJson.Serialize(command));
-    }
-
-    public void ApplySquadCommandJson(string payloadJson)
-    {
-        HordeSquadCommandPayload command = GamePayloadJson.Deserialize<HordeSquadCommandPayload>(payloadJson);
-        command.Validate();
-        _squadOrder = command.Retreat ? 1 : 0;
-        _squadRole = Array.IndexOf(SquadRoles, command.Role);
-        _squadController?.SetAggro(command.Retreat ? 0.1f : 0.8f);
-        _squadController?.SetRetreating(command.Retreat);
-        foreach (Node3D member in _squadController?.Members ?? Array.Empty<Node3D>())
-            member.SetMeta("SquadRole", (int)command.Role);
         UpdateHordeHud();
     }
 
@@ -1685,10 +1645,10 @@ public partial class HordeModeController : Node3D
         int lastWave = _riskRunActive ? _riskFinalWave : TotalWaves;
         int nextWave = Math.Min(CurrentWave + 1, lastWave);
         _statusLabel.Text =
-            $"HORDE  {CurrentWave}/{lastWave}   ACTIVE {_activeEnemies.Count} " +
-            $"(H {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60} nearby, {_activeEnemies.Count}/{_dynamicMaximumConcurrentEnemies} total; " +
-            $"E {_swarmDensity?.ActiveElitesCount ?? 0}/3 B {_swarmDensity?.ActiveBossCount ?? 0}/1)   PENDING {_pendingEnemies}\n" +
-            $"BEST {_progress.HighestWave}   SQUAD CAPACITY {_progress.SquadSize}/16   BOSS TOKENS {_progress.DefeatedBossMilestones.Count}";
+            $"HORDE  {CurrentWave}/{lastWave}   ACTIVE {_activeEnemies.Count}/{_dynamicMaximumConcurrentEnemies}   PENDING {_pendingEnemies}\n" +
+            $"NEARBY {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60}   " +
+            $"ELITES {_swarmDensity?.ActiveElitesCount ?? 0}/3   BOSS {_swarmDensity?.ActiveBossCount ?? 0}/1   " +
+            $"BEST {_progress.HighestWave}   TOKENS {_progress.DefeatedBossMilestones.Count}";
         if (_nextWaveButton is not null)
         {
             _nextWaveButton.Text = CurrentWave >= lastWave
@@ -1719,10 +1679,6 @@ public partial class HordeModeController : Node3D
                 _runEnded ||
                 _completionSavePending;
         }
-        if (_squadOrderButton is not null)
-            _squadOrderButton.Text = _squadOrder == 0 ? "SQUAD ORDER: ADVANCE" : "SQUAD ORDER: RETREAT";
-        if (_squadRoleButton is not null)
-            _squadRoleButton.Text = $"SQUAD ROLE: {SquadRoles[_squadRole].ToString().ToUpperInvariant()}";
     }
 
     private static Vector3 GetSpawnOffset(int spawnIndex)
