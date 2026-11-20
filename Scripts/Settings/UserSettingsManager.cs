@@ -149,6 +149,8 @@ public partial class UserSettingsManager : Node
             throw new ArgumentException($"No key binding is configured for action '{action}'.", nameof(action));
         if (key == Key.None)
             throw new ArgumentOutOfRangeException(nameof(key));
+        if (IsKeyBindingUsedByOtherAction(key, action))
+            throw new InvalidOperationException($"Key '{key}' is already assigned to another action.");
 
         _keyBindings[action] = key;
         ApplyKeyBinding(action, key);
@@ -277,8 +279,16 @@ public partial class UserSettingsManager : Node
                     continue;
 
                 Key key = (Key)(int)rawKey;
-                if (key != Key.None && Enum.IsDefined(typeof(Key), key))
-                    _keyBindings[action] = key;
+                if (key == Key.None || !Enum.IsDefined(typeof(Key), key))
+                    continue;
+                if (IsKeyBindingUsedByOtherAction(key, action))
+                {
+                    GD.PushWarning(
+                        $"[UserSettings] Ignoring '{action}' binding '{key}' because another action already uses it.");
+                    continue;
+                }
+
+                _keyBindings[action] = key;
             }
         }
 

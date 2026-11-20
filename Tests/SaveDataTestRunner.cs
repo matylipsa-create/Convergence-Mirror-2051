@@ -319,7 +319,7 @@ public partial class SaveDataTestRunner : Node
 			_save.CurrentData.AegisColor = "tech_cyan";
 			AddChild(creator);
 			Assert(
-				creator.GetNode<OptionButton>("Card/Contents/AegisColorSelector").ItemCount == 4,
+				creator.GetNode<OptionButton>("Card/Contents/AegisColorSelector").ItemCount == 7,
 				"Character creator did not populate the AEGIS color choices.");
 			Assert(
 				creator.GetNode<OptionButton>("Card/Contents/PilotStyleSelector").ItemCount == 4,

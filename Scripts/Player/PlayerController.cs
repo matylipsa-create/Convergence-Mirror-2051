@@ -40,6 +40,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private const float ArmorPatchDamageMultiplier = 0.75f;
     private const float ArmorPatchDurationSeconds = 10.0f;
     private const float IronSkinArmorPatchDurationSeconds = 15.0f;
+    private const float AegisSyncDoubleTapWindowSeconds = 0.2f;
+    private const float NoPendingAegisSyncTap = -1.0f;
     public const int MaxMedkits = 3;
     public const int MaxArmorPatches = 2;
     private const string SmallMedkitItemId = "medkit_small";
@@ -196,6 +198,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     private SymbiosisController? _symbiosisController;
     private Node3D? _symbiosisVisual;
     private AegisController? _aegisController;
+    private float _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
     private bool _isFusedWithAegis;
     private EliteColossus? _mountedElite;
     private float _hitTriggerCharge;
@@ -523,8 +526,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _ExitTree()
     {
+        CancelPendingAegisSync();
         if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
+        {
+            _aegisController.HpDepleted -= OnAegisUnavailable;
+            _aegisController.RampageStarted -= OnAegisUnavailable;
             _aegisController.DetachPilot(this);
+        }
         if (_weapon is not null && GodotObject.IsInstanceValid(_weapon))
             _weapon.Fired -= OnWeaponFired;
         Died -= OnPlayerDied;
@@ -1222,10 +1230,13 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (@event.IsActionPressed(AegisSyncAction) &&
             @event is not InputEventKey { Echo: true })
         {
-            ToggleAegisLink();
+            HandleAegisSyncPress();
             GetViewport().SetInputAsHandled();
             return;
         }
+
+        if (HasPendingAegisSyncTap && @event.IsActionPressed("pause"))
+            CancelPendingAegisSync();
 
         if (_isFusedWithAegis)
         {
@@ -1391,6 +1402,8 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
 
     public override void _Process(double delta)
     {
+        AdvanceAegisSyncWindow(delta);
+
         if (_camera is not null)
         {
             _camera.HOffset = _cameraBaseHOffset;
@@ -1618,7 +1631,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
             throw new InvalidOperationException("The pilot cannot fuse with this A.E.G.I.S. entity.");
         }
 
-        _aegisController = aegis;
+        TrackAegisController(aegis);
         _isFusedWithAegis = true;
         Velocity = Vector3.Zero;
         if (_collisionShape is not null)
@@ -1646,7 +1659,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         GlobalRotation = new Vector3(GlobalRotation.X, aegis.GlobalRotation.Y, GlobalRotation.Z);
         Velocity = Vector3.Zero;
         _isFusedWithAegis = false;
-        _aegisController = aegis;
+        TrackAegisController(aegis);
         if (_collisionShape is not null)
             _collisionShape.Disabled = false;
         _mutationVisual?.SetThirdPersonVisible(_cameraMode != CameraMode.FirstPerson);
@@ -1662,35 +1675,143 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         if (_aegisController != aegis)
             return;
 
+        CancelPendingAegisSync();
         if (_isFusedWithAegis)
             ExitAegisFusion(aegis, aegis.GlobalPosition, aegis.GlobalBasis);
+        if (GodotObject.IsInstanceValid(aegis))
+        {
+            aegis.HpDepleted -= OnAegisUnavailable;
+            aegis.RampageStarted -= OnAegisUnavailable;
+        }
         _aegisController = null;
     }
 
-    private void ToggleAegisLink()
+    internal bool HasPendingAegisSyncTap => _aegisSyncTapTimeRemaining >= 0.0f;
+
+    internal void HandleAegisSyncPress()
     {
-        if (_isFusedWithAegis)
+        if (IsAegisUnavailable())
         {
-            if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
-                _aegisController.TryUnfusePilot();
+            CancelPendingAegisSync();
+            GD.PushWarning("[A.E.G.I.S.] Sync is unavailable while the frame is rampaging or defeated.");
             return;
         }
 
-        if (_aegisController is null || !GodotObject.IsInstanceValid(_aegisController))
+        if (HasPendingAegisSyncTap)
+        {
+            CancelPendingAegisSync();
+            ExecuteDirectAegisLink();
+            return;
+        }
+
+        _aegisSyncTapTimeRemaining = AegisSyncDoubleTapWindowSeconds;
+    }
+
+    internal void AdvanceAegisSyncWindow(double delta)
+    {
+        if (!HasPendingAegisSyncTap)
+            return;
+        if (!double.IsFinite(delta) || delta < 0.0 || delta > float.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(delta));
+        if (IsAegisUnavailable())
+        {
+            CancelPendingAegisSync();
+            return;
+        }
+
+        float deltaSeconds = (float)delta;
+        if (deltaSeconds >= _aegisSyncTapTimeRemaining)
+        {
+            CancelPendingAegisSync();
+            ExecuteAegisCallOrRegroup();
+            return;
+        }
+
+        _aegisSyncTapTimeRemaining -= deltaSeconds;
+    }
+
+    public void CancelPendingAegisSync()
+    {
+        _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
+    }
+
+    private void ExecuteAegisCallOrRegroup()
+    {
+        if (IsAegisUnavailable())
+        {
+            GD.PushWarning("[A.E.G.I.S.] Cannot call or regroup while the frame is rampaging or defeated.");
+            return;
+        }
+
+        AegisController? aegis = GetValidAegisController();
+        if (aegis is null)
         {
             DeployAegis();
             return;
         }
 
-        if (GlobalPosition.DistanceTo(_aegisController.GlobalPosition) <= 4.5f)
+        aegis.CommandRegroup();
+        GD.Print("[A.E.G.I.S.] Core gambit: regroup.");
+    }
+
+    private void ExecuteDirectAegisLink()
+    {
+        if (IsAegisUnavailable())
         {
-            if (!_aegisController.TryFusePilot(this))
-                GD.PushWarning("[A.E.G.I.S.] Fusion is unavailable while the frame is damaged or rampaging.");
+            GD.PushWarning("[A.E.G.I.S.] Fusion is unavailable while the frame is rampaging or defeated.");
             return;
         }
 
-        _aegisController.CommandRegroup();
-        GD.Print("[A.E.G.I.S.] Core gambit: regroup before fusion.");
+        AegisController? aegis = GetValidAegisController();
+        if (aegis is null)
+        {
+            GD.PushWarning("[A.E.G.I.S.] Double-tap fusion requires a deployed frame; single-tap to call it.");
+            return;
+        }
+
+        bool succeeded = _isFusedWithAegis
+            ? aegis.TryUnfusePilot()
+            : aegis.TryFusePilot(this);
+        if (!succeeded)
+        {
+            GD.PushWarning(
+                "[A.E.G.I.S.] Fusion is unavailable: check range, pilot assignment, and frame state.");
+        }
+    }
+
+    private bool IsAegisUnavailable()
+    {
+        AegisController? aegis = GetValidAegisController();
+        return aegis is not null && (aegis.IsRampage || aegis.IsDefeated);
+    }
+
+    private AegisController? GetValidAegisController()
+    {
+        AegisController? aegis = _aegisController;
+        return aegis is not null && GodotObject.IsInstanceValid(aegis) ? aegis : null;
+    }
+
+    private void TrackAegisController(AegisController aegis)
+    {
+        if (_aegisController == aegis)
+            return;
+
+        if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
+        {
+            _aegisController.HpDepleted -= OnAegisUnavailable;
+            _aegisController.RampageStarted -= OnAegisUnavailable;
+        }
+
+        _aegisController = aegis;
+        aegis.HpDepleted += OnAegisUnavailable;
+        aegis.RampageStarted += OnAegisUnavailable;
+        if (aegis.IsRampage || aegis.IsDefeated)
+            CancelPendingAegisSync();
+    }
+
+    private void OnAegisUnavailable()
+    {
+        CancelPendingAegisSync();
     }
 
     private void DeployAegis()
@@ -1712,7 +1833,7 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         aegis.GlobalTransform = GlobalTransform;
         aegis.GlobalPosition += GlobalBasis.X * 2.8f;
         aegis.SetPilot(this);
-        _aegisController = aegis;
+        TrackAegisController(aegis);
         GD.Print("[A.E.G.I.S.] Deployed as an independent companion. Press Z nearby to fuse.");
     }
 

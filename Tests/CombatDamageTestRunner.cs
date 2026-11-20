@@ -47,7 +47,7 @@ public partial class CombatDamageTestRunner : Node
         PlayerController player = CreatePlayer(new Vector3(0.0f, 0.0f, 2.0f));
         AddChild(attacker);
         attacker.EmitSignal(MobileEntityController.SignalName.AttackRequested, player);
-        AssertEqual(90.0f, player.Health, "Player health after a 10-damage attack");
+        AssertEqual(player.MaxHealth - 10.0f, player.Health, "Player health after a 10-damage attack");
     }
 
     private void TestEnemyAttackOutOfRange()
@@ -56,7 +56,7 @@ public partial class CombatDamageTestRunner : Node
         PlayerController player = CreatePlayer(new Vector3(0.0f, 0.0f, 10.0f));
         AddChild(attacker);
         attacker.EmitSignal(EnemyController.SignalName.AttackRequested, player);
-        AssertEqual(100.0f, player.Health, "Player health outside the attack range");
+        AssertEqual(player.MaxHealth, player.Health, "Player health outside the attack range");
     }
 
     private static void TestEnemyDamageRejectsNonFiniteValues()
@@ -88,7 +88,7 @@ public partial class CombatDamageTestRunner : Node
         boss.EmitSignal(ColossalEntity.SignalName.AttackRequested, players[0]);
         foreach (PlayerController player in players)
         {
-            AssertEqual(80.0f, player.Health, "Player health after the colossal area attack");
+            AssertEqual(player.MaxHealth - 20.0f, player.Health, "Player health after the colossal area attack");
         }
     }
 
@@ -259,7 +259,7 @@ public partial class CombatDamageTestRunner : Node
         PlayerController target = CreatePlayer(Vector3.Right);
         attacker.SetMentalStability(0.0f);
         target.ApplyDamageFrom(10.0f, attacker);
-        AssertEqual(100.0f, target.Health, "Friendly-fire damage while human veto is active");
+        AssertEqual(target.MaxHealth, target.Health, "Friendly-fire damage while human veto is active");
 
         attacker.GrantConsumable("item_dea_adrenaline");
         if (attacker.AvailableAdrenalineDoses != 0)
@@ -267,7 +267,7 @@ public partial class CombatDamageTestRunner : Node
 
         attacker.SetMentalStability(1.0f);
         target.ApplyDamageFrom(10.0f, attacker);
-        AssertEqual(90.0f, target.Health, "Friendly-fire damage after the veto is lifted");
+        AssertEqual(target.MaxHealth - 10.0f, target.Health, "Friendly-fire damage after the veto is lifted");
     }
 
     private void TestArsenalCatalog()
@@ -511,22 +511,16 @@ public partial class CombatDamageTestRunner : Node
 
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)
     {
-        PlayerController player = new()
+        PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn");
+        if (playerScene.Instantiate() is not PlayerController player)
         {
-            MaxHealth = maxHealth,
-            Position = position,
-            PopulationProfileId = "test-neutral"
-        };
-        var collisionShape = new CollisionShape3D
-        {
-            Name = "CollisionShape3D",
-            Shape = new CapsuleShape3D
-            {
-                Radius = 0.5f,
-                Height = 1.8f
-            }
-        };
-        player.AddChild(collisionShape);
+            throw new InvalidOperationException("Player scene root must use PlayerController.");
+        }
+
+        player.Name = "Player";
+        player.MaxHealth = maxHealth;
+        player.Position = position;
+        player.PopulationProfileId = "test-neutral";
         AddChild(player);
         return player;
     }

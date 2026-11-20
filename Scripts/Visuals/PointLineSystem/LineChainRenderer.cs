@@ -8,11 +8,11 @@ namespace Sinerys.Vision.Visuals.PointLineSystem;
 public partial class LineChainRenderer : MultiMeshInstance3D
 {
     private const int DefaultMaximumInstances = 10_000;
+    private const string MultipointShaderPath = "res://Shaders/point_toon_multimesh.gdshader";
     private MultiMesh? _lineInstances;
     private ShaderMaterial? _lineMaterial;
     private Vector3[] _points = Array.Empty<Vector3>();
     private LineInstanceData[] _lines = Array.Empty<LineInstanceData>();
-    private int _styleMode;
     private float _fluidDensity = 1.0f;
     private int _minimumFluidInstances;
     private int _maximumFluidInstances = int.MaxValue;
@@ -94,8 +94,7 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         if (styleMode is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(styleMode));
 
-        _styleMode = styleMode;
-        _lineMaterial?.SetShaderParameter("style_mode", styleMode);
+        // point_toon_multimesh.gdshader does not expose a style uniform; style state is not applicable.
     }
 
     public void SetVisualInstabilityFactor(float factor)
@@ -103,7 +102,7 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         if (!float.IsFinite(factor) || factor is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(factor));
 
-        _lineMaterial?.SetShaderParameter("breach_instability", factor);
+        _lineMaterial?.SetShaderParameter("crisis_tension", factor);
     }
 
     public void SetGravitationalLens(Vector3 center, float radius, float strength)
@@ -111,9 +110,6 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         if (!float.IsFinite(radius) || radius <= 0.0f ||
             !float.IsFinite(strength) || strength is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(radius));
-        _lineMaterial?.SetShaderParameter("gravitational_lens_center", center);
-        _lineMaterial?.SetShaderParameter("gravitational_lens_radius", radius);
-        _lineMaterial?.SetShaderParameter("gravitational_lens_strength", strength);
     }
 
     public void SetFluidSwarmState(float density, float jitterIntensity, int minimumInstances, int maximumInstances)
@@ -130,8 +126,6 @@ public partial class LineChainRenderer : MultiMeshInstance3D
         _maximumFluidInstances = maximumInstances;
         if (_lineInstances is not null)
             _lineInstances.VisibleInstanceCount = GetVisibleInstanceCount();
-        _lineMaterial?.SetShaderParameter("swarm_density", density);
-        _lineMaterial?.SetShaderParameter("wireframe_jitter_intensity", jitterIntensity);
     }
 
     public void SetAberrationRendering(float instability, Color emissionColor)
@@ -140,8 +134,6 @@ public partial class LineChainRenderer : MultiMeshInstance3D
     public void SetVisualParameters(float instability, Color emissionColor)
     {
         SetVisualInstabilityFactor(instability);
-        _lineMaterial?.SetShaderParameter("base_color", emissionColor);
-        _lineMaterial?.SetShaderParameter("emission_strength", 1.0f);
     }
 
     public long GetEstimatedInstanceBufferBytes() => (long)LineCount * 64;
@@ -163,17 +155,14 @@ public partial class LineChainRenderer : MultiMeshInstance3D
 
     private ShaderMaterial CreateMaterial()
     {
-        Shader shader = LineShader ?? PointLineShaderLibrary.LoadUnifiedShader();
+        Shader shader = LineShader ?? GD.Load<Shader>(MultipointShaderPath);
 
         var material = new ShaderMaterial
         {
             Shader = shader,
             ResourceLocalToScene = true
         };
-        material.SetShaderParameter("billboard_enabled", false);
-        material.SetShaderParameter("line_mode", true);
-        material.SetShaderParameter("style_mode", _styleMode);
-        material.SetShaderParameter("swarm_density", _fluidDensity);
+        material.SetShaderParameter("point_size", DefaultLineThickness);
         return material;
     }
 

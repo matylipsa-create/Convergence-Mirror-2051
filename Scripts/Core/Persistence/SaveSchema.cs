@@ -57,7 +57,7 @@ public static class SaveSchema
 	private static GameSaveData MigrateOneZeroZero(GameSaveData data)
 	{
 		data.AegisColor = string.IsNullOrWhiteSpace(data.AegisColor)
-			? "metal"
+			? "steel_blue"
 			: data.AegisColor;
 		data.PilotStyle = string.IsNullOrWhiteSpace(data.PilotStyle)
 			? "vanguard"

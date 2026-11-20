@@ -75,6 +75,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
+    public bool IsDefeated => _isDefeated;
     public bool IsPiloted => _isPiloted;
     public GambitAction CurrentCoreGambit => _currentGambit;
     public float TotalMassKg => _loadoutStats.TotalMassKg;

@@ -9,10 +9,10 @@ namespace Sinerys.Vision.Visuals.PointLineSystem;
 public partial class PointCloudRenderer : MultiMeshInstance3D
 {
     private const int DefaultMaximumInstances = 10_000;
+    private const string MultipointShaderPath = "res://Shaders/point_toon_multimesh.gdshader";
     private MultiMesh? _pointInstances;
     private ShaderMaterial? _pointMaterial;
     private PointInstanceData[] _points = Array.Empty<PointInstanceData>();
-    private int _styleMode;
     private float _fluidDensity = 1.0f;
     private int _minimumFluidInstances;
     private int _maximumFluidInstances = int.MaxValue;
@@ -89,8 +89,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         if (styleMode is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(styleMode));
 
-        _styleMode = styleMode;
-        _pointMaterial?.SetShaderParameter("style_mode", styleMode);
+        // point_toon_multimesh.gdshader does not expose a style uniform; style state is not applicable.
     }
 
     public void SetVisualInstabilityFactor(float factor)
@@ -98,7 +97,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         if (!float.IsFinite(factor) || factor is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(factor));
 
-        _pointMaterial?.SetShaderParameter("breach_instability", factor);
+        _pointMaterial?.SetShaderParameter("crisis_tension", factor);
     }
 
     public void SetGravitationalLens(Vector3 center, float radius, float strength)
@@ -106,9 +105,6 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         if (!float.IsFinite(radius) || radius <= 0.0f ||
             !float.IsFinite(strength) || strength is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(radius));
-        _pointMaterial?.SetShaderParameter("gravitational_lens_center", center);
-        _pointMaterial?.SetShaderParameter("gravitational_lens_radius", radius);
-        _pointMaterial?.SetShaderParameter("gravitational_lens_strength", strength);
     }
 
     public void SetFluidSwarmState(float density, float jitterIntensity, int minimumInstances, int maximumInstances)
@@ -119,8 +115,6 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         _maximumFluidInstances = maximumInstances;
         if (_pointInstances is not null)
             _pointInstances.VisibleInstanceCount = GetVisibleInstanceCount();
-        _pointMaterial?.SetShaderParameter("swarm_density", density);
-        _pointMaterial?.SetShaderParameter("wireframe_jitter_intensity", jitterIntensity);
     }
 
     public void SetAberrationRendering(float instability, Color emissionColor)
@@ -129,8 +123,6 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     public void SetVisualParameters(float instability, Color emissionColor)
     {
         SetVisualInstabilityFactor(instability);
-        _pointMaterial?.SetShaderParameter("base_color", emissionColor);
-        _pointMaterial?.SetShaderParameter("emission_strength", 1.0f);
     }
 
     public long GetEstimatedInstanceBufferBytes() => (long)PointCount * 64;
@@ -145,8 +137,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
             Mesh = PointLineMeshLibrary.GetUnitQuad(),
             InstanceCount = 0
         };
-        _pointMaterial.SetShaderParameter("style_mode", _styleMode);
-        _pointMaterial.SetShaderParameter("swarm_density", _fluidDensity);
+        _pointMaterial.SetShaderParameter("point_size", DefaultPointSize);
         Multimesh = _pointInstances;
         MaterialOverride = _pointMaterial;
         ApplyPoints();
@@ -154,7 +145,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
 
     private ShaderMaterial CreateMaterial()
     {
-        Shader shader = PointShader ?? PointLineShaderLibrary.LoadUnifiedShader();
+        Shader shader = PointShader ?? GD.Load<Shader>(MultipointShaderPath);
 
         return new ShaderMaterial
         {

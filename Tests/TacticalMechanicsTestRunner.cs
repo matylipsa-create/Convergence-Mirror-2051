@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness.AI.Executors;
 using Sinerys.Combat;
@@ -18,6 +19,8 @@ public partial class TacticalMechanicsTestRunner : Node
         PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn");
         _player = playerScene.Instantiate<PlayerController>();
         AddChild(_player);
+
+        TestPlayerInputBindings();
 
         var destructibleScene = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn");
         _destructible = destructibleScene.Instantiate<Destructible>();
@@ -71,6 +74,7 @@ public partial class TacticalMechanicsTestRunner : Node
         await TestEnemyImpulseAndDeathDebris();
         await TestGrenadeFalloff();
         await TestProjectileGravity();
+        await TestAegisSyncInput();
         await TestAegisFusionCycle();
         Assert(
             ProjectSettings.GetSetting("physics/3d/physics_engine").AsString() == "Jolt Physics",
@@ -182,6 +186,141 @@ public partial class TacticalMechanicsTestRunner : Node
 
         Assert(aegis.TryUnfusePilot(), "The A.E.G.I.S. pilot unfusion was rejected after fusion.");
         Assert(!aegis.IsPiloted, "The A.E.G.I.S. pilot unfusion did not release fusion.");
+    }
+
+    private void TestPlayerInputBindings()
+    {
+        UserSettingsManager settings = UserSettingsManager.Instance;
+        string[] actions =
+        {
+            "move_forward", "move_back", "move_left", "move_right", "jump", "parry", "crouch",
+            "transform", "aegis_sync", "harpoon", "harpoon_mode", "spectrum_visor", "cycle_mutagen",
+            "interact", "pause", "open_gallery", "dodge"
+        };
+        var boundKeys = new HashSet<Key>();
+        foreach (string action in actions)
+        {
+            Assert(InputMap.HasAction(action), $"The '{action}' input action is missing.");
+            Key key = settings.GetKeyBinding(action);
+            Assert(boundKeys.Add(key), $"The '{action}' key binding overlaps another player action.");
+
+            bool mapped = false;
+            foreach (InputEvent inputEvent in InputMap.ActionGetEvents(action))
+            {
+                if (inputEvent is InputEventKey keyEvent && keyEvent.PhysicalKeycode == key)
+                {
+                    mapped = true;
+                    break;
+                }
+            }
+            Assert(mapped, $"The '{action}' Input Map event does not match its saved key binding.");
+        }
+
+        Key jumpKey = settings.GetKeyBinding("jump");
+        bool duplicateRejected = false;
+        try
+        {
+            settings.SetKeyBinding("jump", settings.GetKeyBinding("move_forward"));
+        }
+        catch (System.InvalidOperationException)
+        {
+            duplicateRejected = true;
+        }
+
+        Assert(duplicateRejected, "A duplicate key binding was accepted.");
+        Assert(settings.GetKeyBinding("jump") == jumpKey, "Rejecting a duplicate changed the jump binding.");
+    }
+
+    private async System.Threading.Tasks.Task TestAegisSyncInput()
+    {
+        PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn");
+        PlayerController player = playerScene.Instantiate<PlayerController>();
+        AddChild(player);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        int aegisCount = GetTree().GetNodesInGroup("Aegis").Count;
+        player.HandleAegisSyncPress();
+        Assert(player.HasPendingAegisSyncTap, "A single Z did not start its confirmation window.");
+        Assert(
+            GetTree().GetNodesInGroup("Aegis").Count == aegisCount,
+            "A single Z deployed A.E.G.I.S. before the confirmation window expired.");
+
+        player.AdvanceAegisSyncWindow(0.1);
+        player.HandleAegisSyncPress();
+        Assert(!player.HasPendingAegisSyncTap, "ZZ did not cancel its pending single-tap action.");
+        Assert(
+            GetTree().GetNodesInGroup("Aegis").Count == aegisCount,
+            "ZZ without a deployed frame caused an accidental deployment.");
+
+        player.HandleAegisSyncPress();
+        player.AdvanceAegisSyncWindow(0.2);
+        Assert(!player.HasPendingAegisSyncTap, "The single-tap window did not expire.");
+        Assert(
+            GetTree().GetNodesInGroup("Aegis").Count == aegisCount + 1,
+            "A confirmed single Z did not deploy A.E.G.I.S.");
+
+        AegisController aegis = GetTree().GetFirstNodeInGroup("Aegis") as AegisController
+            ?? throw new System.InvalidOperationException("The single-tap test did not create an A.E.G.I.S. frame.");
+        var foreignPilot = playerScene.Instantiate<PlayerController>();
+        AddChild(foreignPilot);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Assert(!aegis.TryFusePilot(foreignPilot), "A.E.G.I.S. accepted a different assigned pilot.");
+        foreignPilot.QueueFree();
+
+        player.HandleAegisSyncPress();
+        player.AdvanceAegisSyncWindow(0.2);
+        Assert(!aegis.IsPiloted, "A single Z fused instead of calling or regrouping A.E.G.I.S.");
+        Assert(
+            aegis.CurrentCoreGambit == GambitAction.AegisRegroup,
+            "A single Z near A.E.G.I.S. did not request regroup.");
+
+        player.HandleAegisSyncPress();
+        player.AdvanceAegisSyncWindow(0.1);
+        player.HandleAegisSyncPress();
+        Assert(aegis.IsPiloted, "ZZ did not fuse with the nearby A.E.G.I.S.");
+
+        player.HandleAegisSyncPress();
+        player.AdvanceAegisSyncWindow(0.1);
+        player.HandleAegisSyncPress();
+        Assert(!aegis.IsPiloted, "ZZ did not unfuse the assigned pilot.");
+
+        GambitAction gambitBeforeCancel = aegis.CurrentCoreGambit;
+        player.HandleAegisSyncPress();
+        player.CancelPendingAegisSync();
+        player.AdvanceAegisSyncWindow(0.2);
+        Assert(!player.HasPendingAegisSyncTap, "Explicit action cancellation left a pending Z.");
+        Assert(
+            aegis.CurrentCoreGambit == gambitBeforeCancel,
+            "A canceled single Z executed after its window.");
+
+        player.HandleAegisSyncPress();
+        player._UnhandledInput(new InputEventAction { Action = "pause", Pressed = true });
+        Assert(!player.HasPendingAegisSyncTap, "The cancel/pause action did not clear pending Z.");
+        player.AdvanceAegisSyncWindow(0.2);
+        Assert(
+            aegis.CurrentCoreGambit == gambitBeforeCancel,
+            "The cancel/pause action allowed a pending single Z to execute.");
+
+        player.HandleAegisSyncPress();
+        aegis.ApplyDamage(aegis.MaxHp * 1000.0f);
+        Assert(aegis.IsDefeated && aegis.IsRampage, "The A.E.G.I.S. defeat did not enter rampage state.");
+        Assert(!player.HasPendingAegisSyncTap, "A.E.G.I.S. defeat did not cancel pending Z.");
+        player.AdvanceAegisSyncWindow(0.2);
+        Assert(
+            GetTree().GetNodesInGroup("Aegis").Count == aegisCount + 1,
+            "A pending single Z executed after A.E.G.I.S. entered rampage.");
+
+        var exitingPlayer = playerScene.Instantiate<PlayerController>();
+        AddChild(exitingPlayer);
+        exitingPlayer.HandleAegisSyncPress();
+        Assert(exitingPlayer.HasPendingAegisSyncTap, "The exit-tree test did not create a pending Z.");
+        RemoveChild(exitingPlayer);
+        Assert(!exitingPlayer.HasPendingAegisSyncTap, "_ExitTree did not cancel pending Z.");
+        exitingPlayer.Free();
+
+        player.QueueFree();
+        aegis.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
     private Destructible CreateGrenadeTarget(string nodeName, Vector3 position)

@@ -18,6 +18,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MeshInstance3D> _generatedParts = new();
     private bool _initialized;
+    private bool _isWatchingVisibility;
     private Node3D? _visibilitySource;
 
     [Export]
@@ -38,6 +39,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         }
         else
         {
+            _isWatchingVisibility = true;
             VisibilityChanged += OnVisibilityChanged;
             _visibilitySource = GetParent<Node3D>();
             if (_visibilitySource is not null)
@@ -47,10 +49,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public override void _ExitTree()
     {
-        VisibilityChanged -= OnVisibilityChanged;
-        if (_visibilitySource is not null && GodotObject.IsInstanceValid(_visibilitySource))
-            _visibilitySource.VisibilityChanged -= OnVisibilityChanged;
-        _visibilitySource = null;
+        StopWatchingVisibility();
         AIOrchestrator.Instance?.UnregisterAgent(this);
     }
 
@@ -59,8 +58,20 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         if (!IsVisibleInTree())
             return;
 
-        VisibilityChanged -= OnVisibilityChanged;
+        StopWatchingVisibility();
         RegisterWithOrchestrator();
+    }
+
+    private void StopWatchingVisibility()
+    {
+        if (!_isWatchingVisibility)
+            return;
+
+        VisibilityChanged -= OnVisibilityChanged;
+        if (_visibilitySource is not null && GodotObject.IsInstanceValid(_visibilitySource))
+            _visibilitySource.VisibilityChanged -= OnVisibilityChanged;
+        _visibilitySource = null;
+        _isWatchingVisibility = false;
     }
 
     private void RegisterWithOrchestrator()
