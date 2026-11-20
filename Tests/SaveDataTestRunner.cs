@@ -9,6 +9,7 @@ using Convergence.Binders;
 using Convergence.Core;
 using Convergence.UI;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Equipment;
 using Convergence.Modes.Horde;
 using Sinerys.Core.Persistence;
 using Sinerys.Vision.Core;
@@ -227,8 +228,13 @@ public partial class SaveDataTestRunner : Node
 			WeaponController weapon = player.GetNode<WeaponController>(
 				"CameraPivot/Camera3D/WeaponController");
 			TacticalLidarScanner lidar = player.GetNode<TacticalLidarScanner>("TacticalLidarScanner");
+			float coreDamageMultiplier = AegisCoreSystem.GetProfile(
+				GetNode<PlayerProgressStore>("/root/PlayerProgressStore")
+					.CurrentProgress.CoreMutagenProfile).DamageMultiplier;
 			float expectedWeaponDamage = 24.0f *
-				GlobalManager.Instance.GetPermanentDamageMultiplier() * 1.25f;
+				coreDamageMultiplier *
+				GlobalManager.Instance.GetPermanentDamageMultiplier() *
+				1.25f;
 			Assert(Mathf.IsEqualApprox(expectedWeaponDamage, weapon.Damage),
 				"Permanent damage upgrades were not applied to the weapon.");
 			Assert(Mathf.IsEqualApprox(36.0f, lidar.ScanRange),

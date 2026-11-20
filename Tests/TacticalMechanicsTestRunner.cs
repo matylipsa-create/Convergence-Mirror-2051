@@ -55,14 +55,19 @@ public partial class TacticalMechanicsTestRunner : Node
             Mathf.IsEqualApprox(_player.CurrentMovementSpeed, standingMovementSpeed),
             "Standing movement speed did not return to normal.");
 
+        _destructible.GlobalPosition =
+            camera.GlobalPosition + (-camera.GlobalBasis.Z * 5.0f);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 100.0f),
             "Destructible did not initialize at maximum health.");
         _destructible.ReceiveDamage(50.0f);
         Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 50.0f),
             "Destructible damage did not subtract health correctly.");
-        _player.GetNode<WeaponController>(
-            "CameraPivot/Camera3D/WeaponController").Fire(-camera.GlobalBasis.Z);
-        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 26.0f),
+        WeaponController weapon = _player.GetNode<WeaponController>(
+            "CameraPivot/Camera3D/WeaponController");
+        float expectedHealthAfterShot = _destructible.CurrentHealth - weapon.Damage;
+        weapon.Fire(-camera.GlobalBasis.Z);
+        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, expectedHealthAfterShot),
             "Hitscan weapon did not route damage to the destructible receiver.");
         _destructible.ReceiveDamage(60.0f);
         Assert(_destructible.IsDestroyed, "Destructible was not marked destroyed at zero health.");
