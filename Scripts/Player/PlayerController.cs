@@ -1073,6 +1073,11 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         ApplyDamageOfType(amount, CombatDamageTypes.Physical);
     }
 
+    internal void ApplyLethalFallDamage()
+    {
+        ApplyUnmitigatedHealthDamage(Mathf.Max(_health, 1.0f));
+    }
+
     private void ApplyUnmitigatedHealthDamage(float amount)
     {
         if (amount <= 0.0f || _isDead)

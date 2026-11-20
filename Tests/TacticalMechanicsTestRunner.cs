@@ -80,6 +80,7 @@ public partial class TacticalMechanicsTestRunner : Node
         await TestGrenadeFalloff();
         await TestProjectileGravity();
         await TestAegisSyncInput();
+        await TestAegisPilotMovement();
         await TestAegisFusionCycle();
         Assert(
             ProjectSettings.GetSetting("physics/3d/physics_engine").AsString() == "Jolt Physics",
@@ -191,6 +192,57 @@ public partial class TacticalMechanicsTestRunner : Node
 
         Assert(aegis.TryUnfusePilot(), "The A.E.G.I.S. pilot unfusion was rejected after fusion.");
         Assert(!aegis.IsPiloted, "The A.E.G.I.S. pilot unfusion did not release fusion.");
+    }
+
+    private async System.Threading.Tasks.Task TestAegisPilotMovement()
+    {
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+        AegisController aegis = GD.Load<PackedScene>("res://Scenes/Entities/Aegis.tscn")
+            .Instantiate<AegisController>();
+        AddChild(aegis);
+        aegis.GlobalPosition = player.GlobalPosition;
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        Assert(aegis.TryFusePilot(player), "The movement test could not fuse its pilot.");
+        Vector3 startPosition = aegis.GlobalPosition;
+        float startYaw = aegis.GlobalRotation.Y;
+        Input.ActionPress("move_forward");
+        try
+        {
+            for (int frame = 0; frame < 5; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        finally
+        {
+            Input.ActionRelease("move_forward");
+        }
+
+        Assert(aegis.GlobalPosition.Z < startPosition.Z - 0.1f,
+            "Holding forward did not move the piloted A.E.G.I.S. forward.");
+        Assert(Mathf.IsEqualApprox(aegis.GlobalRotation.Y, startYaw),
+            "Forward movement rotated the piloted A.E.G.I.S. and altered subsequent input direction.");
+        Assert(aegis.TryUnfusePilot(), "The movement test could not release its pilot.");
+
+        Vector3 playerStartPosition = player.GlobalPosition;
+        Input.ActionPress("move_right");
+        try
+        {
+            for (int frame = 0; frame < 5; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        finally
+        {
+            Input.ActionRelease("move_right");
+        }
+
+        Vector3 playerMovement = player.GlobalPosition - playerStartPosition;
+        playerMovement.Y = 0.0f;
+        Assert(playerMovement.Length() > 0.1f,
+            "The player did not regain movement input after leaving A.E.G.I.S.");
+
+        aegis.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
     private void TestPlayerInputBindings()

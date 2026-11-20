@@ -16,6 +16,7 @@ public partial class PvPvEArenaController : Node3D
     public const int PlayersPerTeam = 4;
     public const float ArenaSize = 200.0f;
     public const float BaseBossHealthPerTeam = 2500.0f;
+    private const float FallEliminationHeight = -25.0f;
     private const float MinibossSpawnInterval = 180.0f;
     private const float MinibossMaximumHealth = 1200.0f;
 
@@ -45,6 +46,7 @@ public partial class PvPvEArenaController : Node3D
     private P2PSquadHostAggregator? _squadAggregator;
     private StandardMaterial3D? _bossMaterial;
     private Node3D? _minibossVisual;
+    private PlayerController? _practicePlayer;
     private float _bossHealth;
     private float _minibossHealth;
     private float _minibossSpawnTimer;
@@ -108,6 +110,8 @@ public partial class PvPvEArenaController : Node3D
     public override void _ExitTree()
     {
         MatchWon -= OnMatchWon;
+        if (_practicePlayer is not null && GodotObject.IsInstanceValid(_practicePlayer))
+            _practicePlayer.Died -= OnPracticePlayerDied;
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
         {
@@ -129,6 +133,19 @@ public partial class PvPvEArenaController : Node3D
 
         _minibossSpawnTimer = 0.0f;
         SpawnMiniboss();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_practicePlayer is null ||
+            !GodotObject.IsInstanceValid(_practicePlayer) ||
+            _practicePlayer.IsDead ||
+            _practicePlayer.GlobalPosition.Y > FallEliminationHeight)
+        {
+            return;
+        }
+
+        _practicePlayer.ApplyLethalFallDamage();
     }
 
     public static string GetBiomeName(int quadrantIndex)
@@ -342,6 +359,8 @@ public partial class PvPvEArenaController : Node3D
         player.Name = "Player";
         player.Position = new Vector3(0.0f, 0.5f, 12.0f);
         AddChild(player);
+        _practicePlayer = player;
+        player.Died += OnPracticePlayerDied;
 
         DuelBotController bot = DuelBotScene.Instantiate<DuelBotController>();
         bot.Name = "DuelBot";
@@ -356,6 +375,11 @@ public partial class PvPvEArenaController : Node3D
             Position = new Vector2(24.0f, 20.0f)
         };
         layer.AddChild(label);
+    }
+
+    private void OnPracticePlayerDied()
+    {
+        EliminateTeam(0);
     }
 
     private void BuildFloorAndBoss()

@@ -25,6 +25,7 @@ public partial class GameModesIntegrationTestRunner : Node
 
         RunTest("Horde manager forwards wave events", TestHordeEvents);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
+        RunTest("PvPvE fall eliminates the practice player", TestPvPvEFallElimination);
         RunTest("Tactical commands use shared gameplay actions", TestSharedGameplayActions);
 
         await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
@@ -184,6 +185,35 @@ public partial class GameModesIntegrationTestRunner : Node
         Assert(HasLeftMouseBinding("fire") && HasLeftMouseBinding("attack"),
             "The firing and attack actions must share the left mouse button.");
         inputManager.Free();
+    }
+
+    private void TestPvPvEFallElimination()
+    {
+        PvPvEArenaController arena = GD.Load<PackedScene>(
+                "res://Scenes/Modes/PvPvE/PvPvEArena.tscn")
+            .Instantiate<PvPvEArenaController>();
+        arena.SpawnPracticeBot = true;
+
+        try
+        {
+            AddChild(arena);
+            PlayerController player = arena.GetNode<PlayerController>("Player");
+            Assert(!player.IsDead, "The practice player was dead before falling.");
+            arena._PhysicsProcess(0.0);
+            Assert(arena.AliveTeamCount == PvPvEArenaController.TeamCount,
+                "The practice player was eliminated while still inside the arena.");
+
+            player.GlobalPosition = new Vector3(0.0f, -30.0f, 12.0f);
+            arena._PhysicsProcess(0.0);
+            Assert(player.IsDead && player.Health == 0.0f,
+                "Falling below the PvPvE arena did not lethally damage the practice player.");
+            Assert(arena.AliveTeamCount == PvPvEArenaController.TeamCount - 1,
+                "The practice player's fall did not eliminate team 0.");
+        }
+        finally
+        {
+            arena.Free();
+        }
     }
 
     private static bool HasLeftMouseBinding(string action)

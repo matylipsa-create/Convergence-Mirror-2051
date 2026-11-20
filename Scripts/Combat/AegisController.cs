@@ -464,9 +464,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         if (direction.LengthSquared() <= Mathf.Epsilon)
             return Vector3.Zero;
 
-        direction = direction.Normalized();
-        FaceDirection(direction);
-        return direction;
+        return direction.Normalized();
     }
 
     private void RefreshNearestEnemies(float delta)
