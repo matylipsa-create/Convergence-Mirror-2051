@@ -99,7 +99,7 @@ public partial class SymbiosisController : Node
 
     private void InitializeInitialForm()
     {
-        ApplyForm(CurrentState, animate: false);
+        ApplyForm(CurrentState, animate: false, CurrentState);
         GD.Print($"[Symbiosis] Pilot-to-A.E.G.I.S. symbiosis ready. State: {CurrentState}.");
     }
 
@@ -129,8 +129,9 @@ public partial class SymbiosisController : Node
         if (newState == CurrentState)
             return;
 
+        FormState previousState = CurrentState;
         CurrentState = newState;
-        ApplyForm(newState, animate: true);
+        ApplyForm(newState, animate: true, previousState);
     }
 
     public void ToggleTransformation()
@@ -158,7 +159,7 @@ public partial class SymbiosisController : Node
         GD.Print("[Symbiosis] Harpoon impact absorbed into the A.E.G.I.S. chassis.");
     }
 
-    private void ApplyForm(FormState state, bool animate)
+    private void ApplyForm(FormState state, bool animate, FormState previousState)
     {
         FormProfile profile = Profiles[state];
         Node3D formVisual = _formVisual
@@ -167,13 +168,9 @@ public partial class SymbiosisController : Node
             ?? throw new InvalidOperationException("Symbiosis animator is unavailable.");
         MovementSpeedMultiplier = profile.Speed / Profiles[FormState.PilotHuman].Speed;
         _playerBody!.ApplySymbiosisProfile(profile.Height, profile.Scale);
-        formVisual.Position = new Vector3(
-            formVisual.Position.X,
-            profile.Height * 0.5f,
-            formVisual.Position.Z);
+        voxelAnimator.SetAnimating(false);
         bool retracting = animate && state == FormState.PilotHuman;
         formVisual.Visible = state != FormState.PilotHuman || retracting;
-        voxelAnimator.SetAnimating(state != FormState.PilotHuman || retracting);
 
         Vector3 targetScale = Vector3.One * profile.Scale;
         if (animate)
@@ -181,8 +178,14 @@ public partial class SymbiosisController : Node
             if (_formTween is not null && GodotObject.IsInstanceValid(_formTween))
                 _formTween.Kill();
 
-            if (!retracting)
+            if (previousState == FormState.PilotHuman && !retracting)
                 formVisual.Scale = targetScale * 0.08f;
+            Vector3 visualPosition = formVisual.Position;
+            visualPosition.Y = formVisual.Scale.Y;
+            formVisual.Position = visualPosition;
+            Vector3 targetPosition = visualPosition;
+            targetPosition.Y = retracting ? 0.0f : targetScale.Y;
+
             _formTween = CreateTween();
             _formTween.SetTrans(retracting
                     ? Tween.TransitionType.Cubic
@@ -193,9 +196,14 @@ public partial class SymbiosisController : Node
                     new NodePath("scale"),
                     retracting ? Vector3.Zero : targetScale,
                     FusionEffectSeconds);
+            _formTween.Parallel().TweenProperty(
+                formVisual,
+                new NodePath("position"),
+                targetPosition,
+                FusionEffectSeconds);
             if (retracting)
             {
-                _formTween.TweenCallback(Callable.From(() =>
+                _formTween.Chain().TweenCallback(Callable.From(() =>
                 {
                     if (CurrentState == FormState.PilotHuman && GodotObject.IsInstanceValid(formVisual))
                     {
@@ -209,6 +217,9 @@ public partial class SymbiosisController : Node
         else
         {
             formVisual.Scale = targetScale;
+            Vector3 visualPosition = formVisual.Position;
+            visualPosition.Y = targetScale.Y;
+            formVisual.Position = visualPosition;
         }
 
         ApplyFormVisibility();

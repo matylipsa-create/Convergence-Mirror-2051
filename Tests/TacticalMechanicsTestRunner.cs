@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness.AI.Executors;
+using Convergence.Player;
 using Sinerys.Combat;
 
 namespace ConquerOfDarkness;
@@ -80,6 +81,7 @@ public partial class TacticalMechanicsTestRunner : Node
         await TestGrenadeFalloff();
         await TestProjectileGravity();
         await TestAegisSyncInput();
+        await TestSymbiosisTransformationAndFusion();
         await TestAegisPilotMovement();
         await TestAegisFusionCycle();
         Assert(
@@ -224,6 +226,11 @@ public partial class TacticalMechanicsTestRunner : Node
             "Forward movement rotated the piloted A.E.G.I.S. and altered subsequent input direction.");
         Assert(aegis.TryUnfusePilot(), "The movement test could not release its pilot.");
 
+        aegis.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Assert(player.IsPhysicsProcessing(),
+            "The player physics loop did not resume after leaving A.E.G.I.S.");
+        player.GlobalPosition = new Vector3(40.0f, 10.0f, 40.0f);
         Vector3 playerStartPosition = player.GlobalPosition;
         Input.ActionPress("move_right");
         try
@@ -240,9 +247,113 @@ public partial class TacticalMechanicsTestRunner : Node
         playerMovement.Y = 0.0f;
         Assert(playerMovement.Length() > 0.1f,
             "The player did not regain movement input after leaving A.E.G.I.S.");
+    }
 
+    private async System.Threading.Tasks.Task TestSymbiosisTransformationAndFusion()
+    {
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+        SymbiosisController symbiosis = player.GetNode<SymbiosisController>("SymbiosisController");
+        CollisionShape3D collision = player.GetNode<CollisionShape3D>("CollisionShape3D");
+        CapsuleShape3D capsule = collision.Shape as CapsuleShape3D
+            ?? throw new System.InvalidOperationException("The player collision is not capsule-shaped.");
+        Node3D formVisual = player.GetNode<Node3D>("SymbiosisVisual");
+        float baseRadius = capsule.Radius;
+        float baseHeight = capsule.Height;
+        Vector3 baseCollisionPosition = collision.Position;
+        float baseStandHeight = player.StandHeight;
+        float baseCrouchHeight = player.CrouchHeight;
+        FormState[] expectedStates =
+        {
+            FormState.AegisLight,
+            FormState.AegisMedium,
+            FormState.AegisHeavy,
+            FormState.PilotHuman
+        };
+
+        foreach (FormState expectedState in expectedStates)
+        {
+            SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == expectedState,
+                $"T did not transition to {expectedState}.");
+            if (expectedState == FormState.PilotHuman)
+                Assert(formVisual.Visible,
+                    "The A.E.G.I.S. visual disappeared before its retraction animation.");
+
+            for (int frame = 0; frame < 8; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Assert(Mathf.IsEqualApprox(formVisual.Position.Y, formVisual.Scale.Y, 0.01f),
+                    $"The {expectedState} visual lost its ground anchor during transformation.");
+            }
+
+            Assert(Mathf.IsEqualApprox(capsule.Radius, baseRadius) &&
+                   Mathf.IsEqualApprox(capsule.Height, baseHeight) &&
+                   collision.Position.IsEqualApprox(baseCollisionPosition),
+                $"Transforming to {expectedState} changed the player collision capsule.");
+            Assert(Mathf.IsEqualApprox(player.StandHeight, baseStandHeight) &&
+                   Mathf.IsEqualApprox(player.CrouchHeight, baseCrouchHeight),
+                $"Transforming to {expectedState} changed the standing or crouch dimensions.");
+        }
+
+        await ToSignal(GetTree().CreateTimer(symbiosis.FusionEffectSeconds), SceneTreeTimer.SignalName.Timeout);
+        Assert(!formVisual.Visible, "Returning to PilotHuman did not retract the A.E.G.I.S. visual.");
+
+        Assert(player.SetCrouching(true),
+            "The player could not crouch before a form change.");
+        Assert(player.IsCrouching, "Crouch did not activate before a form change.");
+        float crouchedCapsuleHeight = capsule.Height;
+        Vector3 crouchedCollisionPosition = collision.Position;
+        SimulateTransformPress(player);
+        Assert(symbiosis.CurrentState == FormState.AegisLight &&
+               Mathf.IsEqualApprox(capsule.Height, crouchedCapsuleHeight) &&
+               collision.Position.IsEqualApprox(crouchedCollisionPosition),
+            "T changed the crouch collision capsule.");
+        Assert(player.SetCrouching(false),
+            "The player could not stand after testing crouch collision.");
+        SimulateTransformPress(player);
+        SimulateTransformPress(player);
+        SimulateTransformPress(player);
+        await ToSignal(GetTree().CreateTimer(symbiosis.FusionEffectSeconds), SceneTreeTimer.SignalName.Timeout);
+
+        SimulateAegisSyncPress(player);
+        Assert(player.HasPendingAegisSyncTap, "A single Z did not start its confirmation window.");
+        SimulateTransformPress(player);
+        Assert(symbiosis.CurrentState == FormState.AegisLight && player.HasPendingAegisSyncTap,
+            "T did not transform independently while a single Z was pending.");
+        player.AdvanceAegisSyncWindow(0.25);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        AegisController aegis = GetTree().GetFirstNodeInGroup("Aegis") as AegisController
+            ?? throw new System.InvalidOperationException("A single Z did not deploy A.E.G.I.S.");
+
+        SimulateAegisSyncPress(player);
+        player.AdvanceAegisSyncWindow(0.1);
+        SimulateAegisSyncPress(player);
+        Assert(aegis.IsPiloted, "ZZ did not fuse while the player was transformed.");
+        SimulateTransformPress(player);
+        Assert(symbiosis.CurrentState == FormState.AegisLight,
+            "T changed the symbiosis form while its pilot was fused.");
+
+        SimulateAegisSyncPress(player);
+        player.AdvanceAegisSyncWindow(0.1);
+        SimulateAegisSyncPress(player);
+        Assert(!aegis.IsPiloted, "ZZ did not unfuse the transformed pilot.");
+        Assert(symbiosis.CurrentState == FormState.AegisLight && !collision.Disabled,
+            "Unfusion did not restore the transformed pilot and its collision.");
+
+        SimulateTransformPress(player);
+        Assert(symbiosis.CurrentState == FormState.AegisMedium,
+            "T did not resume form cycling after unfusion.");
+        SimulateTransformPress(player);
+        SimulateTransformPress(player);
         aegis.QueueFree();
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        await ToSignal(GetTree().CreateTimer(symbiosis.FusionEffectSeconds), SceneTreeTimer.SignalName.Timeout);
+    }
+
+    private static void SimulateTransformPress(PlayerController player)
+    {
+        player._UnhandledInput(new InputEventAction { Action = "transform", Pressed = true });
     }
 
     private void TestPlayerInputBindings()

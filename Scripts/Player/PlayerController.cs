@@ -1216,21 +1216,6 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
         {
             throw new ArgumentOutOfRangeException(nameof(height), "Symbiosis dimensions must be finite and positive.");
         }
-        if (_capsuleShape is null || _collisionShape is null)
-            throw new InvalidOperationException("Player collision is not initialized for symbiosis.");
-
-        float radius = _baseCapsuleRadius * scale;
-        if (height < radius * 2.0f)
-            throw new ArgumentOutOfRangeException(nameof(height), "Symbiosis capsule height is smaller than its diameter.");
-
-        StandHeight = height;
-        CrouchHeight = Mathf.Max(radius * 2.0f, height * _crouchHeightRatio);
-        _capsuleShape.Radius = radius;
-        _capsuleShape.Height = _isCrouching ? CrouchHeight : StandHeight;
-        _collisionShape.Position = new Vector3(
-            _collisionShape.Position.X,
-            _capsuleShape.Height * 0.5f,
-            _collisionShape.Position.Z);
         _standingCameraHeight = height * 0.8f;
         if (_cameraPivot is not null)
         {
