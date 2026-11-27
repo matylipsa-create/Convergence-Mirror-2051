@@ -14,6 +14,7 @@ using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Core.Pooling;
 using Sinerys.Vision.Visuals.PointLineSystem;
+using Sinerys.Vision.World;
 
 namespace Sinerys.Vision.Modes.Horde;
 
@@ -79,6 +80,7 @@ public partial class HordeModeController : Node3D
     private string[] _catalogEnemyIds = Array.Empty<string>();
     private Node3D? _enemiesRoot;
     private Node3D? _player;
+    private MeshInstance3D? _campFloorVisualSource;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
     private HordeScoreboardController? _scoreboard;
@@ -219,6 +221,11 @@ public partial class HordeModeController : Node3D
         AddChild(_enemiesRoot);
         BuildHordeHud();
         BuildPlayerSquad();
+        PlayerCenteredTerrainVisual.Attach(
+            this,
+            _player,
+            _campFloorVisualSource
+                ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
         _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
         _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
         _permanentRewardPanel.RewardOpened += PauseForPermanentReward;
@@ -621,6 +628,18 @@ public partial class HordeModeController : Node3D
             Position = new Vector3(0.0f, -0.5f, 0.0f)
         });
         AddChild(ground);
+        _campFloorVisualSource = new MeshInstance3D
+        {
+            Name = "CampFloorVisualSource",
+            Position = new Vector3(0.0f, 0.01f, 0.0f),
+            Mesh = new PlaneMesh { Size = new Vector2(120.0f, 120.0f) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.13f, 0.18f, 0.23f),
+                Roughness = 1.0f
+            }
+        };
+        AddChild(_campFloorVisualSource);
 
         AddBox("FortifiedCamp", new Vector3(0.0f, 1.0f, 0.0f),
             new Vector3(18.0f, 2.0f, 18.0f), new Color(0.26f, 0.32f, 0.34f), true);

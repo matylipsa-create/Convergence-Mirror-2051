@@ -7,6 +7,7 @@ using Convergence.Core;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Visuals.PointLineSystem;
+using Sinerys.Vision.World;
 
 namespace Sinerys.Vision.Modes.PvPvE;
 
@@ -38,6 +39,7 @@ public partial class PvPvEArenaController : Node3D
 
     private readonly List<PointInstanceData> _points = new();
     private readonly List<LineInstanceData> _lines = new();
+    private readonly MeshInstance3D[] _biomeFloors = new MeshInstance3D[TeamCount];
     private readonly bool[] _teamAlive = new bool[TeamCount];
     private readonly float[] _teamBossDamage = new float[TeamCount];
     private readonly float[] _teamMinibossDamage = new float[TeamCount];
@@ -102,6 +104,7 @@ public partial class PvPvEArenaController : Node3D
         BuildPointLineGeometry();
         InitializeTeamAssignments();
         SpawnOfflineDuelParticipants();
+        PlayerCenteredTerrainVisual.Attach(this, _practicePlayer, _biomeFloors);
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived += OnModeEventReceived;
@@ -328,6 +331,7 @@ public partial class PvPvEArenaController : Node3D
                     Roughness = 1.0f
                 }
             };
+            _biomeFloors[quadrant] = biomeFloor;
             AddChild(biomeFloor);
         }
 

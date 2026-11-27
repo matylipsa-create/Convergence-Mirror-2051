@@ -4,6 +4,7 @@ using Godot;
 using Sinerys.Systems;
 using Sinerys.Vision.Modes.Horde;
 using Sinerys.Vision.Modes.PvPvE;
+using Sinerys.Vision.World;
 
 namespace ConquerOfDarkness.Tests;
 
@@ -26,6 +27,7 @@ public partial class GameModesIntegrationTestRunner : Node
         RunTest("Horde manager forwards wave events", TestHordeEvents);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
         RunTest("PvPvE fall eliminates the practice player", TestPvPvEFallElimination);
+        RunTest("Terrain visual is radius-limited without changing collision", TestTerrainVisualRadius);
         RunTest("Tactical commands use shared gameplay actions", TestSharedGameplayActions);
 
         await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
@@ -214,6 +216,86 @@ public partial class GameModesIntegrationTestRunner : Node
         {
             arena.Free();
         }
+    }
+
+    private void TestTerrainVisualRadius()
+    {
+        var floorBody = new StaticBody3D { Name = "TerrainVisibilityTestFloor" };
+        var floorSource = new MeshInstance3D
+        {
+            Name = "TerrainVisibilitySource",
+            Mesh = new PlaneMesh { Size = new Vector2(50.0f, 50.0f) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.2f, 0.3f, 0.4f),
+                Roughness = 1.0f
+            }
+        };
+        var floorCollision = new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(50.0f, 1.0f, 50.0f) }
+        };
+        Shape3D sourceCollisionShape = floorCollision.Shape
+            ?? throw new InvalidOperationException("The source floor collision shape was not created.");
+        floorBody.AddChild(floorSource);
+        floorBody.AddChild(floorCollision);
+        AddChild(floorBody);
+
+        var player = new Node3D { Position = new Vector3(7.0f, 2.0f, -4.0f) };
+        AddChild(player);
+        var destructibleVisual = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = Vector3.One },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = Colors.Red }
+        };
+        AddChild(destructibleVisual);
+
+        Mesh sourceMesh = floorSource.Mesh
+            ?? throw new InvalidOperationException("The source terrain mesh was not created.");
+        PlayerCenteredTerrainVisual visual =
+            PlayerCenteredTerrainVisual.Attach(this, player, floorSource);
+        visual._Process(0.0);
+
+        Assert(floorSource.Visible, "The source terrain mesh was hidden.");
+        Assert(ReferenceEquals(floorSource.Mesh, sourceMesh),
+            "The terrain source geometry was replaced instead of clipped.");
+        Assert(!floorCollision.Disabled &&
+               ReferenceEquals(floorCollision.Shape, sourceCollisionShape),
+            "Terrain visibility changed or removed the floor collision.");
+        Assert(destructibleVisual.Visible, "A separate destructible visual was hidden.");
+        Assert(Mathf.IsEqualApprox(visual.GlobalPosition.X, player.GlobalPosition.X) &&
+               Mathf.IsEqualApprox(visual.GlobalPosition.Z, player.GlobalPosition.Z),
+            "The clipped floor visual did not follow the player's horizontal center.");
+
+        ShaderMaterial terrainMaterial = floorSource.MaterialOverride as ShaderMaterial
+            ?? throw new InvalidOperationException("The terrain radius shader was not applied.");
+        string shaderCode = terrainMaterial.Shader?.Code
+            ?? throw new InvalidOperationException("The terrain radius shader has no code.");
+        Assert(shaderCode.Contains("distance(terrain_world_xz, terrain_center)") &&
+               shaderCode.Contains("discard"),
+            "The terrain shader does not discard fragments outside the player-centered radius.");
+        Assert(Mathf.IsEqualApprox(
+                terrainMaterial.GetShaderParameter("maximum_visibility_radius").AsSingle(),
+                PlayerCenteredTerrainVisual.MaximumVisibilityRadius),
+            "The terrain shader uses an unexpected visibility radius.");
+        Vector2 initialCenter =
+            terrainMaterial.GetShaderParameter("terrain_center").AsVector2();
+        Assert(Mathf.IsEqualApprox(initialCenter.X, player.GlobalPosition.X) &&
+               Mathf.IsEqualApprox(initialCenter.Y, player.GlobalPosition.Z),
+            "The terrain shader was not initialized at the player's horizontal center.");
+
+        player.Position = new Vector3(12.0f, 2.0f, 9.0f);
+        visual._Process(0.0);
+        Vector2 updatedCenter =
+            terrainMaterial.GetShaderParameter("terrain_center").AsVector2();
+        Assert(Mathf.IsEqualApprox(updatedCenter.X, player.GlobalPosition.X) &&
+               Mathf.IsEqualApprox(updatedCenter.Y, player.GlobalPosition.Z),
+            "The terrain shader did not follow the player's horizontal movement.");
+
+        visual.Free();
+        player.Free();
+        floorBody.Free();
+        destructibleVisual.Free();
     }
 
     private static bool HasLeftMouseBinding(string action)

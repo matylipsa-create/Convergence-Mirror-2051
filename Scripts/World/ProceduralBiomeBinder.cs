@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.World;
 using GodotFileAccess = Godot.FileAccess;
 
 namespace ConquerOfDarkness;
@@ -13,6 +14,7 @@ namespace ConquerOfDarkness;
 public partial class ProceduralBiomeBinder : Node3D
 {
     private const string BlueprintPath = "res://Data/Environments/biome_blueprints.json";
+    private PlayerCenteredTerrainVisual? _terrainVisual;
 
     [Export]
     public string BiomeId { get; set; } = "pampa_mutada";
@@ -55,6 +57,14 @@ public partial class ProceduralBiomeBinder : Node3D
             AlbedoColor = groundColor,
             Roughness = 0.92f
         };
+        Node3D player = GetNodeOrNull<Node3D>("../Player")
+            ?? throw new InvalidOperationException("The world scene requires a player for terrain visibility.");
+        Node parent = GetParent()
+            ?? throw new InvalidOperationException("The biome binder must be inside the world scene.");
+        if (_terrainVisual is null || !GodotObject.IsInstanceValid(_terrainVisual))
+            _terrainVisual = PlayerCenteredTerrainVisual.Attach(parent, player, floor);
+        else
+            _terrainVisual.RefreshMaterials(floor);
 
         Node3D? generatedProps = GetNodeOrNull<Node3D>("GeneratedProps");
         if (generatedProps is null)

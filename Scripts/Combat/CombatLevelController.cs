@@ -1,6 +1,7 @@
 using Godot;
 using ConquerOfDarkness;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.World;
 
 namespace Sinerys.Vision.Combat
 {
@@ -24,6 +25,10 @@ namespace Sinerys.Vision.Combat
                 ?? throw new System.InvalidOperationException("Combat level requires the Player scene.");
             _player = playerScene.Instantiate<ConquerOfDarkness.PlayerController>();
             AddChild(_player);
+            PlayerCenteredTerrainVisual.Attach(
+                this,
+                _player,
+                GetNode<MeshInstance3D>("CombatFloor/Floor"));
             Camera3D playerCamera = _player.GetNodeOrNull<Camera3D>("CameraPivot/Camera3D")
                 ?? throw new System.InvalidOperationException("Combat player scene requires a first-person camera.");
             playerCamera.MakeCurrent();
