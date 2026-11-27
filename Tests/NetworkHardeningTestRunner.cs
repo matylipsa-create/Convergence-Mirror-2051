@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Godot;
 
@@ -16,8 +17,9 @@ public partial class NetworkHardeningTestRunner : Node
 		RunTest("Host capacity is limited to 16 clients", TestSixteenClientCapacity);
 		RunTest("Disconnect cleanup permits a host retry", TestReconnectAfterCleanup);
 		RunTest("50 corrupt RPCs in 10 seconds cross the rejection threshold", TestCorruptRpcThreshold);
+		RunTest("Hitscan source resolves local, remote, and missing peers", TestHitscanSourceResolution);
 
-		GD.Print($"Network hardening tests: {5 - _failures}/5 passed.");
+		GD.Print($"Network hardening tests: {6 - _failures}/6 passed.");
 		GetTree().Quit(_failures == 0 ? 0 : 1);
 	}
 
@@ -105,6 +107,43 @@ public partial class NetworkHardeningTestRunner : Node
 		Assert(
 			!windowTracker.RecordRejection(8, 11.001f),
 			"Rejections older than the 10-second window were not discarded.");
+	}
+
+	private void TestHitscanSourceResolution()
+	{
+		var localPlayer = new Node3D();
+		var remoteAvatar = new RemotePlayerAvatar();
+		AddChild(localPlayer);
+		AddChild(remoteAvatar);
+		var remotePlayers = new Dictionary<long, RemotePlayerAvatar>
+		{
+			[2] = remoteAvatar
+		};
+
+		try
+		{
+			Assert(
+				ReferenceEquals(
+					P2PNetworkManager.ResolveHitscanSource(1, 1, localPlayer, remotePlayers),
+					localPlayer),
+				"The local shooter peer did not resolve to the local player node.");
+			Assert(
+				ReferenceEquals(
+					P2PNetworkManager.ResolveHitscanSource(2, 1, localPlayer, remotePlayers),
+					remoteAvatar),
+				"The remote shooter peer did not resolve to its remote avatar.");
+			Assert(
+				P2PNetworkManager.ResolveHitscanSource(3, 1, localPlayer, remotePlayers) is null,
+				"An unknown shooter peer unexpectedly resolved to a source node.");
+			Assert(
+				P2PNetworkManager.ResolveHitscanSource(1, 1, null, remotePlayers) is null,
+				"A missing local player unexpectedly resolved to a source node.");
+		}
+		finally
+		{
+			localPlayer.QueueFree();
+			remoteAvatar.QueueFree();
+		}
 	}
 
 	private void RunTest(string name, Action test)

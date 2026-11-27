@@ -386,23 +386,39 @@ public partial class P2PNetworkManager : Node
 		if (result.TryGetValue("collider", out Variant colliderVariant) &&
 			colliderVariant.AsGodotObject() is Node collider)
 		{
-			Node? current = collider;
-			while (current is not null)
-			{
-				if (current is IDamageReceiver receiver)
-				{
-					receiver.ApplyDamage(damage);
-					break;
-				}
-
-				current = current.GetParent();
-			}
+			Node3D? source = ResolveHitscanSource(
+				shooterPeerId,
+				Multiplayer.GetUniqueId(),
+				_localPlayer,
+				_remotePlayers);
+			CombatDamageReceiverDispatcher.Dispatch(
+				collider,
+				new CombatDamageContext(damage, CombatDamageTypes.Physical, source));
 
 			if (result.TryGetValue("position", out Variant positionVariant))
 			{
 				EmitSignal(SignalName.AuthoritativeHit, shooterPeerId, positionVariant.AsVector3());
 			}
 		}
+	}
+
+	internal static Node3D? ResolveHitscanSource(
+		long shooterPeerId,
+		long localPeerId,
+		Node3D? localPlayer,
+		IReadOnlyDictionary<long, RemotePlayerAvatar> remotePlayers)
+	{
+		if (shooterPeerId == localPeerId)
+		{
+			return localPlayer is not null && GodotObject.IsInstanceValid(localPlayer)
+				? localPlayer
+				: null;
+		}
+
+		return remotePlayers.TryGetValue(shooterPeerId, out RemotePlayerAvatar? avatar) &&
+			GodotObject.IsInstanceValid(avatar)
+			? avatar
+			: null;
 	}
 
 	private void OnPeerConnected(long peerId)

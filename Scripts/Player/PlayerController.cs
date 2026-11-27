@@ -23,7 +23,11 @@ using Sinerys.Core.Persistence;
 namespace ConquerOfDarkness;
 
 [GlobalClass]
-public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambitActionExecutor
+public partial class PlayerController :
+    CharacterBody3D,
+    IDamageReceiver,
+    ICombatDamageContextReceiver,
+    IGambitActionExecutor
 {
     public enum HarpoonMode
     {
@@ -761,8 +765,23 @@ public partial class PlayerController : CharacterBody3D, IDamageReceiver, IGambi
     public void ApplyDamageFrom(float amount, Node3D? source, string damageType = CombatDamageTypes.Physical)
     {
         ValidateDnaDamageAmount(amount);
+        if (amount > 0.0f &&
+            damageType == CombatDamageTypes.Physical &&
+            source is not null &&
+            GodotObject.IsInstanceValid(source) &&
+            FindEnemyController(source) is { } attacker &&
+            TryParryIncomingAttack(attacker))
+        {
+            return;
+        }
+
         if (!MoralNodeSystem.IsFriendlyFireBlocked(source, this))
             ApplyDamageOfType(amount, damageType);
+    }
+
+    public void ApplyDamageContext(CombatDamageContext context)
+    {
+        ApplyDamageFrom(context.Amount, context.Source, context.DamageType);
     }
 
     public void GrantConsumable(string itemId, int quantity = 1)
