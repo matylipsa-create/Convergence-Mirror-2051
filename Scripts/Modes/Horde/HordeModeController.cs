@@ -8,6 +8,7 @@ using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Convergence.Core;
 using Convergence.Modes.Horde;
+using Convergence.Player;
 using Convergence.UI;
 using Convergence.World;
 using Sinerys.Vision.Core;
@@ -21,6 +22,7 @@ namespace Sinerys.Vision.Modes.Horde;
 public partial class HordeModeController : Node3D
 {
     public const int MaximumWave = 1000;
+    public const int VerticalSliceWaveCap = 4;
     public const int DefaultTotalWaves = 20;
     public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 4;
@@ -42,6 +44,8 @@ public partial class HordeModeController : Node3D
     private const int PermanentBossInterval = 100;
     private const string BossEnemyId = "elite_enforcer";
     private const string ColossusEnemyId = "elite_colossus";
+    private static readonly StringName SpawnWithinBudgetDeferredMethod =
+        new(nameof(SpawnWithinBudgetDeferred));
 
     private static readonly Vector3[] AttackFronts =
     {
@@ -66,6 +70,14 @@ public partial class HordeModeController : Node3D
         "field_training"
     };
 
+    private static readonly HordeSliceTransition[] SliceTransitions =
+    {
+        new("bosque_ciego", MusicMood.Pursuit, new Color(0.12f, 0.18f, 0.15f)),
+        new("costa_hundida", MusicMood.Combat, new Color(0.10f, 0.19f, 0.23f)),
+        new("ciudad_ceniza", MusicMood.Inferno, new Color(0.22f, 0.16f, 0.17f)),
+        new("giza_ionizada", MusicMood.LastEmber, new Color(0.28f, 0.23f, 0.16f))
+    };
+
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
     private readonly SemaphoreSlim _materialGate = new(1, 1);
     private readonly GlobalTelemetry _lootTelemetry = new();
@@ -74,13 +86,17 @@ public partial class HordeModeController : Node3D
     private readonly Dictionary<string, EnemyData> _catalogSpawnProfiles =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Node3D> _defenses = new();
-    private readonly Dictionary<EnemyController, EnemySpawnTracking> _spawnedCategories = new();
+    private readonly Dictionary<EnemyController, EnemySpawnTracking> _spawnedCategories =
+        new(MaximumConcurrentEnemies);
     private HordeProgressPayload _progress = new();
     private EnemyFactory? _enemyFactory;
     private string[] _catalogEnemyIds = Array.Empty<string>();
     private Node3D? _enemiesRoot;
     private Node3D? _player;
     private MeshInstance3D? _campFloorVisualSource;
+    private StandardMaterial3D? _campFloorMaterial;
+    private PlayerCenteredTerrainVisual? _campTerrainVisual;
+    private MusicDirector? _musicDirector;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
     private HordeScoreboardController? _scoreboard;
@@ -89,15 +105,21 @@ public partial class HordeModeController : Node3D
     private Button? _riskButton;
     private HordeMutatorManager? _mutatorManager;
     private Label? _statusLabel;
+    private Label? _waveCounterLabel;
+    private Label? _aegisPresetLabel;
+    private SymbiosisController? _symmetryController;
     private SwarmDensityManager? _swarmDensity;
     private BreachDirectorAI? _breachDirector;
     private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
+    private PanelContainer? _sliceVignettePanel;
+    private Label? _sliceVignetteLabel;
     private int _pendingEnemies;
     private int _spawnedInWave;
     private int _waveEnemyCount;
     private int _nextFront;
     private bool _spawningEnabled;
+    private bool _spawnQueued;
     private bool _completionSavePending;
     private bool _deathExitPending;
     private bool _deathFinalizationStarted;
@@ -115,6 +137,7 @@ public partial class HordeModeController : Node3D
     private float _directorRefreshTimer;
     private float _claustrophobiaLevel;
     private float _dynamicSpawnMultiplier = 1.0f;
+    private float _appliedDirectorVisualJitter = -1.0f;
     private int _dynamicMaximumConcurrentEnemies = MaximumConcurrentEnemies;
 
     [Signal]
@@ -139,12 +162,19 @@ public partial class HordeModeController : Node3D
     public delegate void ExtractionOpenedEventHandler();
 
     [Signal]
+    public delegate void SliceVignetteRequestedEventHandler(int completedWave, string biomeId);
+
+    [Signal]
+    public delegate void SliceBiomeChangedEventHandler(int completedWave, string biomeId);
+
+    [Signal]
     public delegate void PermanentBossRewardGrantedEventHandler(string payloadJson);
 
-    [Export(PropertyHint.Range, "20,1000,1")]
-    public int TotalWaves { get; set; } = DefaultTotalWaves;
+    [Export(PropertyHint.Range, "4,4,1")]
+    public int TotalWaves { get; set; } = VerticalSliceWaveCap;
 
     public int CurrentWave { get; private set; }
+    public string CurrentSliceBiomeId { get; private set; } = "pampa_mutada";
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public float DynamicSpawnMultiplier => _dynamicSpawnMultiplier;
     public int DynamicMaximumConcurrentEnemies => _dynamicMaximumConcurrentEnemies;
@@ -193,10 +223,14 @@ public partial class HordeModeController : Node3D
 
     public override void _Ready()
     {
-        if (TotalWaves is < DefaultTotalWaves or > MaximumWave)
+        if (TotalWaves != VerticalSliceWaveCap)
             throw new InvalidOperationException(
-                $"{nameof(TotalWaves)} must be between {DefaultTotalWaves} and {MaximumWave}.");
+                $"{nameof(TotalWaves)} is fixed at {VerticalSliceWaveCap} for the vertical slice.");
 
+        _musicDirector = GetNodeOrNull<MusicDirector>(
+            "/root/Orchestrator/MusicManager/MusicDirector");
+        if (_musicDirector is null)
+            GD.PushWarning("[HordeMode] MusicDirector is unavailable; slice music transitions are disabled.");
         _progress = GamePayloadJson.Deserialize<HordeProgressPayload>(GlobalManager.Instance.HordeProgressJson);
         _progress.Validate();
         _lootAndScoring = new HordeLootAndScoringSystem { Name = "HordeLootAndScoringSystem" };
@@ -221,7 +255,7 @@ public partial class HordeModeController : Node3D
         AddChild(_enemiesRoot);
         BuildHordeHud();
         BuildPlayerSquad();
-        PlayerCenteredTerrainVisual.Attach(
+        _campTerrainVisual = PlayerCenteredTerrainVisual.Attach(
             this,
             _player,
             _campFloorVisualSource
@@ -249,6 +283,8 @@ public partial class HordeModeController : Node3D
         _lootAndScoring?.ShutdownSynapse();
         if (_pausedForPermanentReward)
             GetTree().Paused = false;
+        if (_musicDirector is not null && GodotObject.IsInstanceValid(_musicDirector))
+            _musicDirector.ClearMoodOverride();
         if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
         {
             player.Died -= OnPlayerDied;
@@ -295,7 +331,7 @@ public partial class HordeModeController : Node3D
             _pendingEnemies > 0 &&
             _activeEnemies.Count < _dynamicMaximumConcurrentEnemies)
         {
-            SpawnWithinBudget();
+            QueueSpawnWithinBudget();
         }
 
         _lodRefreshTimer += (float)delta;
@@ -304,8 +340,6 @@ public partial class HordeModeController : Node3D
 
         _lodRefreshTimer -= LodRefreshInterval;
         if (_player is null || !GodotObject.IsInstanceValid(_player))
-            _player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
-        if (_player is null)
             return;
 
         Vector3 playerPosition = _player.GlobalPosition;
@@ -397,6 +431,8 @@ public partial class HordeModeController : Node3D
             return false;
         }
 
+        if (_sliceVignettePanel is not null)
+            _sliceVignettePanel.Visible = false;
         CurrentWave++;
         RefreshBreachDirective();
         _waveEnemyCount = CalculateWaveEnemyCount();
@@ -450,6 +486,11 @@ public partial class HordeModeController : Node3D
             return;
         }
 
+        ReturnToSSAlluvion();
+    }
+
+    private void ReturnToSSAlluvion()
+    {
         _awaitingExtractionChoice = false;
         _runEnded = true;
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
@@ -492,16 +533,15 @@ public partial class HordeModeController : Node3D
         }
 
         _completionSavePending = false;
-        _awaitingExtractionChoice = false;
-        _runEnded = true;
-        AIOrchestrator.Instance?.StateMachine?.StartExtraction();
-        UpdateHordeHud();
-        SceneTransitionManager.Instance.TransitionToSSAlluvion();
+        ReturnToSSAlluvion();
     }
 
     private void OnContinueRiskRun()
     {
-        if (!_awaitingExtractionChoice || _completionSavePending || _riskRunActive)
+        if (!_awaitingExtractionChoice ||
+            _completionSavePending ||
+            _riskRunActive ||
+            CurrentWave >= VerticalSliceWaveCap)
             return;
         if (TotalWaves > MaximumWave - RiskBonusWaves)
         {
@@ -628,16 +668,17 @@ public partial class HordeModeController : Node3D
             Position = new Vector3(0.0f, -0.5f, 0.0f)
         });
         AddChild(ground);
+        _campFloorMaterial = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.13f, 0.18f, 0.23f),
+            Roughness = 1.0f
+        };
         _campFloorVisualSource = new MeshInstance3D
         {
             Name = "CampFloorVisualSource",
             Position = new Vector3(0.0f, 0.01f, 0.0f),
             Mesh = new PlaneMesh { Size = new Vector2(120.0f, 120.0f) },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.13f, 0.18f, 0.23f),
-                Roughness = 1.0f
-            }
+            MaterialOverride = _campFloorMaterial
         };
         AddChild(_campFloorVisualSource);
 
@@ -933,6 +974,21 @@ public partial class HordeModeController : Node3D
             CompleteCurrentWave();
     }
 
+    private void QueueSpawnWithinBudget()
+    {
+        if (_spawnQueued || !_spawningEnabled)
+            return;
+
+        _spawnQueued = true;
+        CallDeferred(SpawnWithinBudgetDeferredMethod);
+    }
+
+    private void SpawnWithinBudgetDeferred()
+    {
+        _spawnQueued = false;
+        SpawnWithinBudget();
+    }
+
     private async void OnEnemyDestroyed()
     {
         if (!_spawningEnabled)
@@ -1004,9 +1060,9 @@ public partial class HordeModeController : Node3D
         {
             _enemyDefeatsInFlight--;
             if (_spawningEnabled && _pendingEnemies > 0)
-                CallDeferred(nameof(SpawnWithinBudget));
+                QueueSpawnWithinBudget();
             if (_spawningEnabled && _pendingEnemies == 0 && _activeEnemies.Count == 0)
-                CallDeferred(nameof(SpawnWithinBudget));
+                QueueSpawnWithinBudget();
         }
     }
 
@@ -1092,11 +1148,18 @@ public partial class HordeModeController : Node3D
             await FinalizePlayerDeathAsync();
             return;
         }
+        ApplySliceTransition(CurrentWave);
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == TotalWaves && !_runEnded)
         {
-            OpenExtractionDecision();
+            if (rewardGranted && scrapSaved)
+            {
+                ReturnToSSAlluvion();
+                return;
+            }
+            else
+                OpenExtractionDecision();
         }
         else if (riskBonusWave && finalRiskWave)
         {
@@ -1199,7 +1262,9 @@ public partial class HordeModeController : Node3D
         if (CurrentWave == DefaultTotalWaves &&
             spawnIndex >= GetConfiguredBaseEnemyCount(CurrentWave))
             return ColossusEnemyId;
-        if (CurrentWave != DefaultTotalWaves && IsLeaderWave(CurrentWave) && spawnIndex == 0)
+        if (CurrentWave != DefaultTotalWaves &&
+            (IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves) &&
+            spawnIndex == 0)
             return BossEnemyId;
         int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
         int eliteCount = GetConfiguredEliteCount(CurrentWave);
@@ -1233,8 +1298,20 @@ public partial class HordeModeController : Node3D
 
     private void OnBreachDistortionTriggered(float jitter)
     {
-        if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
-            player.SetDirectorVisualJitter(jitter);
+        ApplyDirectorVisualJitter(jitter);
+    }
+
+    private void ApplyDirectorVisualJitter(float jitter)
+    {
+        if (_player is not PlayerController player ||
+            !GodotObject.IsInstanceValid(player) ||
+            Mathf.IsEqualApprox(_appliedDirectorVisualJitter, jitter))
+        {
+            return;
+        }
+
+        player.SetDirectorVisualJitter(jitter);
+        _appliedDirectorVisualJitter = jitter;
     }
 
     private async void OnWaveStarted(int wave, int enemyCount, int difficulty)
@@ -1257,15 +1334,14 @@ public partial class HordeModeController : Node3D
     private void RefreshBreachDirective()
     {
         if (_player is null || !GodotObject.IsInstanceValid(_player))
-            _player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+            _player = null;
         float stability = _player is PlayerController player ? player.MentalStability : 1.0f;
         _currentDirective = (_breachDirector
             ?? throw new InvalidOperationException("Breach director is not initialized."))
             .Evaluate(stability);
         _swarmDensity?.SetRecommendedNearbyHordeUnits(
             _currentDirective.RecommendedNearbyHordeUnits);
-        if (_player is PlayerController operatorPlayer)
-            operatorPlayer.SetDirectorVisualJitter(_currentDirective.PhantomUiJitter);
+        ApplyDirectorVisualJitter(_currentDirective.PhantomUiJitter);
 
         if (!IsWaveInProgress || _spawnedInWave == 0)
             return;
@@ -1321,7 +1397,7 @@ public partial class HordeModeController : Node3D
         _waveEnemyCount = Math.Max(_spawnedInWave, Math.Min(updatedWaveCount, MaximumWaveEnemyQuota));
         _pendingEnemies = Math.Max(0, _waveEnemyCount - _spawnedInWave);
         if (spawnTargetIncreased && _pendingEnemies > 0)
-            CallDeferred(nameof(SpawnWithinBudget));
+            QueueSpawnWithinBudget();
     }
 
     private void UpdateSynapseTelemetry()
@@ -1591,6 +1667,18 @@ public partial class HordeModeController : Node3D
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
         layout.AddChild(_statusLabel);
+        _waveCounterLabel = new Label
+        {
+            CustomMinimumSize = new Vector2(400.0f, 30.0f),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        layout.AddChild(_waveCounterLabel);
+        _aegisPresetLabel = new Label
+        {
+            CustomMinimumSize = new Vector2(400.0f, 26.0f),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        layout.AddChild(_aegisPresetLabel);
         _nextWaveButton = new Button { Text = "START NEXT WAVE" };
         _nextWaveButton.Pressed += StartWaveFromHud;
         layout.AddChild(_nextWaveButton);
@@ -1630,10 +1718,38 @@ public partial class HordeModeController : Node3D
         extractionButton.Pressed += OnExtractFromHorde;
         extractionLayout.AddChild(extractionButton);
 
-        _riskButton = new Button { Text = $"RISK {RiskBonusWaves} MORE WAVES  //  x2 POINTS" };
+        _riskButton = new Button
+        {
+            Text = $"RISK {RiskBonusWaves} MORE WAVES  //  x2 POINTS",
+            Visible = false
+        };
         _riskButton.Pressed += OnContinueRiskRun;
         extractionLayout.AddChild(_riskButton);
         layout.AddChild(_extractionPanel);
+
+        _sliceVignettePanel = new PanelContainer
+        {
+            Name = "SliceVignettePlaceholder",
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorTop = 0.45f,
+            AnchorRight = 0.5f,
+            AnchorBottom = 0.45f,
+            OffsetLeft = -250.0f,
+            OffsetTop = -42.0f,
+            OffsetRight = 250.0f,
+            OffsetBottom = 42.0f,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _sliceVignetteLabel = new Label
+        {
+            Text = "VIGNETTE PLACEHOLDER",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _sliceVignettePanel.AddChild(_sliceVignetteLabel);
+        layer.AddChild(_sliceVignettePanel);
         UiNavigation.ConfigureAllButtons(layer, _nextWaveButton);
         UpdateHordeHud();
     }
@@ -1655,12 +1771,40 @@ public partial class HordeModeController : Node3D
             _mutatorManager?.ApplyToPlayer(operatorPlayer);
         }
 
+        _symmetryController = _player.GetNodeOrNull<SymbiosisController>("Symbiosis");
     }
 
     private void StartWaveFromHud()
     {
         StartNextWave();
         UpdateHordeHud();
+    }
+
+    private void ApplySliceTransition(int completedWave)
+    {
+        if (completedWave < 1 || completedWave > SliceTransitions.Length)
+            throw new ArgumentOutOfRangeException(nameof(completedWave));
+
+        HordeSliceTransition transition = SliceTransitions[completedWave - 1];
+        CurrentSliceBiomeId = transition.BiomeId;
+        StandardMaterial3D floorMaterial = _campFloorMaterial
+            ?? throw new InvalidOperationException("Horde camp floor material is not initialized.");
+        MeshInstance3D floorVisual = _campFloorVisualSource
+            ?? throw new InvalidOperationException("Horde camp floor visual is not initialized.");
+        floorMaterial.AlbedoColor = transition.GroundColor;
+        _campTerrainVisual?.RefreshMaterials(floorVisual);
+        _musicDirector?.SetMood(transition.MusicMood);
+
+        if (_sliceVignetteLabel is not null && _sliceVignettePanel is not null)
+        {
+            _sliceVignetteLabel.Text = completedWave == VerticalSliceWaveCap
+                ? $"VIGNETTE PLACEHOLDER // SLICE COMPLETE\nBIOME: {transition.BiomeId}  //  RETURNING TO SS ALLUVION"
+                : $"VIGNETTE PLACEHOLDER // WAVE {completedWave} COMPLETE\nBIOME SHIFT: {transition.BiomeId}";
+            _sliceVignettePanel.Visible = true;
+        }
+
+        EmitSignal(SignalName.SliceVignetteRequested, completedWave, transition.BiomeId);
+        EmitSignal(SignalName.SliceBiomeChanged, completedWave, transition.BiomeId);
     }
 
     private void UpdateHordeHud()
@@ -1674,6 +1818,12 @@ public partial class HordeModeController : Node3D
             $"NEARBY {_swarmDensity?.ActiveNearbyHordeCount ?? 0}/{_swarmDensity?.MaximumNearbyHordeUnits ?? 60}   " +
             $"ELITES {_swarmDensity?.ActiveElitesCount ?? 0}/3   BOSS {_swarmDensity?.ActiveBossCount ?? 0}/1   " +
             $"BEST {_progress.HighestWave}   TOKENS {_progress.DefeatedBossMilestones.Count}";
+
+        if (_waveCounterLabel is not null)
+            _waveCounterLabel.Text = $"WAVE {CurrentWave}/{lastWave}";
+        if (_aegisPresetLabel is not null && _symmetryController is not null)
+            _aegisPresetLabel.Text = $"AEGIS {_symmetryController.AegisPresetName}";
+
         if (_nextWaveButton is not null)
         {
             _nextWaveButton.Text = CurrentWave >= lastWave
@@ -1692,12 +1842,13 @@ public partial class HordeModeController : Node3D
             _extractionLabel.Text = _riskRunActive
                 ? "Risk run complete. Secure your doubled points and remaining scrap before returning to the Hub."
                 : baseLootPending
-                    ? "The final wave reward is still unsaved. Extract to retry saving it before risking overtime."
-                    : $"Wave {TotalWaves} cleared. Extract safely, or risk {RiskBonusWaves} extra waves for doubled points. Death costs half of overtime points and scrap.";
+                    ? "The final wave reward is still unsaved. Extract to retry saving it before returning to SS Alluvion."
+                    : $"Vertical slice complete: {TotalWaves} waves. Return to SS Alluvion.";
         }
         if (_riskButton is not null)
         {
             _riskButton.Disabled = _riskRunActive ||
+                CurrentWave >= VerticalSliceWaveCap ||
                 TotalWaves > MaximumWave - RiskBonusWaves ||
                 (_lootAndScoring?.UnbankedPoints ?? 0) > 0 ||
                 _pendingScrapMaterial > 0 ||
@@ -1717,6 +1868,11 @@ public partial class HordeModeController : Node3D
     private readonly record struct EnemySpawnTracking(
         EnemyCategory Category,
         bool IsNearby);
+
+    private readonly record struct HordeSliceTransition(
+        string BiomeId,
+        MusicMood MusicMood,
+        Color GroundColor);
 
     private void ValidateEnemyProfiles()
     {

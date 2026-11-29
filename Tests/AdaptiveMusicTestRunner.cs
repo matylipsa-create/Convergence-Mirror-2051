@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -59,6 +60,8 @@ public partial class AdaptiveMusicTestRunner : Node
             Assert(director.HasNode($"{role}Layer"), $"MusicDirector is missing the {role} layer.");
         }
 
+        TestMusicCueTranslation();
+
         foreach (MusicMood mood in moods)
         {
             director.SetMood(mood);
@@ -77,6 +80,74 @@ public partial class AdaptiveMusicTestRunner : Node
 
         GD.Print($"Adaptive music tests: {(_failures == 0 ? "PASS" : "FAIL")}; cases={_cases}.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void TestMusicCueTranslation()
+    {
+        Orchestrator orchestrator = Orchestrator.Instance
+            ?? throw new System.InvalidOperationException("Orchestrator was not initialized.");
+        MusicDirector director = GetNode<MusicDirector>(
+            "/root/Orchestrator/MusicManager/MusicDirector");
+        MusicCueTranslator translator = GetNode<MusicCueTranslator>(
+            "/root/Orchestrator/MusicCueTranslator");
+        var cues = new List<MusicCue>();
+        translator.CueRaised += OnCueRaised;
+        float originalTension = orchestrator.CrisisTension;
+        try
+        {
+            (string EventName, MusicCueKind Kind)[] eventCases =
+            {
+                ("combat.started", MusicCueKind.CombatStarted),
+                ("combat.ended", MusicCueKind.CombatEnded),
+                ("boss.encounter.started", MusicCueKind.BossEncounterStarted),
+                ("boss.encounter.ended", MusicCueKind.BossEncounterEnded),
+                ("game.mode.Campaign", MusicCueKind.CampaignModeSelected),
+                ("game.mode.HordeSurvival", MusicCueKind.HordeModeSelected),
+                ("game.mode.OpenWorldPvPvPvE", MusicCueKind.OpenWorldModeSelected)
+            };
+
+            foreach ((string eventName, MusicCueKind expectedKind) in eventCases)
+            {
+                int previousCount = cues.Count;
+                orchestrator.RaiseGameEvent(new StringName(eventName), default);
+                Assert(cues.Count == previousCount + 1,
+                    $"{eventName} did not produce exactly one music cue.");
+                if (cues.Count > previousCount)
+                {
+                    Assert(cues[^1].Kind == expectedKind, $"{eventName} produced the wrong cue.");
+                    if (expectedKind == MusicCueKind.CombatStarted)
+                    {
+                        float previousIntensity = director.Intensity;
+                        director._Process(0.1);
+                        Assert(director.Intensity > previousIntensity,
+                            "MusicDirector did not consume the typed combat cue.");
+                    }
+                }
+            }
+
+            float tension = Mathf.IsEqualApprox(originalTension, 0.35f) ? 0.65f : 0.35f;
+            int cuesBeforeTension = cues.Count;
+            orchestrator.SetCrisisTension(tension);
+            Assert(cues.Count == cuesBeforeTension + 1, "Tension change did not produce one music cue.");
+            if (cues.Count > cuesBeforeTension)
+            {
+                Assert(cues[^1].Kind == MusicCueKind.TensionChanged,
+                    "Tension change produced the wrong cue.");
+                Assert(Mathf.IsEqualApprox(cues[^1].Value, tension),
+                    "Tension cue did not preserve its value.");
+            }
+
+            int cuesBeforeUnknownEvent = cues.Count;
+            orchestrator.RaiseGameEvent(new StringName("test.unmapped_event"), default);
+            Assert(cues.Count == cuesBeforeUnknownEvent, "An unmapped game event produced a music cue.");
+        }
+        finally
+        {
+            orchestrator.SetCrisisTension(originalTension);
+            translator.CueRaised -= OnCueRaised;
+        }
+
+        void OnCueRaised(MusicCue cue) => cues.Add(cue);
     }
 
     private void Assert(bool condition, string message)

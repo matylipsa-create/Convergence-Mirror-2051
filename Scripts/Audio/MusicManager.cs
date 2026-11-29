@@ -6,14 +6,6 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public partial class MusicManager : Node
 {
-    private static readonly StringName CampaignModeEvent = new("game.mode.Campaign");
-    private static readonly StringName HordeModeEvent = new("game.mode.HordeSurvival");
-    private static readonly StringName OpenWorldModeEvent = new("game.mode.OpenWorldPvPvPvE");
-    private static readonly StringName CombatStartedEvent = new("combat.started");
-    private static readonly StringName CombatEndedEvent = new("combat.ended");
-    private static readonly StringName BossStartedEvent = new("boss.encounter.started");
-    private static readonly StringName BossEndedEvent = new("boss.encounter.ended");
-
     [Export]
     public AudioStream? AmbientTrack { get; set; }
 
@@ -39,7 +31,7 @@ public partial class MusicManager : Node
     private AudioStreamPlayer? _intensityPlayer;
     private AudioStreamPlayer? _percussionPlayer;
     private AudioStreamPlayer? _distortionPlayer;
-    private Orchestrator? _orchestrator;
+    private MusicCueTranslator? _cueTranslator;
     private float _tension;
     private float _combatIntensity;
     private float _bossIntensity;
@@ -70,16 +62,9 @@ public partial class MusicManager : Node
         ConfigurePlayer(_percussionPlayer, PercussionTrack);
         ConfigurePlayer(_distortionPlayer, DistortionTrack);
 
-        _orchestrator = Orchestrator.Instance;
-        if (_orchestrator is null)
-        {
-            throw new InvalidOperationException(
-                "MusicManager requires the Orchestrator Autoload to be initialized.");
-        }
-
-        _orchestrator.CrisisTensionChanged += OnCrisisTensionChanged;
-        _orchestrator.GameEventRaised += OnGameEventRaised;
-        _tension = _orchestrator.CrisisTension;
+        _cueTranslator = GetNode<MusicCueTranslator>("/root/Orchestrator/MusicCueTranslator");
+        _cueTranslator.CueRaised += OnMusicCueRaised;
+        _tension = _cueTranslator.CurrentTension;
     }
 
     public override void _Process(double delta)
@@ -123,10 +108,9 @@ public partial class MusicManager : Node
 
     public override void _ExitTree()
     {
-        if (_orchestrator is not null && GodotObject.IsInstanceValid(_orchestrator))
+        if (_cueTranslator is not null && GodotObject.IsInstanceValid(_cueTranslator))
         {
-            _orchestrator.CrisisTensionChanged -= OnCrisisTensionChanged;
-            _orchestrator.GameEventRaised -= OnGameEventRaised;
+            _cueTranslator.CueRaised -= OnMusicCueRaised;
         }
     }
 
@@ -203,43 +187,37 @@ public partial class MusicManager : Node
         return normalized * normalized * (3.0f - 2.0f * normalized);
     }
 
-    private void OnCrisisTensionChanged(float value)
+    private void OnMusicCueRaised(MusicCue cue)
     {
-        _tension = Mathf.Clamp(value, 0.0f, 1.0f);
-    }
-
-    private void OnGameEventRaised(StringName eventName, Variant payload)
-    {
-        if (eventName == CampaignModeEvent)
+        switch (cue.Kind)
         {
-            _modeIntensity = 0.0f;
-        }
-        else if (eventName == HordeModeEvent)
-        {
-            _modeIntensity = 0.08f;
-        }
-        else if (eventName == OpenWorldModeEvent)
-        {
-            _modeIntensity = 0.12f;
-        }
-        else if (eventName == CombatStartedEvent)
-        {
-            SetCombatIntensity(0.65f);
-        }
-        else if (eventName == CombatEndedEvent)
-        {
-            SetCombatIntensity(0.0f);
-            SetBossIntensity(0.0f);
-        }
-        else if (eventName == BossStartedEvent)
-        {
-            SetCombatIntensity(1.0f);
-            SetBossIntensity(1.0f);
-        }
-        else if (eventName == BossEndedEvent)
-        {
-            SetBossIntensity(0.0f);
-            SetCombatIntensity(0.0f);
+            case MusicCueKind.TensionChanged:
+                _tension = Mathf.Clamp(cue.Value, 0.0f, 1.0f);
+                break;
+            case MusicCueKind.CampaignModeSelected:
+                _modeIntensity = 0.0f;
+                break;
+            case MusicCueKind.HordeModeSelected:
+                _modeIntensity = 0.08f;
+                break;
+            case MusicCueKind.OpenWorldModeSelected:
+                _modeIntensity = 0.12f;
+                break;
+            case MusicCueKind.CombatStarted:
+                SetCombatIntensity(0.65f);
+                break;
+            case MusicCueKind.CombatEnded:
+                SetCombatIntensity(0.0f);
+                SetBossIntensity(0.0f);
+                break;
+            case MusicCueKind.BossEncounterStarted:
+                SetCombatIntensity(1.0f);
+                SetBossIntensity(1.0f);
+                break;
+            case MusicCueKind.BossEncounterEnded:
+                SetBossIntensity(0.0f);
+                SetCombatIntensity(0.0f);
+                break;
         }
     }
 }

@@ -58,6 +58,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     private GambitSystem _gambitSystem = null!;
     private AegisCoreSystem _coreSystem = null!;
     private PlayerController? _pilot;
+    private Convergence.Binders.MechaWeaponHolsterBinder? _weaponHolsterBinder;
     private Node3D? _nearestEnemy;
     private Node3D? _nearestEnemyToPilot;
     private AegisLoadoutStats _loadoutStats;
@@ -71,12 +72,16 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     private bool _isDefeated;
     private bool _isPiloted;
     private bool _isWeaponEquipped;
+    private bool _pendingPilotedWeaponFire;
     private bool _holsterEventsSubscribed;
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
     public bool IsDefeated => _isDefeated;
     public bool IsPiloted => _isPiloted;
+    internal bool IsWeaponEquipped => _isWeaponEquipped;
+    internal bool HasPendingPilotedWeaponFire => _pendingPilotedWeaponFire;
+    internal float WeaponCooldownRemaining => _weaponCooldownRemaining;
     public GambitAction CurrentCoreGambit => _currentGambit;
     public float TotalMassKg => _loadoutStats.TotalMassKg;
     public float WeaponDamage => DefaultWeaponDamage * _loadoutStats.WeaponDamageMultiplier;
@@ -117,26 +122,25 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
         _gambitSystem = new GambitSystem { Name = "CoreGambitSystem" };
         AddChild(_gambitSystem);
-        Convergence.Binders.MechaWeaponHolsterBinder? holster =
+        _weaponHolsterBinder =
             GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
-        if (holster is not null && !_holsterEventsSubscribed)
+        if (_weaponHolsterBinder is not null && !_holsterEventsSubscribed)
         {
-            holster.StateChanged += OnHolsterStateChanged;
+            _weaponHolsterBinder.StateChanged += OnHolsterStateChanged;
             _holsterEventsSubscribed = true;
-            OnHolsterStateChanged((int)holster.CurrentState);
+            OnHolsterStateChanged((int)_weaponHolsterBinder.CurrentState);
         }
         AddToGroup("Aegis");
     }
 
     public override void _ExitTree()
     {
-        Convergence.Binders.MechaWeaponHolsterBinder? holster =
-            GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
-        if (holster is not null && _holsterEventsSubscribed)
+        if (_weaponHolsterBinder is not null && _holsterEventsSubscribed)
         {
-            holster.StateChanged -= OnHolsterStateChanged;
+            _weaponHolsterBinder.StateChanged -= OnHolsterStateChanged;
         }
         _holsterEventsSubscribed = false;
+        _weaponHolsterBinder = null;
 
         if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
         {
@@ -194,8 +198,14 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
             direction = GetPilotMovementDirection();
             if (Input.IsActionJustPressed("jump") && IsOnFloor())
                 currentVelocity.Y = 4.5f;
-            if (_isWeaponEquipped && Input.IsActionJustPressed("fire"))
+
+            if (_isWeaponEquipped &&
+                _pendingPilotedWeaponFire &&
+                _weaponCooldownRemaining <= 0.0f)
+            {
+                _pendingPilotedWeaponFire = false;
                 FirePilotedWeapon();
+            }
         }
         else if (_pilot is not null && GodotObject.IsInstanceValid(_pilot))
         {
@@ -269,6 +279,19 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         _gambitRefreshRemaining = 0.0f;
         EmitSignal(SignalName.PilotFusionChanged, false);
         return true;
+    }
+
+    internal void RequestPilotedWeaponFire()
+    {
+        if (!_isPiloted || _isRampage || _isDefeated)
+            return;
+
+        if (_isWeaponEquipped ||
+            _weaponHolsterBinder?.CurrentState ==
+                Convergence.Binders.MechaWeaponHolsterState.Deploying)
+        {
+            _pendingPilotedWeaponFire = true;
+        }
     }
 
     public void DetachPilot(PlayerController pilot)
@@ -559,9 +582,14 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
     private void OnHolsterStateChanged(int state)
     {
-        _isWeaponEquipped =
-            (Convergence.Binders.MechaWeaponHolsterState)state ==
-            Convergence.Binders.MechaWeaponHolsterState.Equipped;
+        Convergence.Binders.MechaWeaponHolsterState holsterState =
+            (Convergence.Binders.MechaWeaponHolsterState)state;
+        _isWeaponEquipped = holsterState == Convergence.Binders.MechaWeaponHolsterState.Equipped;
+        if (holsterState is Convergence.Binders.MechaWeaponHolsterState.Holstered or
+            Convergence.Binders.MechaWeaponHolsterState.Stowing)
+        {
+            _pendingPilotedWeaponFire = false;
+        }
     }
 
     private void FirePilotedWeapon()

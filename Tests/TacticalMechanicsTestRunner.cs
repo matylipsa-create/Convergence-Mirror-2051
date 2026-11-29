@@ -22,14 +22,15 @@ public partial class TacticalMechanicsTestRunner : Node
         AddChild(_player);
 
         TestPlayerInputBindings();
+        TestCombatInputAdapter();
 
         var destructibleScene = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn");
         _destructible = destructibleScene.Instantiate<Destructible>();
+        _destructible.MaxHealth = 200.0f;
         AddChild(_destructible);
         Camera3D camera = _player.GetNode<Camera3D>("CameraPivot/Camera3D");
         _destructible.GlobalPosition =
             camera.GlobalPosition + (-camera.GlobalBasis.Z * 5.0f);
-        _destructible.MaxHealth = 100.0f;
         _destructible.Destroyed += OnDestroyed;
 
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -59,18 +60,24 @@ public partial class TacticalMechanicsTestRunner : Node
         _destructible.GlobalPosition =
             camera.GlobalPosition + (-camera.GlobalBasis.Z * 5.0f);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 100.0f),
+        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 200.0f),
             "Destructible did not initialize at maximum health.");
         _destructible.ReceiveDamage(50.0f);
-        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 50.0f),
+        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, 150.0f),
             "Destructible damage did not subtract health correctly.");
         WeaponController weapon = _player.GetNode<WeaponController>(
             "CameraPivot/Camera3D/WeaponController");
         float expectedHealthAfterShot = _destructible.CurrentHealth - weapon.Damage;
-        weapon.Fire(-camera.GlobalBasis.Z);
+        _player._UnhandledInput(new InputEventAction { Action = "fire", Pressed = true });
+        _player._PhysicsProcess(1.0 / 60.0);
         Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, expectedHealthAfterShot),
-            "Hitscan weapon did not route damage to the destructible receiver.");
-        _destructible.ReceiveDamage(60.0f);
+            "The fire action did not route through player input to the hitscan weapon.");
+        expectedHealthAfterShot = _destructible.CurrentHealth - weapon.Damage;
+        _player._UnhandledInput(new InputEventAction { Action = "attack", Pressed = true });
+        _player._PhysicsProcess(1.0 / 60.0);
+        Assert(Mathf.IsEqualApprox(_destructible.CurrentHealth, expectedHealthAfterShot),
+            "The attack alias did not route through player input to the hitscan weapon.");
+        _destructible.ReceiveDamage(110.0f);
         Assert(_destructible.IsDestroyed, "Destructible was not marked destroyed at zero health.");
         Assert(_destroyedSignals == 1, "Destructible did not emit Destroyed exactly once.");
         Assert(
@@ -80,6 +87,8 @@ public partial class TacticalMechanicsTestRunner : Node
         await TestEnemyImpulseAndDeathDebris();
         await TestGrenadeFalloff();
         await TestProjectileGravity();
+        await TestHarpoonInput();
+        await TestParryInputAndRangedDamage();
         await TestAegisSyncInput();
         await TestSymbiosisTransformationAndFusion();
         await TestAegisPilotMovement();
@@ -186,14 +195,124 @@ public partial class TacticalMechanicsTestRunner : Node
         Assert(aegis.TryFusePilot(player), "The A.E.G.I.S. fusion rejected a pilot within the 4.5m range.");
         Assert(aegis.IsPiloted, "The A.E.G.I.S. fusion did not enter pilot mode.");
 
-        Convergence.Binders.MechaWeaponHolsterBinder? holster =
-            aegis.GetNodeOrNull<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
-        Assert(
-            holster is not null && holster.IsActive,
-            "The A.E.G.I.S. weapon holster did not initialize during fusion.");
+        Convergence.Binders.MechaWeaponHolsterBinder holster =
+            aegis.GetNode<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
+        Assert(holster.IsActive, "The A.E.G.I.S. weapon holster did not initialize during fusion.");
+
+        Destructible target = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn")
+            .Instantiate<Destructible>();
+        target.MaxHealth = 100.0f;
+        AddChild(target);
+        Camera3D aegisCamera = aegis.GetNode<Camera3D>("AegisCamera");
+        target.GlobalPosition = aegisCamera.GlobalPosition - aegisCamera.GlobalBasis.Z * 6.0f;
+        player._UnhandledInput(new InputEventAction { Action = "attack", Pressed = true });
+        Assert(aegis.HasPendingPilotedWeaponFire,
+            "The fused pilot's attack input did not queue A.E.G.I.S. fire.");
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Assert(aegis.HasPendingPilotedWeaponFire,
+            "The pending A.E.G.I.S. shot was lost before the weapon finished deploying.");
+        float shotWaitSeconds = holster.DeploySeconds + aegis.WeaponCooldownRemaining + 0.1f;
+        int shotWaitFrames = Mathf.Max(30, Mathf.CeilToInt(shotWaitSeconds * 60.0f) + 10);
+        for (int frame = 0; frame < shotWaitFrames && target.CurrentHealth >= target.MaxHealth; frame++)
+        {
+            target.GlobalPosition = aegisCamera.GlobalPosition - aegisCamera.GlobalBasis.Z * 6.0f;
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+
+        Assert(aegis.IsWeaponEquipped,
+            "The A.E.G.I.S. weapon did not become equipped after deployment.");
+        Assert(!aegis.HasPendingPilotedWeaponFire,
+            "The queued A.E.G.I.S. shot was not consumed once the weapon equipped.");
+        Assert(target.CurrentHealth < target.MaxHealth,
+            "A fire press during holster deployment was not buffered until the weapon equipped.");
+        target.QueueFree();
 
         Assert(aegis.TryUnfusePilot(), "The A.E.G.I.S. pilot unfusion was rejected after fusion.");
         Assert(!aegis.IsPiloted, "The A.E.G.I.S. pilot unfusion did not release fusion.");
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    private async System.Threading.Tasks.Task TestParryInputAndRangedDamage()
+    {
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+        Camera3D camera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
+        EnemyController enemy = GD.Load<PackedScene>("res://Scenes/Enemies/Enemy.tscn")
+            .Instantiate<EnemyController>();
+        AddChild(enemy);
+        enemy.GlobalPosition = player.GlobalPosition + Vector3.Back * 8.0f;
+
+        HitscanWeaponController weapon = new() { Damage = 10.0f };
+        enemy.AddChild(weapon);
+        weapon.GlobalPosition = camera.GlobalPosition + Vector3.Back * 8.0f;
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        float playerHealth = player.Health;
+        float enemyHealth = enemy.CurrentHealth;
+        player._UnhandledInput(new InputEventAction { Action = "parry", Pressed = true });
+        Assert(player.IsParrying, "Pressing the parry action did not open the parry window.");
+        weapon.Fire(Vector3.Forward);
+        Assert(Mathf.IsEqualApprox(player.Health, playerHealth),
+            "A ranged enemy hit bypassed the active parry window.");
+        Assert(enemy.CurrentHealth < enemyHealth,
+            "A successful ranged parry did not counter-damage its attacker.");
+        Assert(!player.IsParrying, "A successful ranged parry did not consume its parry window.");
+
+        float playerHealthBeforeProjectile = player.Health;
+        float enemyHealthBeforeProjectile = enemy.CurrentHealth;
+        player._UnhandledInput(new InputEventAction { Action = "parry", Pressed = true });
+        var projectile = new ProjectileController { Damage = 10.0f };
+        AddChild(projectile);
+        projectile.GlobalPosition = camera.GlobalPosition + Vector3.Back * 5.0f;
+        projectile.SetOwnerRid(enemy.GetRid());
+        projectile.SetOwnerNode(enemy);
+        projectile.Launch(Vector3.Forward);
+
+        for (int frame = 0; frame < 30 && player.IsParrying; frame++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (!Mathf.IsEqualApprox(player.Health, playerHealthBeforeProjectile))
+                break;
+        }
+
+        Assert(Mathf.IsEqualApprox(player.Health, playerHealthBeforeProjectile),
+            "A projectile with a valid enemy source bypassed the active parry window.");
+        Assert(enemy.CurrentHealth < enemyHealthBeforeProjectile,
+            "Projectile source context did not reach the parry counter.");
+        Assert(!player.IsParrying,
+            "A projectile parry did not consume the active parry window.");
+        if (GodotObject.IsInstanceValid(projectile))
+            projectile.QueueFree();
+
+        enemy.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    private async System.Threading.Tasks.Task TestHarpoonInput()
+    {
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+        Camera3D camera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
+        EnemyController enemy = GD.Load<PackedScene>("res://Scenes/Enemies/Enemy.tscn")
+            .Instantiate<EnemyController>();
+        AddChild(enemy);
+        enemy.GlobalPosition = camera.GlobalPosition - camera.GlobalBasis.Z * 3.0f;
+        enemy.GlobalPosition += Vector3.Down * 0.85f;
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        float enemyHealth = enemy.CurrentHealth;
+        player._UnhandledInput(new InputEventAction { Action = "harpoon", Pressed = true });
+        Assert(enemy.CurrentHealth < enemyHealth,
+            "The harpoon action did not fire through the player input route.");
+
+        PlayerController.HarpoonMode expectedMode =
+            (PlayerController.HarpoonMode)(((int)player.CurrentHarpoonMode + 1) % 3);
+        player._UnhandledInput(new InputEventAction { Action = "harpoon_mode", Pressed = true });
+        Assert(player.CurrentHarpoonMode == expectedMode,
+            "The harpoon mode action did not route through the player input adapter.");
+
+        enemy.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
     private async System.Threading.Tasks.Task TestAegisPilotMovement()
@@ -398,6 +517,62 @@ public partial class TacticalMechanicsTestRunner : Node
 
         Assert(duplicateRejected, "A duplicate key binding was accepted.");
         Assert(settings.GetKeyBinding("jump") == jumpKey, "Rejecting a duplicate changed the jump binding.");
+    }
+
+    private void TestCombatInputAdapter()
+    {
+        PlayerController player = _player
+            ?? throw new System.InvalidOperationException("The player test fixture was not initialized.");
+
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "fire", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.Fire,
+            "The fire action did not translate to a typed combat intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "attack", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.Fire,
+            "The attack alias did not translate to the fire intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "harpoon", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.Harpoon,
+            "The harpoon action did not translate to a typed combat intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "harpoon_mode", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.CycleHarpoonMode,
+            "The harpoon mode action did not translate to a typed combat intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "parry", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.Parry,
+            "The parry action did not translate to a typed combat intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "fire", Pressed = false },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.None,
+            "A released combat action produced an input intent.");
+        Assert(
+            PlayerCombatInputAdapter.Translate(
+                new InputEventAction { Action = "move_forward", Pressed = true },
+                player.HarpoonAction,
+                player.HarpoonModeAction,
+                player.ParryAction) == PlayerCombatInputIntent.None,
+            "A non-combat action produced a combat intent.");
     }
 
     private async System.Threading.Tasks.Task TestAegisSyncInput()

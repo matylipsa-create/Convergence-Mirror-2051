@@ -4,14 +4,6 @@ namespace ConquerOfDarkness;
 
 public partial class MusicDirector : Node
 {
-    private static readonly StringName CombatStartedEvent = new("combat.started");
-    private static readonly StringName CombatEndedEvent = new("combat.ended");
-    private static readonly StringName BossStartedEvent = new("boss.encounter.started");
-    private static readonly StringName BossEndedEvent = new("boss.encounter.ended");
-    private static readonly StringName HordeModeEvent = new("game.mode.HordeSurvival");
-    private static readonly StringName OpenWorldModeEvent = new("game.mode.OpenWorldPvPvPvE");
-    private static readonly StringName CampaignModeEvent = new("game.mode.Campaign");
-
     [Signal]
     public delegate void MoodChangedEventHandler(StringName moodName);
 
@@ -22,7 +14,7 @@ public partial class MusicDirector : Node
     public float Intensity { get; private set; }
 
     private readonly AdaptiveMusicLayer[] _layers = new AdaptiveMusicLayer[4];
-    private Orchestrator? _orchestrator;
+    private MusicCueTranslator? _cueTranslator;
     private float _crisis;
     private float _combat;
     private float _boss;
@@ -38,11 +30,9 @@ public partial class MusicDirector : Node
             throw new System.InvalidOperationException("MusicDirector MoodTransitionSpeed must be positive.");
         }
 
-        _orchestrator = Orchestrator.Instance
-            ?? throw new System.InvalidOperationException("MusicDirector requires the Orchestrator autoload.");
-        _crisis = _orchestrator.CrisisTension;
-        _orchestrator.CrisisTensionChanged += OnCrisisTensionChanged;
-        _orchestrator.GameEventRaised += OnGameEventRaised;
+        _cueTranslator = GetNode<MusicCueTranslator>("/root/Orchestrator/MusicCueTranslator");
+        _crisis = _cueTranslator.CurrentTension;
+        _cueTranslator.CueRaised += OnMusicCueRaised;
         AddToGroup("MusicDirector");
 
         var synth = new SynthEngine { Name = "SynthEngine" };
@@ -102,10 +92,9 @@ public partial class MusicDirector : Node
 
     public override void _ExitTree()
     {
-        if (_orchestrator is not null && GodotObject.IsInstanceValid(_orchestrator))
+        if (_cueTranslator is not null && GodotObject.IsInstanceValid(_cueTranslator))
         {
-            _orchestrator.CrisisTensionChanged -= OnCrisisTensionChanged;
-            _orchestrator.GameEventRaised -= OnGameEventRaised;
+            _cueTranslator.CueRaised -= OnMusicCueRaised;
         }
     }
 
@@ -190,43 +179,37 @@ public partial class MusicDirector : Node
         };
     }
 
-    private void OnCrisisTensionChanged(float value)
+    private void OnMusicCueRaised(MusicCue cue)
     {
-        _crisis = Mathf.Clamp(value, 0.0f, 1.0f);
-    }
-
-    private void OnGameEventRaised(StringName eventName, Variant payload)
-    {
-        if (eventName == CombatStartedEvent)
+        switch (cue.Kind)
         {
-            _combat = 0.72f;
-        }
-        else if (eventName == CombatEndedEvent)
-        {
-            _combat = 0.0f;
-            _boss = 0.0f;
-        }
-        else if (eventName == BossStartedEvent)
-        {
-            _combat = 1.0f;
-            _boss = 1.0f;
-        }
-        else if (eventName == BossEndedEvent)
-        {
-            _boss = 0.0f;
-            _combat = 0.0f;
-        }
-        else if (eventName == HordeModeEvent)
-        {
-            _mode = 0.08f;
-        }
-        else if (eventName == OpenWorldModeEvent)
-        {
-            _mode = 0.12f;
-        }
-        else if (eventName == CampaignModeEvent)
-        {
-            _mode = 0.0f;
+            case MusicCueKind.TensionChanged:
+                _crisis = Mathf.Clamp(cue.Value, 0.0f, 1.0f);
+                break;
+            case MusicCueKind.CampaignModeSelected:
+                _mode = 0.0f;
+                break;
+            case MusicCueKind.HordeModeSelected:
+                _mode = 0.08f;
+                break;
+            case MusicCueKind.OpenWorldModeSelected:
+                _mode = 0.12f;
+                break;
+            case MusicCueKind.CombatStarted:
+                _combat = 0.72f;
+                break;
+            case MusicCueKind.CombatEnded:
+                _combat = 0.0f;
+                _boss = 0.0f;
+                break;
+            case MusicCueKind.BossEncounterStarted:
+                _combat = 1.0f;
+                _boss = 1.0f;
+                break;
+            case MusicCueKind.BossEncounterEnded:
+                _boss = 0.0f;
+                _combat = 0.0f;
+                break;
         }
     }
 }

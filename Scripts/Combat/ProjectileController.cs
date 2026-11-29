@@ -157,27 +157,12 @@ public partial class ProjectileController : Node3D
             }
         }
 
-        Node? current = collider;
-        while (current is not null)
-        {
-            if (current is IDamageReceiver receiver)
-            {
-                if (receiver is PlayerController player)
-                {
-                    Node3D? source = _ownerNode is { } owner && GodotObject.IsInstanceValid(owner)
-                        ? owner
-                        : null;
-                    player.ApplyDamageFrom(Damage, source);
-                }
-                else
-                {
-                    receiver.ApplyDamage(Damage);
-                }
-                return;
-            }
-
-            current = current.GetParent();
-        }
+        Node3D? source = _ownerNode is { } owner && GodotObject.IsInstanceValid(owner)
+            ? owner
+            : null;
+        CombatDamageReceiverDispatcher.Dispatch(
+            collider,
+            new CombatDamageContext(Damage, CombatDamageTypes.Physical, source));
     }
 
     private void ReturnToPoolOrFree()

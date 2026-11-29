@@ -80,6 +80,9 @@ public partial class MutagenSystemTestRunner : Node
         AddChild(player);
 
         DualWieldController dualWield = player.GetNode<DualWieldController>("DualWieldController");
+        WeaponController weapon = player.GetNode<WeaponController>(
+            "CameraPivot/Camera3D/WeaponController");
+        float baseWeaponDamage = weapon.Damage;
         system.TryRestoreEve(system.MaxEve);
         Assert(system.SetActiveMutagen("mutagen_strength"), "Strength could not be selected.");
         int firedSignals = 0;
@@ -99,11 +102,10 @@ public partial class MutagenSystemTestRunner : Node
             Assert(GetNode<MusicDirector>(
                 "/root/Orchestrator/MusicManager/MusicDirector").CurrentMood == MusicMood.Combat,
                 "Strength cast did not select the Combat music mood.");
-            WeaponController weapon = player.GetNode<WeaponController>(
-                "CameraPivot/Camera3D/WeaponController");
-            AssertEqual(36.0f, weapon.Damage, "Strength mutagen weapon damage");
+            // BiologicalPilotMirror applies 0.95 first: 24 base damage becomes 22.8, then Strength yields 34.2.
+            AssertEqual(baseWeaponDamage * 1.5f, weapon.Damage, "Strength mutagen weapon damage");
             system.Deactivate("mutagen_strength");
-            AssertEqual(24.0f, weapon.Damage, "Weapon damage after strength effect removal");
+            AssertEqual(baseWeaponDamage, weapon.Damage, "Weapon damage after strength effect removal");
         }
         finally
         {
@@ -225,7 +227,8 @@ public partial class MutagenSystemTestRunner : Node
         var effect = new RegenerationEffect();
         effect.Apply(player, system, system.GetDefinition("mutagen_regeneration").Levels[0]);
         effect._Process(1.0);
-        AssertEqual(85.0f, player.Health, "Regeneration healing per second");
+        // npc_opt_rattrap starts below 0.40 stability (38.5%), so 20 damage scales to 25; healing restores 5.
+        AssertEqual(80.0f, player.Health, "Regeneration healing per second");
         effect.Remove();
         effect.Free();
     }
@@ -235,11 +238,12 @@ public partial class MutagenSystemTestRunner : Node
         PlayerController player = (PlayerController)playerNode;
         WeaponController weapon = player.GetNode<WeaponController>(
             "CameraPivot/Camera3D/WeaponController");
+        float baseWeaponDamage = weapon.Damage;
         var effect = new StrengthEffect();
         effect.Apply(player, system, system.GetDefinition("mutagen_strength").Levels[0]);
-        AssertEqual(36.0f, weapon.Damage, "Strength effect damage boost");
+        AssertEqual(baseWeaponDamage * 1.5f, weapon.Damage, "Strength effect damage boost");
         effect.Remove();
-        AssertEqual(24.0f, weapon.Damage, "Strength effect restoration");
+        AssertEqual(baseWeaponDamage, weapon.Damage, "Strength effect restoration");
         effect.Free();
     }
 

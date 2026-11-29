@@ -80,20 +80,9 @@ public abstract partial class WeaponController : Node3D
             }
         }
 
-        Node? current = collider;
-        while (current is not null)
-        {
-            if (current is IDamageReceiver receiver)
-            {
-                if (receiver is PlayerController player)
-                    player.ApplyDamageFrom(amount, GetOperatorOwner());
-                else
-                    receiver.ApplyDamage(amount);
-                return;
-            }
-
-            current = current.GetParent();
-        }
+        CombatDamageReceiverDispatcher.Dispatch(
+            collider,
+            new CombatDamageContext(amount, CombatDamageTypes.Physical, GetDamageSource()));
     }
 
     protected Vector3 GetMuzzlePosition()
@@ -108,6 +97,23 @@ public abstract partial class WeaponController : Node3D
         {
             if (current is Node3D node3D && node3D.IsInGroup("Operators"))
                 return node3D;
+            current = current.GetParent();
+        }
+
+        return null;
+    }
+
+    protected Node3D? GetDamageSource()
+    {
+        Node? current = this;
+        while (current is not null)
+        {
+            if (current is Node3D node3D &&
+                (node3D is IDamageReceiver || node3D.IsInGroup("Operators")))
+            {
+                return node3D;
+            }
+
             current = current.GetParent();
         }
 

@@ -74,6 +74,8 @@ public partial class GameModesIntegrationTestRunner : Node
             horde = scene.Instantiate<HordeModeController>();
             AddChild(horde);
 
+            Assert(horde.TotalWaves == HordeModeController.VerticalSliceWaveCap,
+                "Horde vertical slice must be capped at four waves.");
             horde.SetDynamicSpawnMultiplier(1.5f);
             horde.SetDynamicMaximumConcurrentEnemies(150);
             Assert(Mathf.IsEqualApprox(horde.DynamicSpawnMultiplier, 1.5f),
@@ -186,6 +188,15 @@ public partial class GameModesIntegrationTestRunner : Node
 
         Assert(HasLeftMouseBinding("fire") && HasLeftMouseBinding("attack"),
             "The firing and attack actions must share the left mouse button.");
+        var physicalLeftClick = new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left,
+            Pressed = true
+        };
+        Assert(InputMap.EventIsAction(physicalLeftClick, "fire"),
+            "A physical left-click event does not resolve to the fire action.");
+        Assert(InputMap.EventIsAction(physicalLeftClick, "attack"),
+            "A physical left-click event does not resolve to the attack action.");
         inputManager.Free();
     }
 

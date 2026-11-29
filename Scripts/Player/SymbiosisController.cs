@@ -147,6 +147,50 @@ public partial class SymbiosisController : Node
         TransformTo(nextState);
     }
 
+    public int AegisPresetIndex
+    {
+        get
+        {
+            return CurrentState switch
+            {
+                FormState.AegisLight => 1,
+                FormState.AegisMedium => 2,
+                FormState.AegisHeavy => 3,
+                _ => 0
+            };
+        }
+    }
+
+    public string AegisPresetName
+    {
+        get
+        {
+            return CurrentState switch
+            {
+                FormState.AegisLight => "Liviano",
+                FormState.AegisMedium => "Medio",
+                FormState.AegisHeavy => "Pesado",
+                _ => "Piloto"
+            };
+        }
+    }
+
+    public bool CycleAegisPreset()
+    {
+        if (CurrentState is not (FormState.AegisLight or FormState.AegisMedium or FormState.AegisHeavy))
+            return false;
+
+        FormState nextState = CurrentState switch
+        {
+            FormState.AegisLight => FormState.AegisMedium,
+            FormState.AegisMedium => FormState.AegisHeavy,
+            FormState.AegisHeavy => FormState.AegisLight,
+            _ => throw new InvalidOperationException($"Unsupported A.E.G.I.S. preset state: {CurrentState}.")
+        };
+        TransformTo(nextState);
+        return true;
+    }
+
     public void OnHarpoonHit(Vector3 harpoonPosition)
     {
         if (!IsFinite(harpoonPosition))

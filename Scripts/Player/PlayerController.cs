@@ -1246,6 +1246,12 @@ public partial class PlayerController :
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        PlayerCombatInputIntent combatIntents = PlayerCombatInputAdapter.Translate(
+            @event,
+            HarpoonAction,
+            HarpoonModeAction,
+            ParryAction);
+
         if (@event.IsActionPressed(AegisSyncAction) &&
             @event is not InputEventKey { Echo: true })
         {
@@ -1261,6 +1267,8 @@ public partial class PlayerController :
         {
             if (@event.IsActionPressed("pause"))
                 return;
+            if ((combatIntents & PlayerCombatInputIntent.Fire) != 0)
+                _aegisController?.RequestPilotedWeaponFire();
             if (@event is not InputEventMouseMotion)
                 GetViewport().SetInputAsHandled();
             return;
@@ -1303,8 +1311,7 @@ public partial class PlayerController :
             return;
         }
 
-        if (@event.IsActionPressed(HarpoonModeAction) &&
-            @event is not InputEventKey { Echo: true })
+        if ((combatIntents & PlayerCombatInputIntent.CycleHarpoonMode) != 0)
         {
             CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
             GD.Print($"[Arpón] Modo: {CurrentHarpoonMode}");
@@ -1312,16 +1319,14 @@ public partial class PlayerController :
             return;
         }
 
-        if (@event.IsActionPressed(HarpoonAction) &&
-            @event is not InputEventKey { Echo: true })
+        if ((combatIntents & PlayerCombatInputIntent.Harpoon) != 0)
         {
             TryFireHarpoon();
             GetViewport().SetInputAsHandled();
             return;
         }
 
-        if (@event.IsActionPressed(ParryAction) &&
-            @event is not InputEventKey { Echo: true })
+        if ((combatIntents & PlayerCombatInputIntent.Parry) != 0)
         {
             StartParry();
             GetViewport().SetInputAsHandled();
@@ -1362,7 +1367,7 @@ public partial class PlayerController :
 
         if (@event.IsActionPressed(JumpAction))
             _inputBuffer?.RegisterPress(_jumpActionName);
-        if (@event.IsActionPressed("fire"))
+        if ((combatIntents & PlayerCombatInputIntent.Fire) != 0)
             _inputBuffer?.RegisterPress("fire");
 
         if (@event.IsActionPressed(TacticalCameraAction) &&
