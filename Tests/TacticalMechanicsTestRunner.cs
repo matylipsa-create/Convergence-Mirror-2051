@@ -450,18 +450,18 @@ public partial class TacticalMechanicsTestRunner : Node
         SimulateAegisSyncPress(player);
         Assert(aegis.IsPiloted, "ZZ did not fuse while the player was transformed.");
         SimulateTransformPress(player);
-        Assert(symbiosis.CurrentState == FormState.AegisLight,
-            "T changed the symbiosis form while its pilot was fused.");
+        Assert(symbiosis.CurrentState == FormState.AegisMedium,
+            "T cycled the A.E.G.I.S. preset while its pilot was fused.");
 
         SimulateAegisSyncPress(player);
         player.AdvanceAegisSyncWindow(0.1);
         SimulateAegisSyncPress(player);
         Assert(!aegis.IsPiloted, "ZZ did not unfuse the transformed pilot.");
-        Assert(symbiosis.CurrentState == FormState.AegisLight && !collision.Disabled,
+        Assert(symbiosis.CurrentState == FormState.AegisMedium && !collision.Disabled,
             "Unfusion did not restore the transformed pilot and its collision.");
 
         SimulateTransformPress(player);
-        Assert(symbiosis.CurrentState == FormState.AegisMedium,
+        Assert(symbiosis.CurrentState == FormState.AegisHeavy,
             "T did not resume form cycling after unfusion.");
         SimulateTransformPress(player);
         SimulateTransformPress(player);

@@ -1267,8 +1267,29 @@ public partial class PlayerController :
         {
             if (@event.IsActionPressed("pause"))
                 return;
+            if (@event.IsActionPressed(TransformAction) && @event is not InputEventKey { Echo: true })
+            {
+                _symbiosisController?.CycleAegisPreset();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if ((combatIntents & PlayerCombatInputIntent.CycleHarpoonMode) != 0)
+            {
+                CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
+                GD.Print($"[Arpón] Modo: {CurrentHarpoonMode}");
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if ((combatIntents & PlayerCombatInputIntent.Harpoon) != 0)
+            {
+                TryFireHarpoon();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if ((combatIntents & PlayerCombatInputIntent.Fire) != 0)
                 _aegisController?.RequestPilotedWeaponFire();
+            if ((combatIntents & PlayerCombatInputIntent.Parry) != 0)
+                StartParry();
             if (@event is not InputEventMouseMotion)
                 GetViewport().SetInputAsHandled();
             return;

@@ -8,6 +8,7 @@ using Convergence.UI;
 using Sinerys.Core.Persistence;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
+using Sinerys.Vision.Core.Payloads;
 
 namespace Convergence.World
 {
@@ -99,6 +100,14 @@ namespace Convergence.World
             };
             hangarButton.Pressed += OpenHangar;
             layout.AddChild(hangarButton);
+
+            var hordeButton = new Button
+            {
+                Text = "HORDA //  SUPERVIVENCIA",
+                CustomMinimumSize = new Vector2(0.0f, 44.0f)
+            };
+            hordeButton.Pressed += OpenHorde;
+            layout.AddChild(hordeButton);
 
             layout.AddChild(new Label
             {
@@ -195,6 +204,12 @@ namespace Convergence.World
             GlobalManager.Instance.SetMode(GameMode.FFTCampaign);
             GlobalManager.Instance.SetState(GameState.CampaignMap);
             SceneTransitionManager.Instance.TransitionToCampaignMap();
+        }
+
+        private void OpenHorde()
+        {
+            var payload = new GameModeLaunchPayload { Mode = GameModeLaunch.Horde };
+            GlobalManager.Instance.LaunchFromJson(GamePayloadJson.Serialize(payload));
         }
 
         private void OpenShop()
