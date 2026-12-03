@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 
 namespace Sinerys.Vision.Core
 {
@@ -42,36 +43,71 @@ namespace Sinerys.Vision.Core
         {
             if (_overlay == null)
                 throw new System.InvalidOperationException("Scene transition overlay is not initialized.");
+            if (string.IsNullOrWhiteSpace(scenePath))
+                throw new ArgumentException("Scene path cannot be empty.", nameof(scenePath));
+            if (!float.IsFinite(duration) || duration < 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(duration));
 
-            ColorRect overlay = _overlay;
-            if (_transitioning) return;
+            if (_transitioning)
+                return;
             _transitioning = true;
             GD.Print($"[SceneTransitionManager] Transition → {scenePath} ({type}, {duration}s)");
+            _ = TransitionToAsync(scenePath, duration);
+        }
 
-            var tween = CreateTween();
-            tween.SetParallel(false);
-
+        private async Task TransitionToAsync(string scenePath, float duration)
+        {
+            ColorRect overlay = _overlay
+                ?? throw new InvalidOperationException("Scene transition overlay is not initialized.");
             float halfDur = duration * 0.5f;
-
-            tween.TweenMethod(Callable.From<float>((float alpha) =>
+            try
             {
-                overlay.Color = new Color(0, 0, 0, alpha);
-            }), 0.0f, 1.0f, halfDur);
+                Error requestResult = ResourceLoader.LoadThreadedRequest(
+                    scenePath,
+                    "PackedScene",
+                    useSubThreads: true);
+                if (requestResult != Error.Ok && requestResult != Error.Busy)
+                    throw new InvalidOperationException(
+                        $"Could not start loading '{scenePath}': {requestResult}.");
 
-            tween.TweenCallback(Callable.From(() =>
+                Tween fadeOut = CreateTween();
+                fadeOut.TweenProperty(overlay, new NodePath("color:a"), 1.0f, halfDur);
+                await ToSignal(fadeOut, Tween.SignalName.Finished);
+
+                ResourceLoader.ThreadLoadStatus status;
+                do
+                {
+                    status = ResourceLoader.LoadThreadedGetStatus(scenePath);
+                    if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                while (status == ResourceLoader.ThreadLoadStatus.InProgress);
+
+                if (status != ResourceLoader.ThreadLoadStatus.Loaded)
+                    throw new InvalidOperationException(
+                        $"Loading '{scenePath}' failed with status {status}.");
+
+                PackedScene scene = ResourceLoader.LoadThreadedGet(scenePath) as PackedScene
+                    ?? throw new InvalidOperationException(
+                        $"Loaded scene '{scenePath}' is not a PackedScene.");
+                Error changeResult = GetTree().ChangeSceneToPacked(scene);
+                if (changeResult != Error.Ok)
+                    throw new InvalidOperationException(
+                        $"Could not activate '{scenePath}': {changeResult}.");
+
+                Tween fadeIn = CreateTween();
+                fadeIn.TweenProperty(overlay, new NodePath("color:a"), 0.0f, halfDur);
+                await ToSignal(fadeIn, Tween.SignalName.Finished);
+            }
+            catch (Exception exception)
             {
-                GetTree().ChangeSceneToFile(scenePath);
-            }));
-
-            tween.TweenMethod(Callable.From<float>((float alpha) =>
-            {
-                overlay.Color = new Color(0, 0, 0, alpha);
-            }), 1.0f, 0.0f, halfDur);
-
-            tween.TweenCallback(Callable.From(() =>
+                overlay.Color = new Color(0, 0, 0, 0);
+                GD.PushError($"[SceneTransitionManager] Transition to '{scenePath}' failed: {exception}");
+            }
+            finally
             {
                 _transitioning = false;
-            }));
+            }
         }
 
         public void TransitionToMission(int missionIndex, TransitionType type = TransitionType.PortalSwirl)

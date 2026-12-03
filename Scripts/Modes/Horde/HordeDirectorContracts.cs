@@ -7,7 +7,8 @@ public readonly record struct HordeWavePlan(
 	int Wave,
 	int TargetActiveEnemies,
 	string ArenaId,
-	bool WorldBossEligible);
+	bool WorldBossEligible,
+	int SendaIndex);
 
 public sealed class HordeCampaignDirector
 {
@@ -41,7 +42,8 @@ public sealed class HordeCampaignDirector
 			wave,
 			target,
 			GetArenaId(wave),
-			wave % 20 == 0);
+			wave % 20 == 0,
+			GetSendaIndex(wave));
 	}
 
 	public int GetSendaIndex(int wave)

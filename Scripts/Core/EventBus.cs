@@ -25,7 +25,7 @@ public partial class EventBus : Node
     [Signal]
     public delegate void AegisTalkbackChangedEventHandler(string category, string message, string gambitId);
     [Signal]
-    public delegate void HordePlanChangedEventHandler(int wave, int enemies, string arenaId, bool worldBossEligible);
+    public delegate void HordePlanChangedEventHandler(int wave, int enemies, string arenaId, bool worldBossEligible, int sendaIndex);
     [Signal]
     public delegate void WorldEventChangedEventHandler(bool active, string bossId, int nextUnixSeconds);
     [Signal]
@@ -143,7 +143,8 @@ public partial class EventBus : Node
             plan.Wave,
             plan.TargetActiveEnemies,
             plan.ArenaId,
-            plan.WorldBossEligible);
+            plan.WorldBossEligible,
+            plan.SendaIndex);
     }
 
     public void EmitAegisTalkback(AegisTalkback talkback)

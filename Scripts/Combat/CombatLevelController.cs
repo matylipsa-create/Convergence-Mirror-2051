@@ -16,6 +16,11 @@ namespace Sinerys.Vision.Combat
         private CanvasLayer _pauseLayer = null!;
         private Control _pauseRoot = null!;
         private OptionsController? _pauseOptions;
+        private float _lastDisplayedHealth = float.NaN;
+        private int _lastDisplayedScore = int.MinValue;
+        private int _lastDisplayedWave = int.MinValue;
+        private int _lastDisplayedTotalWaves = int.MinValue;
+        private int _lastDisplayedEnemies = int.MinValue;
 
         public override void _Ready()
         {
@@ -79,8 +84,27 @@ namespace Sinerys.Vision.Combat
 
         public override void _Process(double delta)
         {
-            _hud.Text = $"HP: {_player.Health:F0}  |  Score: {GlobalManager.Instance.PlayerScore}";
-            _waveInfo.Text = $"Wave: {_combatManager.CurrentWave}/{_combatManager.TotalWaves}  |  Enemies: {_combatManager.EnemiesRemaining}";
+            float health = _player.Health;
+            int score = _globalManager.PlayerScore;
+            if (health != _lastDisplayedHealth || score != _lastDisplayedScore)
+            {
+                _lastDisplayedHealth = health;
+                _lastDisplayedScore = score;
+                _hud.Text = $"HP: {health:F0}  |  Score: {score}";
+            }
+
+            int wave = _combatManager.CurrentWave;
+            int totalWaves = _combatManager.TotalWaves;
+            int enemies = _combatManager.EnemiesRemaining;
+            if (wave != _lastDisplayedWave ||
+                totalWaves != _lastDisplayedTotalWaves ||
+                enemies != _lastDisplayedEnemies)
+            {
+                _lastDisplayedWave = wave;
+                _lastDisplayedTotalWaves = totalWaves;
+                _lastDisplayedEnemies = enemies;
+                _waveInfo.Text = $"Wave: {wave}/{totalWaves}  |  Enemies: {enemies}";
+            }
         }
 
         private void BuildPauseMenu()

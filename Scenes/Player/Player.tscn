@@ -23,6 +23,7 @@
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_003.ogg" id="23_step_003"]
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_004.ogg" id="24_step_004"]
 [ext_resource type="PackedScene" path="res://Scenes/Entities/Aegis.tscn" id="25_aegis_scene"]
+[ext_resource type="Script" path="res://PlayerCharacter/front_contract_bridge.gd" id="26_front_bridge"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -159,3 +160,6 @@ PlayerBodyPath = NodePath("..")
 FormVisualPath = NodePath("../SymbiosisVisual")
 CollisionShapePath = NodePath("../CollisionShape3D")
 ToonMaterial = ExtResource("10_toon")
+
+[node name="FrontContractBridge" type="Node" parent="."]
+script = ExtResource("26_front_bridge")

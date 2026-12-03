@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Equipment;
 using Convergence.Audio;
 using Convergence.Core;
@@ -115,7 +116,7 @@ public partial class PlayerController :
     public StringName JumpAction { get; set; } = "jump";
 
     [Export(PropertyHint.Range, "0.05,1.0,0.05")]
-    public float ParryWindowSeconds { get; set; } = 0.3f;
+    public float ParryWindowSeconds { get; set; } = 0.35f;
 
     [Export(PropertyHint.Range, "0.0,10000.0,1.0")]
     public float ParryCounterDamage { get; set; } = 25.0f;
@@ -672,11 +673,20 @@ public partial class PlayerController :
     {
         if (!float.IsFinite(stability) || stability is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(stability));
+
+        bool stabilityChanged = _mentalStability != stability;
+        bool fractured = stability < 0.40f;
+        if (!stabilityChanged && _isFractured == fractured)
+            return;
+
         _mentalStability = stability;
-        _isFractured = stability < 0.40f;
+        _isFractured = fractured;
         RefreshDnaStats();
-        EmitSignal(SignalName.MentalStabilityChanged, stability);
-        _moralNode?.EvaluateStability(stability);
+        if (stabilityChanged)
+        {
+            EmitSignal(SignalName.MentalStabilityChanged, stability);
+            _moralNode?.EvaluateStability(stability);
+        }
     }
 
     public void SetFractured(bool fractured)
@@ -1291,6 +1301,7 @@ public partial class PlayerController :
         {
             _lockOnActive = false;
             _lockOnTarget = null;
+            NotifyFrontLockOn(false);
             return false;
         }
 
@@ -1314,6 +1325,7 @@ public partial class PlayerController :
             return false;
         _lockOnTarget = nearest;
         _lockOnActive = true;
+        NotifyFrontLockOn(true);
         return true;
     }
 
@@ -1327,6 +1339,7 @@ public partial class PlayerController :
         {
             _lockOnActive = false;
             _lockOnTarget = null;
+            NotifyFrontLockOn(false);
         }
     }
 
@@ -1349,6 +1362,7 @@ public partial class PlayerController :
         body.LinearVelocity = Vector3.Zero;
         body.AngularVelocity = Vector3.Zero;
         _heldObject = body;
+        NotifyFrontObjectAction("pickup");
         GD.Print("[Player] Object picked up.");
         return true;
     }
@@ -1362,6 +1376,7 @@ public partial class PlayerController :
         body.Freeze = false;
         body.LinearVelocity = Vector3.Zero;
         body.AngularVelocity = Vector3.Zero;
+        NotifyFrontObjectAction("drop");
         GD.Print("[Player] Object dropped.");
         return true;
     }
@@ -1376,8 +1391,23 @@ public partial class PlayerController :
         body.LinearVelocity = Vector3.Zero;
         body.ApplyCentralImpulse(
             -_camera.GlobalBasis.Z * ObjectThrowForce);
+        NotifyFrontObjectAction("throw");
         GD.Print("[Player] Object thrown.");
         return true;
+    }
+
+    private void NotifyFrontObjectAction(string action)
+    {
+        Orchestrator.Instance?.RaiseGameEvent(
+            new StringName($"player.object.{action}"),
+            action);
+    }
+
+    private void NotifyFrontLockOn(bool active)
+    {
+        Orchestrator.Instance?.RaiseGameEvent(
+            new StringName("player.lock_on_changed"),
+            active);
     }
 
     public void ApplySymbiosisProfile(float height, float scale)
@@ -1751,7 +1781,7 @@ public partial class PlayerController :
             {
                 _isParrying = false;
                 _parryTimer = 0.0f;
-                GD.Print("[Player] Parry fallido (ventana cerrada).");
+                GD.Print("[Player] Ventana de parry cerrada sin bloqueo.");
             }
         }
 

@@ -100,17 +100,19 @@ public partial class MoralNodeSystem : Node
         if (!float.IsFinite(stability) || stability is < 0.0f or > 1.0f)
             throw new ArgumentOutOfRangeException(nameof(stability));
 
+        if (stability > 0.0f)
+        {
+            _automaticDoseInjected = false;
+            if (_vetoActive)
+                SetSquadVeto(false);
+            return;
+        }
+
         _stabilityPayload["stability"] = stability;
         (_workflowEngine ?? throw new InvalidOperationException(
             "Moral workflow engine was not initialized.")).TriggerEvent(
                 "operator.stability.changed",
                 _stabilityPayload);
-        if (stability <= 0.0f)
-            return;
-
-        _automaticDoseInjected = false;
-        if (_vetoActive)
-            SetSquadVeto(false);
     }
 
     public static bool IsFriendlyFireBlocked(Node3D? source, Node3D target)

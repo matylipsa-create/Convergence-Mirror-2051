@@ -32,6 +32,7 @@ public partial class ShootingGalleryController : Control
     private int _streak;
     private int _bestStreak;
     private bool _roundFinished;
+    private int _lastDisplayedSeconds = int.MinValue;
 
     public override void _Ready()
     {
@@ -56,10 +57,20 @@ public partial class ShootingGalleryController : Control
             return;
 
         _timeRemaining = Mathf.Max(0.0f, _timeRemaining - (float)delta);
-        _timerLabel.Text = $"TIME  {Mathf.CeilToInt(_timeRemaining):00}";
-        QueueRedraw();
+        int displayedSeconds = Mathf.CeilToInt(_timeRemaining);
+        if (displayedSeconds != _lastDisplayedSeconds)
+        {
+            _lastDisplayedSeconds = displayedSeconds;
+            _timerLabel.Text = $"TIME  {displayedSeconds:00}";
+        }
         if (_timeRemaining <= 0.0f)
             FinishRound("TIME UP");
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouseMotion)
+            QueueRedraw();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -307,7 +318,8 @@ public partial class ShootingGalleryController : Control
         _roundFinished = false;
         foreach (Button target in _targets)
             target.Disabled = false;
-        _timerLabel.Text = $"TIME  {Mathf.CeilToInt(duration):00}";
+        _lastDisplayedSeconds = Mathf.CeilToInt(duration);
+        _timerLabel.Text = $"TIME  {_lastDisplayedSeconds:00}";
         _statusLabel.Text = "Round started. Hit targets as quickly and accurately as you can.";
         _feedbackLabel.Text = "READY";
         UpdateStats();

@@ -307,6 +307,8 @@ public partial class GameModesGapsTestRunner : Node
             "Arena did not rotate after four waves.");
         Assert(director.GetSendaIndex(8) == 2,
             "Seven-campaign-senda indexing is incorrect.");
+        Assert(director.BuildPlan(8).SendaIndex == 2,
+            "Horde wave plan did not include its campaign senda.");
     }
 
     private static void TestAegisContracts()

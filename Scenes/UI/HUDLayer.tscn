@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/UI/Mutagen/MutagenHUD.tscn" id="4_mutagen_hud"]
 [ext_resource type="Script" path="res://Scripts/Visuals/MutationScreenEffectController.cs" id="5_mutation_effect"]
 [ext_resource type="Shader" path="res://Shaders/Styles/mutation_screen_grade.gdshader" id="6_mutation_shader"]
+[ext_resource type="Script" path="res://Scripts/UI/hud_contract_reactions.gd" id="7_hud_contract"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_mutation_screen"]
 resource_local_to_scene = true
@@ -21,6 +22,9 @@ FatigueBarPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueBar")
 HealthLabelPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/HealthLabel")
 FatigueLabelPath = NodePath("Overlay/TopLeft_Corner/SquadStatusPanel/FatigueLabel")
 ShelterPanelPath = NodePath("ShelterManagementPanel")
+
+[node name="ContractReaction" type="Node" parent="."]
+script = ExtResource("7_hud_contract")
 
 [node name="MutationPostProcessLayer" type="CanvasLayer" parent="."]
 layer = 0

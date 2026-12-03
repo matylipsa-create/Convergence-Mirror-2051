@@ -27,7 +27,6 @@ public static class DnaBiasEvaluator
                     stats.MovementSpeed *= 1.20f;
                     stats.AdrenalineRechargeRate *= 1.15f;
                     stats.MentalTraumaResistance *= 0.90f;
-                    LogApplied(bias);
                     break;
 
                 case "CERN Pulse Immunity":
@@ -35,37 +34,31 @@ public static class DnaBiasEvaluator
                         stats.QuantumDamageResistance + 0.50f, 0.0f, 1.0f);
                     stats.BreachDamageResistance = Mathf.Clamp(
                         stats.BreachDamageResistance + 0.50f, 0.0f, 1.0f);
-                    LogApplied(bias);
                     break;
 
                 case "Dissociative Propensity":
                     stats.ImaginaryTransitionRate *= 1.35f;
                     if (stats.IsFractured)
                         stats.CriticalChanceWhenFractured += 0.25f;
-                    LogApplied(bias);
                     break;
 
                 case "Mitochondrial Optimization":
                     stats.MaxHealth *= 1.30f;
                     stats.PassiveRegenerationPerSecond =
                         MathF.Max(stats.PassiveRegenerationPerSecond, stats.MaxHealth * 0.01f);
-                    LogApplied(bias);
                     break;
 
                 case "CRISPR-V Augmented":
                     stats.IsBiologicalToxinImmune = true;
                     stats.CraftingSpeed *= 1.10f;
-                    LogApplied(bias);
                     break;
 
                 case "Spontaneous Cell Mutation":
                     ApplySpontaneousMutation(stats);
-                    LogApplied(bias);
                     break;
 
                 case "Organic Heavy Metal Tolerance":
                     stats.IsRadiationPoisoningImmuneInTerrestrialRuins = true;
-                    LogApplied(bias);
                     break;
 
                 default:
@@ -135,6 +128,4 @@ public static class DnaBiasEvaluator
     private static bool IsNonNegativeFinite(float value) =>
         float.IsFinite(value) && value >= 0.0f;
 
-    private static void LogApplied(string bias) =>
-        GD.Print($"[DnaBiasEvaluator] Applied bias: {bias}");
 }

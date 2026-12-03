@@ -41,6 +41,9 @@ public partial class InternalWorkflowEngine : Node
     [Export(PropertyHint.Range, "1,1024,1")]
     public int MaximumNodesPerExecution { get; set; } = 128;
 
+    [Export]
+    public bool TraceExecution { get; set; }
+
     public int RegisteredNodeCount => _nodes.Count;
 
     public void RegisterNode(InternalWorkflowNode node)
@@ -108,7 +111,8 @@ public partial class InternalWorkflowEngine : Node
                 return;
 
             node.ExecutionLogic?.Invoke(payload);
-            GD.Print($"[InternalWorkflowEngine] Node executed: {node.NodeId} ({node.NodeType}).");
+            if (TraceExecution)
+                GD.Print($"[InternalWorkflowEngine] Node executed: {node.NodeId} ({node.NodeType}).");
             foreach (string nextNodeId in node.NextNodeIds)
                 ExecuteNode(nextNodeId, payload);
         }

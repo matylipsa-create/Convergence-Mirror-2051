@@ -26,6 +26,7 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Food buffs expire and affect player stats", TestFoodBuffDuration);
         RunTest("Paranoia gambit raises critical chance while fractured", TestParanoiaCriticalChance);
         RunTest("Imaginary stability increases incoming damage by 25 percent", TestImaginaryDamagePenalty);
+        RunTest("Unchanged stability does not emit duplicate change signals", TestStabilityChangeNotifications);
         RunTest("Moral veto blocks friendly fire and consumes granted adrenaline", TestMoralVeto);
         RunTest("Arsenal catalogs classify source items and build a four-operator loadout", TestArsenalCatalog);
         RunTest("Specialized catalogs validate and link all four data sources", TestSpecializedCatalogs);
@@ -251,6 +252,20 @@ public partial class CombatDamageTestRunner : Node
             new ConsumableBuffs(),
             0.39f);
         AssertEqual(125.0f, damage, "Incoming damage below the imaginary threshold");
+    }
+
+    private void TestStabilityChangeNotifications()
+    {
+        PlayerController player = CreatePlayer(Vector3.Zero);
+        int changes = 0;
+        player.MentalStabilityChanged += _ => changes++;
+
+        player.SetMentalStability(player.MentalStability);
+        AssertEqual(0, changes, "Stability signal count after an unchanged value");
+
+        player.SetMentalStability(0.75f);
+        player.SetMentalStability(0.75f);
+        AssertEqual(1, changes, "Stability signal count after one actual change");
     }
 
     private void TestMoralVeto()
