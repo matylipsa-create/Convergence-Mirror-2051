@@ -271,6 +271,13 @@ public partial class HordeModeController : Node3D
         _enemyFactory.LoadCatalog();
         ValidateEnemyProfiles();
         PrewarmEnemyPools();
+
+    // Auto-start Wave 1 when entering HordeCamp (replaces manual button press)
+    // This ensures gameplay begins immediately without requiring input harness
+    if (CurrentWave == 0)
+    {
+        StartNextWave();
+    }
     }
 
     public override void _ExitTree()
