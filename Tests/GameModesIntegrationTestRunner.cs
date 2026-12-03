@@ -83,7 +83,7 @@ public partial class GameModesIntegrationTestRunner : Node
             Assert(horde.DynamicMaximumConcurrentEnemies == 150,
                 "Horde manager did not apply the dynamic enemy limit.");
 
-            Assert(horde.StartNextWave(), "Horde manager did not start a wave.");
+            Assert(horde.CurrentWave == 1, "Horde manager did not auto-start wave 1.");
             Assert(startedWave == 1, "Horde wave-start event was not forwarded.");
             Assert(progressWave == 1, "Horde wave-progress event was not forwarded.");
             int expectedWaveCount = Mathf.Min(
