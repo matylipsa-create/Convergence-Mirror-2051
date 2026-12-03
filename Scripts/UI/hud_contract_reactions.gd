@@ -6,7 +6,6 @@ var _talkback_label: Label
 var _network_label: Label
 var _combat_state_label: Label
 var _talkback_tween: Tween
-var _parry_tween: Tween
 var _combat_state_tween: Tween
 var _form_state: int = 0
 var _harpoon_mode: int = 0
@@ -102,15 +101,20 @@ func _build_labels() -> void:
 	if _combat_state_label == null:
 		push_warning("HUDContractReactions: CombatStateLabel no disponible.")
 
-func _on_talkback(category: String, message: String, gambit_id: String) -> void:
+func _show_feedback(message: String, color: Color) -> void:
 	if _talkback_label == null:
 		return
-	_talkback_label.text = "AEGIS // " + message
-	_talkback_label.modulate = Color.WHITE
 	if _talkback_tween != null:
 		_talkback_tween.kill()
+	_talkback_label.text = message
+	_talkback_label.modulate = color
+	_talkback_label.scale = Vector2.ONE
 	_talkback_tween = create_tween()
-	_talkback_tween.tween_property(_talkback_label, "modulate:a", 0.15, 2.8)
+	_talkback_tween.tween_interval(2.2)
+	_talkback_tween.tween_property(_talkback_label, "modulate:a", 0.0, 0.6)
+
+func _on_talkback(category: String, message: String, gambit_id: String) -> void:
+	_show_feedback("AEGIS // " + message, Color(1.0, 0.78, 0.31))
 
 func _on_horde_plan(wave: int, enemies: int, arena_id: String, world_boss: bool, senda_index: int) -> void:
 	if _status_label == null:
@@ -131,14 +135,9 @@ func _on_network_state(connected: bool) -> void:
 		_network_label.text = "P2P ON" if connected else "SOLO"
 
 func _on_parry(succeeded: bool) -> void:
-	if _talkback_label == null or not succeeded:
+	if not succeeded:
 		return
-	_talkback_label.text = "PARRY // CONTRAATAQUE"
-	if _parry_tween != null:
-		_parry_tween.kill()
-	_parry_tween = create_tween()
-	_parry_tween.tween_property(_talkback_label, "scale", Vector2(1.08, 1.08), 0.08)
-	_parry_tween.tween_property(_talkback_label, "scale", Vector2.ONE, 0.16)
+	_show_feedback("PARRY // CONTRAATAQUE", Color(0.43, 0.96, 0.89))
 
 func _on_lock_on(active: bool) -> void:
 	_lock_on_active = active
@@ -147,15 +146,13 @@ func _on_lock_on(active: bool) -> void:
 	_pulse_combat_state(Color(1.0, 0.58, 0.48) if active else Color(0.60, 0.92, 0.96))
 
 func _on_object_action(action: String) -> void:
-	if _talkback_label == null:
-		return
 	var text: String = {
 		"pickup": "OBJETO // LEVANTADO",
 		"drop": "OBJETO // SOLTADO",
 		"throw": "OBJETO // LANZADO"
 	}.get(action, "")
 	if text != "":
-		_talkback_label.text = text
+		_show_feedback(text, Color.WHITE)
 
 func _on_symbiosis(form_state: int) -> void:
 	_form_state = form_state
