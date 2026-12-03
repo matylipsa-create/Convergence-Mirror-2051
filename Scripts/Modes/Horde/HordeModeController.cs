@@ -25,7 +25,7 @@ public partial class HordeModeController : Node3D
     public const int VerticalSliceWaveCap = 4;
     public const int DefaultTotalWaves = 20;
     public const int MaximumConcurrentEnemies = 300;
-    public const int MaximumSpawnsPerFrame = 4;
+    public const int MaximumSpawnsPerFrame = 2;
     public const int RiskBonusWaves = 5;
     public const float MaximumDynamicSpawnMultiplier = 2.5f;
     public const float MinimumDynamicSpawnMultiplier = 0.5f;
@@ -1553,8 +1553,8 @@ public partial class HordeModeController : Node3D
     private void PrewarmEnemyPools()
     {
         foreach (string enemyId in CombatArchetypes)
-            PrewarmEnemyPool(enemyId, 4);
-        PrewarmEnemyPool(BossEnemyId, 8);
+            PrewarmEnemyPool(enemyId, 2);
+        PrewarmEnemyPool(BossEnemyId, 4);
     }
 
     private EnemyController AcquireEnemy(string enemyId)
