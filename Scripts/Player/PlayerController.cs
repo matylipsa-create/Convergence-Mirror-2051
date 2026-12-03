@@ -182,6 +182,15 @@ public partial class PlayerController :
     [Export]
     public StringName LockOnAction { get; set; } = "lock_aim";
 
+    [Export]
+    public StringName ThrowObjectAction { get; set; } = "throw_object";
+
+    [Export(PropertyHint.Range, "0.5,20.0,0.1")]
+    public float ObjectCarryDistance { get; set; } = 3.0f;
+
+    [Export(PropertyHint.Range, "1.0,100.0,0.5")]
+    public float ObjectThrowForce { get; set; } = 18.0f;
+
     [Export(PropertyHint.Range, "0.5,5.0,0.1")]
     public float MeleeRange { get; set; } = 2.2f;
 
@@ -295,6 +304,7 @@ public partial class PlayerController :
     private bool _tacticalLidarActive;
     private bool _lockOnActive;
     private Node3D? _lockOnTarget;
+    private RigidBody3D? _heldObject;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -1307,6 +1317,69 @@ public partial class PlayerController :
         return true;
     }
 
+    private void UpdateLockOn()
+    {
+        if (!_lockOnActive)
+            return;
+        if (_lockOnTarget is null ||
+            !GodotObject.IsInstanceValid(_lockOnTarget) ||
+            !_lockOnTarget.IsInsideTree())
+        {
+            _lockOnActive = false;
+            _lockOnTarget = null;
+        }
+    }
+
+    public bool TryPickupObject()
+    {
+        if (_camera is null || _heldObject is not null)
+            return false;
+
+        Vector3 origin = _camera.GlobalPosition;
+        Vector3 end = origin + (-_camera.GlobalBasis.Z * ObjectCarryDistance);
+        PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        Godot.Collections.Dictionary hit =
+            GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (!hit.TryGetValue("collider", out Variant colliderVariant) ||
+            colliderVariant.AsGodotObject() is not RigidBody3D body)
+            return false;
+
+        body.Freeze = true;
+        body.LinearVelocity = Vector3.Zero;
+        body.AngularVelocity = Vector3.Zero;
+        _heldObject = body;
+        GD.Print("[Player] Object picked up.");
+        return true;
+    }
+
+    public bool DropHeldObject()
+    {
+        if (_heldObject is null)
+            return false;
+        RigidBody3D body = _heldObject;
+        _heldObject = null;
+        body.Freeze = false;
+        body.LinearVelocity = Vector3.Zero;
+        body.AngularVelocity = Vector3.Zero;
+        GD.Print("[Player] Object dropped.");
+        return true;
+    }
+
+    public bool ThrowHeldObject()
+    {
+        if (_heldObject is null || _camera is null)
+            return false;
+        RigidBody3D body = _heldObject;
+        _heldObject = null;
+        body.Freeze = false;
+        body.LinearVelocity = Vector3.Zero;
+        body.ApplyCentralImpulse(
+            -_camera.GlobalBasis.Z * ObjectThrowForce);
+        GD.Print("[Player] Object thrown.");
+        return true;
+    }
+
     public void ApplySymbiosisProfile(float height, float scale)
     {
         if (!float.IsFinite(height) || height <= 0.0f ||
@@ -1351,6 +1424,25 @@ public partial class PlayerController :
             @event is not InputEventKey { Echo: true })
         {
             ToggleLockOn();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed("interact") &&
+            @event is not InputEventKey { Echo: true })
+        {
+            if (_heldObject is not null)
+                DropHeldObject();
+            else
+                TryPickupObject();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed(ThrowObjectAction) &&
+            @event is InputEventMouseButton)
+        {
+            ThrowHeldObject();
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -1599,6 +1691,28 @@ public partial class PlayerController :
     {
         if (_isFusedWithAegis)
             return;
+
+        UpdateLockOn();
+
+        if (_heldObject is not null)
+        {
+            if (!GodotObject.IsInstanceValid(_heldObject) ||
+                !_heldObject.IsInsideTree())
+            {
+                _heldObject = null;
+            }
+            else if (_camera is not null)
+            {
+                Vector3 carryPosition =
+                    _camera.GlobalPosition +
+                    (-_camera.GlobalBasis.Z * ObjectCarryDistance) +
+                    (Vector3.Up * 0.15f);
+                _heldObject.GlobalPosition = carryPosition;
+                _heldObject.GlobalRotation = _camera.GlobalRotation;
+                _heldObject.LinearVelocity = Vector3.Zero;
+                _heldObject.AngularVelocity = Vector3.Zero;
+            }
+        }
 
         float deltaSeconds = (float)delta;
         if (_isUsingMedkit)
