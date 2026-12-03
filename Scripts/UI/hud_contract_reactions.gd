@@ -4,8 +4,16 @@ var _bridge: Node
 var _status_label: Label
 var _talkback_label: Label
 var _network_label: Label
+var _combat_state_label: Label
 var _talkback_tween: Tween
 var _parry_tween: Tween
+var _combat_state_tween: Tween
+var _form_state: int = 0
+var _harpoon_mode: int = 0
+var _aegis_deployed: bool = false
+var _aegis_fused: bool = false
+var _aegis_camera_mode: String = "off"
+var _lock_on_active: bool = false
 
 func _ready() -> void:
 	var player: Node = get_tree().get_first_node_in_group("Player")
@@ -24,6 +32,13 @@ func _ready() -> void:
 	_bridge.parry_feedback.connect(_on_parry)
 	_bridge.lock_on_feedback.connect(_on_lock_on)
 	_bridge.object_feedback.connect(_on_object_action)
+	_bridge.symbiosis_feedback.connect(_on_symbiosis)
+	_bridge.harpoon_mode_feedback.connect(_on_harpoon_mode)
+	_bridge.aegis_presence_changed.connect(_on_aegis_presence)
+	_bridge.aegis_fusion_feedback.connect(_on_aegis_fusion)
+	_bridge.aegis_camera_feedback.connect(_on_aegis_camera_mode)
+	_aegis_deployed = bool(_bridge.call("is_aegis_deployed"))
+	_refresh_combat_state()
 
 func _exit_tree() -> void:
 	if _bridge == null:
@@ -42,6 +57,16 @@ func _exit_tree() -> void:
 		_bridge.lock_on_feedback.disconnect(_on_lock_on)
 	if _bridge.object_feedback.is_connected(_on_object_action):
 		_bridge.object_feedback.disconnect(_on_object_action)
+	if _bridge.symbiosis_feedback.is_connected(_on_symbiosis):
+		_bridge.symbiosis_feedback.disconnect(_on_symbiosis)
+	if _bridge.harpoon_mode_feedback.is_connected(_on_harpoon_mode):
+		_bridge.harpoon_mode_feedback.disconnect(_on_harpoon_mode)
+	if _bridge.aegis_presence_changed.is_connected(_on_aegis_presence):
+		_bridge.aegis_presence_changed.disconnect(_on_aegis_presence)
+	if _bridge.aegis_fusion_feedback.is_connected(_on_aegis_fusion):
+		_bridge.aegis_fusion_feedback.disconnect(_on_aegis_fusion)
+	if _bridge.aegis_camera_feedback.is_connected(_on_aegis_camera_mode):
+		_bridge.aegis_camera_feedback.disconnect(_on_aegis_camera_mode)
 
 func _build_labels() -> void:
 	var hud: CanvasLayer = get_parent() as CanvasLayer
@@ -72,6 +97,10 @@ func _build_labels() -> void:
 	_network_label.add_theme_color_override("font_color", Color(0.68, 0.82, 0.90))
 	_network_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(_network_label)
+
+	_combat_state_label = overlay.get_node_or_null("CombatStateLabel") as Label
+	if _combat_state_label == null:
+		push_warning("HUDContractReactions: CombatStateLabel no disponible.")
 
 func _on_talkback(category: String, message: String, gambit_id: String) -> void:
 	if _talkback_label == null:
@@ -112,9 +141,10 @@ func _on_parry(succeeded: bool) -> void:
 	_parry_tween.tween_property(_talkback_label, "scale", Vector2.ONE, 0.16)
 
 func _on_lock_on(active: bool) -> void:
-	if _status_label == null:
-		return
-	_status_label.modulate = Color(1.0, 0.55, 0.55) if active else Color.WHITE
+	_lock_on_active = active
+	if _status_label != null:
+		_status_label.modulate = Color(1.0, 0.55, 0.55) if active else Color.WHITE
+	_pulse_combat_state(Color(1.0, 0.58, 0.48) if active else Color(0.60, 0.92, 0.96))
 
 func _on_object_action(action: String) -> void:
 	if _talkback_label == null:
@@ -126,3 +156,83 @@ func _on_object_action(action: String) -> void:
 	}.get(action, "")
 	if text != "":
 		_talkback_label.text = text
+
+func _on_symbiosis(form_state: int) -> void:
+	_form_state = form_state
+	_pulse_combat_state(Color(0.43, 0.96, 0.89))
+
+func _on_harpoon_mode(mode: int) -> void:
+	_harpoon_mode = mode
+	_pulse_combat_state(Color(0.48, 0.84, 1.0))
+
+func _on_aegis_presence(deployed: bool) -> void:
+	_aegis_deployed = deployed
+	if not deployed:
+		_aegis_fused = false
+		_aegis_camera_mode = "off"
+	_pulse_combat_state(Color(0.43, 0.96, 0.89))
+
+func _on_aegis_fusion(active: bool) -> void:
+	_aegis_fused = active
+	if active:
+		_aegis_deployed = true
+	_pulse_combat_state(Color(0.43, 0.96, 0.89))
+
+func _on_aegis_camera_mode(mode: String) -> void:
+	_aegis_camera_mode = mode
+	_pulse_combat_state(Color(0.60, 0.92, 0.96))
+
+func _refresh_combat_state() -> void:
+	if _combat_state_label == null:
+		return
+	var text: String
+	if _aegis_fused:
+		text = "AEGIS // PILOTADO // " + _form_name(_form_state).trim_prefix("AEGIS // ")
+	elif _aegis_deployed:
+		text = "AEGIS // DESPLEGADO"
+	else:
+		text = _form_name(_form_state)
+
+	if _aegis_fused:
+		text += " // CAM " + ("HOMBRO" if _aegis_camera_mode == "shoulder" else "NUCLEO")
+	if _harpoon_mode >= 0:
+		text += " // ARPON " + _harpoon_mode_name(_harpoon_mode)
+	if _lock_on_active:
+		text += " // LOCK-ON"
+	_combat_state_label.text = text
+
+func _pulse_combat_state(color: Color) -> void:
+	_refresh_combat_state()
+	if _combat_state_label == null:
+		return
+	_combat_state_label.modulate = color
+	if _combat_state_tween != null:
+		_combat_state_tween.kill()
+	_combat_state_label.scale = Vector2.ONE
+	_combat_state_tween = create_tween()
+	_combat_state_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_combat_state_tween.tween_property(_combat_state_label, "scale", Vector2(1.04, 1.04), 0.07)
+	_combat_state_tween.chain().tween_property(_combat_state_label, "scale", Vector2.ONE, 0.12)
+	_combat_state_tween.parallel().tween_property(_combat_state_label, "modulate", Color.WHITE, 0.19)
+
+func _form_name(form_state: int) -> String:
+	match form_state:
+		1:
+			return "AEGIS // LIVIANO"
+		2:
+			return "AEGIS // MEDIO"
+		3:
+			return "AEGIS // PESADO"
+		_:
+			return "PILOTO // HUMANO"
+
+func _harpoon_mode_name(mode: int) -> String:
+	match mode:
+		0:
+			return "CLIMB"
+		1:
+			return "ATTRACT"
+		2:
+			return "ESCAPE"
+		_:
+			return "--"

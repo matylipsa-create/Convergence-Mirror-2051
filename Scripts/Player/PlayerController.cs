@@ -318,6 +318,9 @@ public partial class PlayerController :
     public delegate void ParrySucceededEventHandler();
 
     [Signal]
+    public delegate void HarpoonModeChangedEventHandler(int mode);
+
+    [Signal]
     public delegate void MentalStabilityChangedEventHandler(float stability);
 
     public float Health => _health;
@@ -566,6 +569,7 @@ public partial class PlayerController :
         eventBus.PermanentBossRewardPublished += OnPermanentBossRewardPublished;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         SetCameraMode(_cameraMode);
+        EmitSignal(SignalName.HarpoonModeChanged, (int)CurrentHarpoonMode);
     }
 
     public override void _ExitTree()
@@ -1494,13 +1498,18 @@ public partial class PlayerController :
                 return;
             if (@event.IsActionPressed(TransformAction) && @event is not InputEventKey { Echo: true })
             {
-                _symbiosisController?.CycleAegisPreset();
+                // T (Transform) only cycles AEGIS presets when fused via Z.
+                // If pilot is bare (PilotHuman without AEGIS fusion), ToggleTransformation
+                // is handled elsewhere (see below) and preset cycling is disabled.
+                if (_isFusedWithAegis)
+                    _symbiosisController?.CycleAegisPreset();
                 GetViewport().SetInputAsHandled();
                 return;
             }
             if ((combatIntents & PlayerCombatInputIntent.CycleHarpoonMode) != 0)
             {
                 CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
+                EmitSignal(SignalName.HarpoonModeChanged, (int)CurrentHarpoonMode);
                 GD.Print($"[Arpón] Modo: {CurrentHarpoonMode}");
                 GetViewport().SetInputAsHandled();
                 return;
@@ -1560,6 +1569,7 @@ public partial class PlayerController :
         if ((combatIntents & PlayerCombatInputIntent.CycleHarpoonMode) != 0)
         {
             CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
+            EmitSignal(SignalName.HarpoonModeChanged, (int)CurrentHarpoonMode);
             GD.Print($"[Arpón] Modo: {CurrentHarpoonMode}");
             GetViewport().SetInputAsHandled();
             return;

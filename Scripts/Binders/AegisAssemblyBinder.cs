@@ -18,6 +18,8 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MeshInstance3D> _generatedParts = new();
     private bool _initialized;
+    private float _initAccumulator;
+    private ShaderMaterial? _baseMaterialCache;
     private bool _isWatchingVisibility;
     private Node3D? _visibilitySource;
 
@@ -47,6 +49,106 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         }
     }
 
+
+    public override void _Process(double delta)
+    {
+        if (!_initialized)
+        {
+            _initAccumulator += (float)delta;
+            if (_initAccumulator < 0.1f) return; // Process in small chunks
+
+            // Gradual initialization to avoid frame spikes (~650ms on Boost60 re-entry)
+            // Phase 1: Load JSON catalogs
+            ShapeCatalog catalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
+            ArtDirectionPalette palette = ReadJson<ArtDirectionPalette>(PalettePath);
+            if (catalog.ChassisParts is null || catalog.ChassisParts.Count == 0)
+                throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
+            if (palette.Palette is null)
+                throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
+
+            // Phase 2: Get save/player data
+            SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager");
+            PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore");
+            if (saveManager is null || progressStore is null)
+            {
+                _initialized = true;
+                return;
+            }
+            PlayerProgressData progress = progressStore.CurrentProgress;
+            progress.Validate();
+            string selectedColorKey = saveManager.CurrentData.AegisColor;
+
+            // Phase 3: Use cached material or load once
+            ShaderMaterial? baseMaterial = _baseMaterialCache;
+            if (baseMaterial is null)
+            {
+                baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath);
+                _baseMaterialCache = baseMaterial;
+            }
+
+            // Phase 4: Create mesh instances gradually (max 5 per frame)
+            var partIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int createdThisFrame = 0;
+            const int MAX_PER_FRAME = 5;
+
+            foreach (ChassisPart? part in catalog.ChassisParts)
+            {
+                if (createdThisFrame >= MAX_PER_FRAME) break;
+                if (part is null)
+                    throw new InvalidDataException("Chassis part entries cannot be null.");
+
+                // Skip this part if material unavailable
+                if (_baseMaterialCache is null && GD.Load<ShaderMaterial>(BaseMaterialPath) is null)
+                    continue;
+
+                string partId = part.Id ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(partId) || !partIds.Add(partId))
+                    throw new InvalidDataException("Chassis part IDs must be non-empty and unique.");
+
+                string colorKey = part.PaletteColor ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(colorKey) ||
+                    !palette.Palette.TryGetValue(colorKey, out string? colorHex) ||
+                    string.IsNullOrWhiteSpace(colorHex))
+                {
+                    throw new InvalidDataException(
+                        $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
+                }
+
+                bool usesAegisPaint =
+                    string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
+                string materialColorKey = usesAegisPaint
+                    ? selectedColorKey
+                    : colorKey;
+                if (!palette.Palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
+                    string.IsNullOrWhiteSpace(materialColorHex))
+                {
+                    throw new InvalidDataException(
+                        $"Chassis part '{partId}' resolves to unknown palette color '{materialColorKey}'.");
+                }
+
+                Mesh mesh = CreateMesh(part, partId);
+                var meshInstance = new MeshInstance3D
+                {
+                    Name = partId,
+                    Mesh = mesh,
+                    Position = ReadPosition(part, partId)
+                };
+                meshInstance.MaterialOverride = GetMaterial(baseMaterial!, materialColorKey, materialColorHex);
+                AddChild(meshInstance);
+                _generatedParts.Add(meshInstance);
+                createdThisFrame++;
+                _initAccumulator = 0.0f; // Reset accumulator after each chunk
+                if (_generatedParts.Count >= catalog.ChassisParts.Count) break;
+                return; // Yield to next frame
+            }
+
+            // Finished this pass
+            _initialized = true;
+            IsActive = false;
+            GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
+        }
+    }
     public override void _ExitTree()
     {
         StopWatchingVisibility();
@@ -149,7 +251,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                 Mesh = mesh,
                 Position = ReadPosition(part, partId)
             };
-            meshInstance.MaterialOverride = GetMaterial(baseMaterial, materialColorKey, materialColorHex);
+            meshInstance.MaterialOverride = GetMaterial(baseMaterial!, materialColorKey, materialColorHex);
             AddChild(meshInstance);
             _generatedParts.Add(meshInstance);
         }
@@ -289,7 +391,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                 Name = $"Loadout_{slot}_{pieceId}",
                 Mesh = mesh,
                 Position = position,
-                MaterialOverride = GetMaterial(baseMaterial, materialColorKey, materialColorHex)
+                MaterialOverride = GetMaterial(baseMaterial!, materialColorKey, materialColorHex)
             };
             AddChild(loadoutPart);
             _generatedParts.Add(loadoutPart);
