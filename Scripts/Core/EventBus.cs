@@ -1,5 +1,11 @@
 using System;
+using System.Text.Json;
 using Godot;
+using Convergence.Combat;
+using Convergence.Modes.Horde;
+using Convergence.Systems;
+using Convergence.Progression;
+using Sinerys.Core.Persistence;
 
 namespace ConquerOfDarkness.Core;
 
@@ -16,6 +22,14 @@ public enum ItemRarity
 public partial class EventBus : Node
 {
     private static EventBus? _instance;
+    [Signal]
+    public delegate void AegisTalkbackChangedEventHandler(string category, string message, string gambitId);
+    [Signal]
+    public delegate void HordePlanChangedEventHandler(int wave, int enemies, string arenaId, bool worldBossEligible);
+    [Signal]
+    public delegate void WorldEventChangedEventHandler(bool active, string bossId, int nextUnixSeconds);
+    [Signal]
+    public delegate void PlayerProfileChangedEventHandler(string profileJson);
 
     public static EventBus Instance =>
         _instance ?? throw new InvalidOperationException("EventBus is not initialized.");
@@ -30,6 +44,10 @@ public partial class EventBus : Node
     public event Action<int>? OnHordeWaveCompleted;
     public event Action<int, string>? OnHordeBossSpawned;
     public event Action<string>? OnHordePermanentBossRewardGranted;
+    public event Action<WorldEventSnapshot>? OnWorldEventChanged;
+    public event Action<HordeWavePlan>? OnHordePlanChanged;
+    public event Action<AegisTalkback>? OnAegisTalkback;
+    public event Action<PlayerProfileSaveData>? OnPlayerProfileChanged;
     public event Action<long, int, int>? OnPvPvETeamAssigned;
     public event Action<int>? OnPvPvETeamEliminated;
     public event Action<int>? OnPvPvEMatchWon;
@@ -107,6 +125,42 @@ public partial class EventBus : Node
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
         OnHordePermanentBossRewardGranted?.Invoke(payloadJson);
+    }
+
+    public void EmitWorldEventChanged(WorldEventSnapshot snapshot)
+    {
+        OnWorldEventChanged?.Invoke(snapshot);
+        EmitSignal(SignalName.WorldEventChanged,
+            snapshot.IsActive,
+            snapshot.BossId,
+            snapshot.NextUnixSeconds > int.MaxValue ? int.MaxValue : (int)snapshot.NextUnixSeconds);
+    }
+
+    public void EmitHordePlanChanged(HordeWavePlan plan)
+    {
+        OnHordePlanChanged?.Invoke(plan);
+        EmitSignal(SignalName.HordePlanChanged,
+            plan.Wave,
+            plan.TargetActiveEnemies,
+            plan.ArenaId,
+            plan.WorldBossEligible);
+    }
+
+    public void EmitAegisTalkback(AegisTalkback talkback)
+    {
+        OnAegisTalkback?.Invoke(talkback);
+        EmitSignal(SignalName.AegisTalkbackChanged,
+            talkback.Category,
+            talkback.Message,
+            talkback.GambitId);
+    }
+
+    public void EmitPlayerProfileChanged(PlayerProfileSaveData profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        OnPlayerProfileChanged?.Invoke(profile.Clone());
+        EmitSignal(SignalName.PlayerProfileChanged,
+            JsonSerializer.Serialize(profile.Clone()));
     }
 
     public void EmitPvPvETeamAssigned(long peerId, int teamIndex, int slotIndex) =>

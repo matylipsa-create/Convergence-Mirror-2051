@@ -5,6 +5,19 @@ namespace ConquerOfDarkness;
 [GlobalClass]
 public abstract partial class WeaponController : Node3D
 {
+    [Export(PropertyHint.Range, "1,300,1")]
+    public int MagazineSize { get; set; } = 30;
+
+    [Export(PropertyHint.Range, "0,3000,1")]
+    public int ReserveAmmo { get; private set; } = 120;
+
+    [Export(PropertyHint.Range, "0.1,10.0,0.05")]
+    public float ReloadSeconds { get; set; } = 1.5f;
+
+    public int CurrentAmmo { get; private set; } = 30;
+    public bool IsReloading { get; private set; }
+    private float _reloadRemaining;
+
     [Export(PropertyHint.Range, "0.1,5000.0,0.1,or_greater")]
     public float Damage { get; set; } = 25.0f;
 
@@ -32,14 +45,51 @@ public abstract partial class WeaponController : Node3D
         {
             throw new System.InvalidOperationException($"Weapon muzzle path '{MuzzlePath}' is invalid.");
         }
+        CurrentAmmo = Mathf.Clamp(CurrentAmmo, 0, MagazineSize);
+        ReserveAmmo = System.Math.Max(0, ReserveAmmo);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!IsReloading)
+            return;
+        _reloadRemaining -= (float)delta;
+        if (_reloadRemaining <= 0.0f)
+        {
+            int needed = System.Math.Max(0, MagazineSize - CurrentAmmo);
+            int transferred = System.Math.Min(needed, ReserveAmmo);
+            CurrentAmmo += transferred;
+            ReserveAmmo -= transferred;
+            IsReloading = false;
+        }
+    }
+
+    public bool TryReload()
+    {
+        if (IsReloading || CurrentAmmo >= MagazineSize || ReserveAmmo <= 0)
+            return false;
+        IsReloading = true;
+        _reloadRemaining = ReloadSeconds;
+        return true;
+    }
+
+    public bool TryAddReserveAmmo(int amount)
+    {
+        if (amount < 0)
+            throw new System.ArgumentOutOfRangeException(nameof(amount));
+        ReserveAmmo = System.Math.Min(3000, ReserveAmmo + amount);
+        return amount > 0;
     }
 
     public void Fire(Vector3 direction)
     {
+        if (IsReloading || CurrentAmmo <= 0)
+            return;
         if (direction.LengthSquared() <= 0.000001f)
         {
             return;
         }
+        CurrentAmmo--;
 
         Vector3 normalizedDirection = direction.Normalized();
         P2PNetworkManager? network = P2PNetworkManager.Instance;

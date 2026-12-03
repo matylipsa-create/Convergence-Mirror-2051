@@ -1,7 +1,13 @@
 using System;
+using System.Collections.Generic;
+using Convergence.Combat;
 using ConquerOfDarkness.Modes.PvPvE;
 using Godot;
 using Sinerys.Vision.Modes.Horde;
+using Convergence.Modes.Horde;
+using Convergence.Progression;
+using Convergence.Systems;
+using Sinerys.Core.Persistence;
 
 namespace Sinerys.Vision.Tests;
 
@@ -27,6 +33,11 @@ public partial class GameModesGapsTestRunner : Node
         RunTest("Horde Jinete special wave", TestHorde_JineteWave);
         RunTest("Horde Ommnios special wave", TestHorde_OmmniosWave);
         RunTest("Horde miniboss interval and exclusions", TestHorde_MiniBossWaves);
+        RunTest("Mode progression grants skills", TestModeProgression);
+        RunTest("Four-hour world event scheduler", TestWorldEventScheduler);
+        RunTest("Horde director rotates arenas", TestHordeDirector);
+        RunTest("AEGIS contracts evaluate and talkback", TestAegisContracts);
+        RunTest("Loot set bonuses and crafting", TestLootSetContracts);
 
         GD.Print($"=== RESULT: {_passed} passed / {_failed} failed ===");
         GetTree().Quit(_failed == 0 ? 0 : 1);
@@ -233,6 +244,103 @@ public partial class GameModesGapsTestRunner : Node
         Assert(
             !HordeModeExtensions.TryGetSpecialWaveEvent(11, out _),
             "A non-milestone wave must not emit a special event.");
+    }
+
+    private static void TestModeProgression()
+    {
+        var profile = new Sinerys.Core.Persistence.PlayerProfileSaveData();
+        var progression = new ModeProgressionSystem(profile, null);
+        Assert(progression.TryGrantExperience(ProgressionSource.Horde, 1250),
+            "Horde XP was not granted to the unified profile.");
+        Assert(progression.Profile.Level == 2 &&
+               progression.Profile.Experience == 250 &&
+               progression.Profile.SkillPoints == 1,
+            "Unified profile did not level and grant a skill point.");
+        Assert(progression.TrySpendSkillPoint("horde_pressure"),
+            "Unified skill point could not be spent.");
+
+        Assert(progression.TryAcquireWeapon("rifle_mirror", 1),
+            "Weapon could not be acquired.");
+        Assert(progression.TryAcquireSetPiece("mirror_guard_core", 1),
+            "Set piece could not be acquired.");
+        Assert(progression.TryEquipWeapon("rifle_mirror"),
+            "Weapon could not be equipped.");
+        Assert(progression.TryEquipGambit("aegis:defend_pilot"),
+            "Gambit could not be equipped.");
+
+        Assert(progression.HasSkill("horde_pressure"),
+            "Skill acquired in Horde was not in the shared profile.");
+        Assert(progression.HasWeapon("rifle_mirror") &&
+               progression.Profile.EquippedWeapons.Contains("rifle_mirror"),
+            "Weapon acquired in Horde was not available to all modes.");
+        Assert(progression.HasSetPiece("mirror_guard_core"),
+            "Set piece acquired in Horde was not available to all modes.");
+        Assert(progression.Profile.EquippedGambits.Contains("aegis:defend_pilot"),
+            "Gambit equipped in Horde was not available to all modes.");
+    }
+
+    private static void TestWorldEventScheduler()
+    {
+        var state = new WorldEventSaveData();
+        var scheduler = new WorldEventScheduler();
+        WorldEventSnapshot initial = scheduler.Evaluate(state, 100);
+        Assert(initial.IsActive == false && initial.BossId == "" &&
+               initial.NextUnixSeconds == 100 + WorldEventScheduler.IntervalSeconds,
+            "World event initial schedule is incorrect.");
+
+        WorldEventSnapshot opened = scheduler.Evaluate(state, initial.NextUnixSeconds);
+        Assert(opened.IsActive && opened.BossId == "world_boss:mirror_horde",
+            "Four-hour world boss did not open.");
+        scheduler.CloseActiveWorldBoss(state);
+        Assert(!state.WorldBossActive && state.WorldBossHealthPercent == 100,
+            "World boss close did not reset state.");
+    }
+
+    private static void TestHordeDirector()
+    {
+        var director = new HordeCampaignDirector();
+        Assert(director.BuildPlan(1).TargetActiveEnemies == 50,
+            "Horde director target must start at 50 enemies.");
+        Assert(director.GetArenaId(1) == director.GetArenaId(4),
+            "Arena must not rotate between waves 1 and 4.");
+        Assert(director.GetArenaId(5) != director.GetArenaId(1),
+            "Arena did not rotate after four waves.");
+        Assert(director.GetSendaIndex(8) == 2,
+            "Seven-campaign-senda indexing is incorrect.");
+    }
+
+    private static void TestAegisContracts()
+    {
+        var aegis = new AegisContract();
+        Assert(aegis.SetControlMode(AegisControlMode.PlayerFusion),
+            "AEGIS fusion mode could not be selected.");
+        Assert(aegis.EquipGambit("aegis:defend_pilot"),
+            "AEGIS gambit could not be equipped.");
+
+        AegisTalkback talkback = aegis.CreateTalkback(
+            aegis.Evaluate(new AegisTacticalContext(
+                0.20f, 0.60f, 8.0f, true, false)));
+        Assert(talkback.Category == "fusion" &&
+               talkback.GambitId == "aegis:defend_pilot",
+            "AEGIS fusion talkback or tactical evaluation is incorrect.");
+    }
+
+    private static void TestLootSetContracts()
+    {
+        var profile = new Sinerys.Core.Persistence.PlayerProfileSaveData();
+        var loot = new LootSetSystem(profile);
+        loot.Add(new LootDrop("mirror_core", "core", 1, 1));
+        Assert(loot.Inventory.Count == 1 && loot.Inventory["mirror_core"] == 1,
+            "Loot drop was not added.");
+
+        SetBonus[] mirrorBonuses = LootSetSystem.GetSetBonuses("mirror_guard");
+        Assert(mirrorBonuses.Length == 2 &&
+               mirrorBonuses[0].RequiredPieces == 2 &&
+               mirrorBonuses[1].RequiredPieces == 4,
+            "Mirror Guard set bonuses are incomplete.");
+        Assert(loot.TryCraft("mirror_guard_plate",
+                   new Dictionary<string, int> { ["mirror_core"] = 1 }),
+            "Loot crafting rule rejected valid costs.");
     }
 
     private PvPvEMatchDirector CreateMatchDirector(

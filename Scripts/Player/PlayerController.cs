@@ -174,6 +174,21 @@ public partial class PlayerController :
     public StringName CrouchAction { get; set; } = "crouch";
 
     [Export]
+    public StringName ReloadAction { get; set; } = "reload";
+
+    [Export]
+    public StringName MeleeAction { get; set; } = "melee";
+
+    [Export]
+    public StringName LockOnAction { get; set; } = "lock_aim";
+
+    [Export(PropertyHint.Range, "0.5,5.0,0.1")]
+    public float MeleeRange { get; set; } = 2.2f;
+
+    [Export(PropertyHint.Range, "1.0,500.0,1.0")]
+    public float MeleeDamage { get; set; } = 30.0f;
+
+    [Export]
     public NodePath TacticalCameraPath { get; set; } = new("TacticalCamera3D");
 
     [Export]
@@ -278,6 +293,8 @@ public partial class PlayerController :
     private TacticalLidarScanner? _tacticalLidar;
     private float _baseTacticalLidarScanRange = 30.0f;
     private bool _tacticalLidarActive;
+    private bool _lockOnActive;
+    private Node3D? _lockOnTarget;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -298,6 +315,8 @@ public partial class PlayerController :
     public float MentalStability => _mentalStability;
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
     public bool TacticalLidarActive => _tacticalLidarActive;
+    public bool LockOnActive => _lockOnActive;
+    public Node3D? LockOnTarget => _lockOnTarget;
     public int CurrentMedkits =>
         GetStoredShopItemCount(SmallMedkitItemId) + GetStoredShopItemCount(LargeMedkitItemId);
     public int CurrentArmorPatches => GetStoredShopItemCount(ArmorPatchItemId);
@@ -1228,6 +1247,66 @@ public partial class PlayerController :
         return true;
     }
 
+    public bool TryMelee()
+    {
+        if (_isDead || _camera is null)
+            return false;
+
+        PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
+            _camera.GlobalPosition,
+            _camera.GlobalPosition + (-_camera.GlobalBasis.Z * MeleeRange));
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        Godot.Collections.Dictionary hit =
+            GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (!hit.TryGetValue("collider", out Variant colliderVariant) ||
+            colliderVariant.AsGodotObject() is not Node collider)
+            return false;
+
+        Node? target = collider;
+        while (target is not null)
+        {
+            if (target is IDamageReceiver receiver)
+            {
+                receiver.ApplyDamage(MeleeDamage);
+                return true;
+            }
+            target = target.GetParent();
+        }
+        return false;
+    }
+
+    public bool ToggleLockOn()
+    {
+        if (_lockOnActive)
+        {
+            _lockOnActive = false;
+            _lockOnTarget = null;
+            return false;
+        }
+
+        Node3D? nearest = null;
+        float nearestDistanceSquared = float.PositiveInfinity;
+        foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+        {
+            if (node is not Node3D enemy ||
+                !GodotObject.IsInstanceValid(enemy) ||
+                !enemy.IsInsideTree())
+                continue;
+            float distanceSquared = GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
+            if (distanceSquared < nearestDistanceSquared)
+            {
+                nearestDistanceSquared = distanceSquared;
+                nearest = enemy;
+            }
+        }
+
+        if (nearest is null)
+            return false;
+        _lockOnTarget = nearest;
+        _lockOnActive = true;
+        return true;
+    }
+
     public void ApplySymbiosisProfile(float height, float scale)
     {
         if (!float.IsFinite(height) || height <= 0.0f ||
@@ -1251,6 +1330,30 @@ public partial class PlayerController :
             HarpoonAction,
             HarpoonModeAction,
             ParryAction);
+
+        if (@event.IsActionPressed(ReloadAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            _weapon?.TryReload();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed(MeleeAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            TryMelee();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed(LockOnAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            ToggleLockOn();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
 
         if (@event.IsActionPressed(AegisSyncAction) &&
             @event is not InputEventKey { Echo: true })

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Convergence.Progression;
 using Sinerys.Vision.Core.Resilience;
 using IOFile = System.IO.File;
 using IOFileMode = System.IO.FileMode;
@@ -278,11 +279,37 @@ public partial class SaveManager : Node
 			MissionScores = new Dictionary<string, int>(source.MissionScores),
 			TotalCurrency = source.TotalCurrency,
 			PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory),
+			PlayerProfile = source.PlayerProfile.Clone(),
+			ModeMilestones = CloneModeMilestones(source.ModeMilestones),
+			ModeProgress = null,
+			WorldEvent = source.WorldEvent.Clone(),
+			AegisLoadout = source.AegisLoadout.Clone(),
 			MasterVolume = source.MasterVolume,
 			MantisVisionEnabled = source.MantisVisionEnabled,
 			ReduceMotion = source.ReduceMotion,
 			HapticFeedback = source.HapticFeedback
 		};
+	}
+
+	private static Dictionary<string, ModeMilestoneSaveData> CloneModeMilestones(
+		Dictionary<string, ModeMilestoneSaveData>? source)
+	{
+		Dictionary<string, ModeMilestoneSaveData> clone = new(StringComparer.Ordinal);
+		if (source is null)
+			return clone;
+		foreach ((string key, ModeMilestoneSaveData value) in source)
+		{
+			if (value is null)
+				continue;
+			clone[key] = new ModeMilestoneSaveData
+			{
+				HighestWave = value.HighestWave,
+				CompletedCampaignMissions = value.CompletedCampaignMissions,
+				WorldEventsCompleted = value.WorldEventsCompleted,
+				BestArenaScore = value.BestArenaScore
+			};
+		}
+		return clone;
 	}
 
 	private static bool IsValidData(GameSaveData data, out string reason)
@@ -294,6 +321,10 @@ public partial class SaveManager : Node
 			data.UnlockedBiomes is null ||
 			data.MissionScores is null ||
 			data.PowerUpsInventory is null ||
+			data.PlayerProfile is null ||
+			data.ModeMilestones is null ||
+			data.WorldEvent is null ||
+			data.AegisLoadout is null ||
 			!float.IsFinite(data.MasterVolume) || data.MasterVolume < 0.0f || data.MasterVolume > 1.0f ||
 			data.CompletedMissions < 0 || data.TotalCurrency < 0)
 		{
