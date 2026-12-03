@@ -238,6 +238,7 @@ public partial class HordeModeController : Node3D
         _lootAndScoring.InitializeSynapse();
         _lootAndScoring.ScoreChanged += OnScoreChanged;
         WaveStarted += OnWaveStarted;
+        WaveProgress += OnWaveProgress;
         _mutatorManager = new HordeMutatorManager { Name = "HordeMutatorManager" };
         AddChild(_mutatorManager);
         _mutatorManager.RollMutator();
@@ -460,6 +461,7 @@ public partial class HordeModeController : Node3D
             EventBus.Instance.EmitHordeBossSpawned(CurrentWave, bossId);
         }
         UnlockMutagensForWave(CurrentWave);
+        UpdateHordeHud();
         SpawnWithinBudget();
         return true;
     }
@@ -1319,6 +1321,11 @@ public partial class HordeModeController : Node3D
 
         player.SetDirectorVisualJitter(jitter);
         _appliedDirectorVisualJitter = jitter;
+    }
+
+    private void OnWaveProgress(int wave, int spawned, int total, int active)
+    {
+        UpdateHordeHud();
     }
 
     private async void OnWaveStarted(int wave, int enemyCount, int difficulty)

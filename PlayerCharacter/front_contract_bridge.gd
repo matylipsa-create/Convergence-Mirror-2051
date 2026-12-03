@@ -49,7 +49,6 @@ var _feedback_base_roll: float = 0.0
 
 func _ready() -> void:
 	_scene_tree = get_tree()
-	_scene_tree.node_added.connect(_on_node_added)
 	var existing_aegis: Array[Node] = _scene_tree.get_nodes_in_group("Aegis")
 	for aegis: Node in existing_aegis:
 		_bind_aegis(aegis)
@@ -88,8 +87,6 @@ func _ready() -> void:
 		_symbiosis.FormChanged.connect(_on_form_changed)
 
 func _exit_tree() -> void:
-	if _scene_tree != null and _scene_tree.node_added.is_connected(_on_node_added):
-		_scene_tree.node_added.disconnect(_on_node_added)
 	if _event_bus != null:
 		if _event_bus.AegisTalkbackChanged.is_connected(_on_aegis_talkback):
 			_event_bus.AegisTalkbackChanged.disconnect(_on_aegis_talkback)
@@ -136,12 +133,6 @@ func _input(event: InputEvent) -> void:
 		_apply_aegis_camera_mode(true)
 		get_viewport().set_input_as_handled()
 
-func _on_node_added(node: Node) -> void:
-	if not node.is_in_group("Aegis"):
-		return
-	if _bind_aegis(node):
-		aegis_presence_changed.emit(true)
-
 func _bind_aegis(aegis: Node) -> bool:
 	if _aegis_controllers.has(aegis):
 		return true
@@ -172,6 +163,7 @@ func _on_aegis_fusion_changed(active: bool, aegis: Node) -> void:
 		if _active_aegis != null:
 			_restore_active_aegis()
 		_active_aegis = aegis
+		_bind_aegis(aegis)
 		_aegis_camera = aegis.get_node_or_null("AegisCamera") as Camera3D
 		if _aegis_camera == null:
 			push_error("FrontContractBridge: AegisCamera no disponible durante la fusion.")
