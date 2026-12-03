@@ -19,7 +19,12 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly List<MeshInstance3D> _generatedParts = new();
     private bool _initialized;
     private float _initAccumulator;
-    private ShaderMaterial? _baseMaterialCache;
+    private ShapeCatalog? _shapeCatalog;
+    private ArtDirectionPalette? _artPalette;
+    private PlayerProgressData? _progress;
+    private string? _selectedColorKey;
+    private ShaderMaterial? _baseMaterial;
+    private int _partIndex;
     private bool _isWatchingVisibility;
     private Node3D? _visibilitySource;
 
@@ -52,103 +57,135 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public override void _Process(double delta)
     {
-        if (!_initialized)
+        if (_initialized)
+            return;
+
+        _initAccumulator += (float)delta;
+        if (_initAccumulator < 0.1f) return; // Process in small chunks
+
+        // Load catalog/palette/save data/base material once (cheap JSON + resource load).
+        if (_shapeCatalog is null)
+            LoadAssemblyData();
+
+        if (_shapeCatalog is null || _artPalette is null || _artPalette.Palette is null ||
+            _progress is null || _selectedColorKey is null || _baseMaterial is null)
+            return; // Not ready yet.
+
+        ShapeCatalog catalog = _shapeCatalog;
+        ArtDirectionPalette palette = _artPalette;
+        Dictionary<string, string?> paletteMap = palette.Palette;
+        PlayerProgressData progress = _progress;
+        string selectedColorKey = _selectedColorKey;
+        ShaderMaterial baseMaterial = _baseMaterial;
+        if (catalog.ChassisParts is null)
+            throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
+
+        int createdThisFrame = 0;
+        const int MAX_PER_FRAME = 5;
+
+        while (_partIndex < catalog.ChassisParts.Count && createdThisFrame < MAX_PER_FRAME)
         {
-            _initAccumulator += (float)delta;
-            if (_initAccumulator < 0.1f) return; // Process in small chunks
+            ChassisPart? part = catalog.ChassisParts[_partIndex];
+            if (part is null)
+                throw new InvalidDataException("Chassis part entries cannot be null.");
 
-            // Gradual initialization to avoid frame spikes (~650ms on Boost60 re-entry)
-            // Phase 1: Load JSON catalogs
-            ShapeCatalog catalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
-            ArtDirectionPalette palette = ReadJson<ArtDirectionPalette>(PalettePath);
-            if (catalog.ChassisParts is null || catalog.ChassisParts.Count == 0)
-                throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
-            if (palette.Palette is null)
-                throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
+            string partId = part.Id ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(partId))
+                throw new InvalidDataException($"Chassis part '{partId}' has an invalid id.");
 
-            // Phase 2: Get save/player data
-            SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager");
-            PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore");
-            if (saveManager is null || progressStore is null)
+            string colorKey = part.PaletteColor ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(colorKey) ||
+                !paletteMap.TryGetValue(colorKey, out string? colorHex) ||
+                string.IsNullOrWhiteSpace(colorHex))
             {
-                _initialized = true;
-                return;
-            }
-            PlayerProgressData progress = progressStore.CurrentProgress;
-            progress.Validate();
-            string selectedColorKey = saveManager.CurrentData.AegisColor;
-
-            // Phase 3: Use cached material or load once
-            ShaderMaterial? baseMaterial = _baseMaterialCache;
-            if (baseMaterial is null)
-            {
-                baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath);
-                _baseMaterialCache = baseMaterial;
+                throw new InvalidDataException(
+                    $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
             }
 
-            // Phase 4: Create mesh instances gradually (max 5 per frame)
-            var partIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            int createdThisFrame = 0;
-            const int MAX_PER_FRAME = 5;
-
-            foreach (ChassisPart? part in catalog.ChassisParts)
+            bool usesAegisPaint =
+                string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
+            string materialColorKey = usesAegisPaint ? selectedColorKey : colorKey;
+            if (!paletteMap.TryGetValue(materialColorKey, out string? materialColorHex) ||
+                string.IsNullOrWhiteSpace(materialColorHex))
             {
-                if (createdThisFrame >= MAX_PER_FRAME) break;
-                if (part is null)
-                    throw new InvalidDataException("Chassis part entries cannot be null.");
-
-                // Skip this part if material unavailable
-                if (_baseMaterialCache is null && GD.Load<ShaderMaterial>(BaseMaterialPath) is null)
-                    continue;
-
-                string partId = part.Id ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(partId) || !partIds.Add(partId))
-                    throw new InvalidDataException("Chassis part IDs must be non-empty and unique.");
-
-                string colorKey = part.PaletteColor ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(colorKey) ||
-                    !palette.Palette.TryGetValue(colorKey, out string? colorHex) ||
-                    string.IsNullOrWhiteSpace(colorHex))
-                {
-                    throw new InvalidDataException(
-                        $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
-                }
-
-                bool usesAegisPaint =
-                    string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
-                string materialColorKey = usesAegisPaint
-                    ? selectedColorKey
-                    : colorKey;
-                if (!palette.Palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
-                    string.IsNullOrWhiteSpace(materialColorHex))
-                {
-                    throw new InvalidDataException(
-                        $"Chassis part '{partId}' resolves to unknown palette color '{materialColorKey}'.");
-                }
-
-                Mesh mesh = CreateMesh(part, partId);
-                var meshInstance = new MeshInstance3D
-                {
-                    Name = partId,
-                    Mesh = mesh,
-                    Position = ReadPosition(part, partId)
-                };
-                meshInstance.MaterialOverride = GetMaterial(baseMaterial!, materialColorKey, materialColorHex);
-                AddChild(meshInstance);
-                _generatedParts.Add(meshInstance);
-                createdThisFrame++;
-                _initAccumulator = 0.0f; // Reset accumulator after each chunk
-                if (_generatedParts.Count >= catalog.ChassisParts.Count) break;
-                return; // Yield to next frame
+                throw new InvalidDataException(
+                    $"Chassis part '{partId}' resolves to unknown palette color '{materialColorKey}'.");
             }
 
-            // Finished this pass
+            Mesh mesh = CreateMesh(part, partId);
+            var meshInstance = new MeshInstance3D
+            {
+                Name = partId,
+                Mesh = mesh,
+                Position = ReadPosition(part, partId)
+            };
+            meshInstance.MaterialOverride = GetMaterial(baseMaterial, materialColorKey, materialColorHex);
+            AddChild(meshInstance);
+            _generatedParts.Add(meshInstance);
+            _partIndex++;
+            createdThisFrame++;
+        }
+
+        if (_partIndex >= catalog.ChassisParts.Count)
+        {
+            AddLoadoutVisuals(progress, baseMaterial, paletteMap, selectedColorKey);
             _initialized = true;
             IsActive = false;
             GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
         }
+
+        _initAccumulator = 0.0f; // Reset accumulator after each chunk
     }
+
+    /// <summary>
+    /// Loads the JSON catalogs, save/player data and base material once.
+    /// Cheap relative to mesh creation; safe to call from _Process.
+    /// </summary>
+    private void LoadAssemblyData()
+    {
+        ShapeCatalog catalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
+        ArtDirectionPalette palette = ReadJson<ArtDirectionPalette>(PalettePath);
+        if (catalog.ChassisParts is null || catalog.ChassisParts.Count == 0)
+            throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
+        if (palette.Palette is null)
+            throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
+
+        var seenPartIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ChassisPart? part in catalog.ChassisParts)
+        {
+            if (part is null)
+                throw new InvalidDataException("Chassis part entries cannot be null.");
+            string partId = part.Id ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(partId) || !seenPartIds.Add(partId))
+                throw new InvalidDataException($"Chassis part '{partId}' has an invalid or duplicated id.");
+        }
+
+        SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
+            ?? throw new InvalidOperationException("AEGIS assembly requires the SaveManager autoload.");
+        PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
+            ?? throw new InvalidOperationException("AEGIS assembly requires the PlayerProgressStore autoload.");
+        PlayerProgressData progress = progressStore.CurrentProgress;
+        progress.Validate();
+        string selectedColorKey = saveManager.CurrentData.AegisColor;
+        if (!palette.Palette.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
+            string.IsNullOrWhiteSpace(selectedColorHex))
+        {
+            throw new InvalidDataException(
+                $"Saved AEGIS color '{selectedColorKey}' is not defined in palette '{PalettePath}'.");
+        }
+
+        ShaderMaterial baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath)
+            ?? throw new InvalidDataException($"Could not load AEGIS base material '{BaseMaterialPath}'.");
+
+        _shapeCatalog = catalog;
+        _artPalette = palette;
+        _progress = progress;
+        _selectedColorKey = selectedColorKey;
+        _baseMaterial = baseMaterial;
+        _partIndex = 0;
+    }
+
     public override void _ExitTree()
     {
         StopWatchingVisibility();
@@ -185,81 +222,8 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public void InitializeSynapse()
     {
-        if (_initialized)
-            return;
-
-        ShapeCatalog catalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
-        ArtDirectionPalette palette = ReadJson<ArtDirectionPalette>(PalettePath);
-        if (catalog.ChassisParts is null || catalog.ChassisParts.Count == 0)
-            throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
-        if (palette.Palette is null)
-            throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
-
-        SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
-            ?? throw new InvalidOperationException("AEGIS assembly requires the SaveManager autoload.");
-        PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
-            ?? throw new InvalidOperationException("AEGIS assembly requires the PlayerProgressStore autoload.");
-        PlayerProgressData progress = progressStore.CurrentProgress;
-        progress.Validate();
-        string selectedColorKey = saveManager.CurrentData.AegisColor;
-        if (!palette.Palette.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
-            string.IsNullOrWhiteSpace(selectedColorHex))
-        {
-            throw new InvalidDataException(
-                $"Saved AEGIS color '{selectedColorKey}' is not defined in palette '{PalettePath}'.");
-        }
-
-        ShaderMaterial baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath)
-            ?? throw new InvalidDataException($"Could not load AEGIS base material '{BaseMaterialPath}'.");
-
-        var partIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (ChassisPart? part in catalog.ChassisParts)
-        {
-            if (part is null)
-                throw new InvalidDataException("Chassis part entries cannot be null.");
-
-            string partId = part.Id ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(partId) || !partIds.Add(partId))
-                throw new InvalidDataException("Chassis part IDs must be non-empty and unique.");
-
-            string colorKey = part.PaletteColor ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(colorKey) ||
-                !palette.Palette.TryGetValue(colorKey, out string? colorHex) ||
-                string.IsNullOrWhiteSpace(colorHex))
-            {
-                throw new InvalidDataException(
-                    $"Chassis part '{partId}' references unknown palette color '{colorKey}'.");
-            }
-
-            bool usesAegisPaint =
-                string.Equals(colorKey, "metal", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(colorKey, "steel_blue", StringComparison.OrdinalIgnoreCase);
-            string materialColorKey = usesAegisPaint
-                ? selectedColorKey
-                : colorKey;
-            if (!palette.Palette.TryGetValue(materialColorKey, out string? materialColorHex) ||
-                string.IsNullOrWhiteSpace(materialColorHex))
-            {
-                throw new InvalidDataException(
-                    $"Chassis part '{partId}' resolves to unknown palette color '{materialColorKey}'.");
-            }
-
-            Mesh mesh = CreateMesh(part, partId);
-            var meshInstance = new MeshInstance3D
-            {
-                Name = partId,
-                Mesh = mesh,
-                Position = ReadPosition(part, partId)
-            };
-            meshInstance.MaterialOverride = GetMaterial(baseMaterial!, materialColorKey, materialColorHex);
-            AddChild(meshInstance);
-            _generatedParts.Add(meshInstance);
-        }
-
-        AddLoadoutVisuals(progress, baseMaterial, palette.Palette, selectedColorKey);
-        _initialized = true;
-        IsActive = false;
-        GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
+        // Assembly creation is driven incrementally by _Process (Boost60 pacing).
+        // Registration with the orchestrator must not block this frame.
     }
 
     public void SynapseProcess(double delta, GlobalTelemetry telemetry)
@@ -277,6 +241,12 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         _generatedParts.Clear();
         _materials.Clear();
         _initialized = false;
+        _shapeCatalog = null;
+        _artPalette = null;
+        _progress = null;
+        _selectedColorKey = null;
+        _baseMaterial = null;
+        _partIndex = 0;
     }
 
     public void RefreshAssembly()

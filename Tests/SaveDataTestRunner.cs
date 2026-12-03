@@ -335,6 +335,10 @@ public partial class SaveDataTestRunner : Node
 			Assert(shop.CatalogItemCount == 6, "Shop UI did not load all catalog items.");
 
 			AddChild(binder);
+			for (int frame = 0; frame < 30 && binder.GetNodeOrNull<MeshInstance3D>("torso") == null; frame++)
+			{
+				await YieldOneFrame();
+			}
 			ShaderMaterial torsoMaterial = binder.GetNode<MeshInstance3D>("torso").MaterialOverride
 				as ShaderMaterial
 				?? throw new InvalidOperationException("AEGIS torso material was not created.");
