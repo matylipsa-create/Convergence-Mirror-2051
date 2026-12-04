@@ -55,7 +55,7 @@ public partial class PlayerController :
     private const float ArmorPatchDamageMultiplier = 0.75f;
     private const float ArmorPatchDurationSeconds = 10.0f;
     private const float IronSkinArmorPatchDurationSeconds = 15.0f;
-    private const float AegisSyncDoubleTapWindowSeconds = 0.2f;
+    private const float AegisSyncDoubleTapWindowSeconds = 0.3f;
     private const float NoPendingAegisSyncTap = -1.0f;
     public const int MaxMedkits = 3;
     public const int MaxArmorPatches = 2;
