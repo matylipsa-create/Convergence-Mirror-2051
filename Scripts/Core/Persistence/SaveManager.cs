@@ -46,6 +46,7 @@ public partial class SaveManager : Node
 	private readonly CircuitBreaker _storageCircuitBreaker = new("save-storage");
 
 	public GameSaveData CurrentData { get; private set; } = new();
+	public bool WasLastLoadRecoveredFromBackup { get; private set; }
 
 	public override async void _Ready()
 	{
@@ -120,6 +121,7 @@ public partial class SaveManager : Node
 
 	public async Task<bool> LoadGameAsync(int slot = 1)
 	{
+		WasLastLoadRecoveredFromBackup = false;
 		if (!IsValidSlot(slot))
 		{
 			CurrentData = new GameSaveData();
@@ -133,13 +135,19 @@ public partial class SaveManager : Node
 			string savePath = GetSavePath(slot);
 			if (!FileAccess.FileExists(savePath))
 			{
+				if (TryRecoverBackup(slot, out string recoveryError))
+					return true;
+
 				CurrentData = new GameSaveData();
-				return FailLoad(slot, "slot_empty");
+				return FailLoad(slot, $"slot_empty;backup_recovery_failed:{recoveryError}");
 			}
 
 			if (!TryReadText(savePath, out string json, out string readError))
 			{
-				return FailLoad(slot, readError);
+				if (TryRecoverBackup(slot, out string recoveryError))
+					return true;
+
+				return FailLoad(slot, $"{readError};backup_recovery_failed:{recoveryError}");
 			}
 
 			GameSaveData? loaded;
@@ -149,26 +157,44 @@ public partial class SaveManager : Node
 			}
 			catch (JsonException exception)
 			{
-				return FailCorruptLoad(slot, $"json_malformed:{exception.Message}");
+				if (TryRecoverBackup(slot, out string recoveryErrorMalformed))
+					return true;
+
+				return FailCorruptLoad(
+					slot,
+					$"json_malformed:{exception.Message};backup_recovery_failed:{recoveryErrorMalformed}");
 			}
 
 			if (loaded is null)
 			{
-				return FailCorruptLoad(slot, "null_data");
+				if (TryRecoverBackup(slot, out string recoveryErrorNull))
+					return true;
+
+				return FailCorruptLoad(
+					slot,
+					$"null_data;backup_recovery_failed:{recoveryErrorNull}");
 			}
 
 			if (!IsValidData(loaded, out string validationError) || !SaveChecksum.Verify(loaded))
 			{
+				if (TryRecoverBackup(slot, out string recoveryErrorValidation))
+					return true;
+
 				return FailCorruptLoad(slot, string.IsNullOrEmpty(validationError)
-					? "checksum_mismatch"
-					: validationError);
+					? $"checksum_mismatch;backup_recovery_failed:{recoveryErrorValidation}"
+					: $"{validationError};backup_recovery_failed:{recoveryErrorValidation}");
 			}
 
 			if (!SaveSchema.IsCompatible(loaded.SchemaVersion))
 			{
 				if (!SaveSchema.TryMigrate(loaded, out loaded))
 				{
-					return FailCorruptLoad(slot, "no_migration");
+					if (TryRecoverBackup(slot, out string recoveryErrorMigration))
+						return true;
+
+					return FailCorruptLoad(
+						slot,
+						$"no_migration;backup_recovery_failed:{recoveryErrorMigration}");
 				}
 
 				loaded.SchemaVersion = SaveSchema.Current;
@@ -334,6 +360,12 @@ public partial class SaveManager : Node
 
 		reason = string.Empty;
 		return true;
+	}
+
+	public static bool TryValidateData(GameSaveData data, out string reason)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+		return IsValidData(data, out reason);
 	}
 
 	private bool TryWriteAtomically(string savePath, string json, out string reason)
@@ -587,5 +619,66 @@ public partial class SaveManager : Node
 
 		reason = "backup_name_exhausted";
 		return false;
+	}
+
+	private bool TryRecoverBackup(int slot, out string reason)
+	{
+		string savePath = GetSavePath(slot);
+		string backupPath = $"{savePath}.bak";
+		if (!FileAccess.FileExists(backupPath))
+		{
+			reason = "backup_not_found";
+			return false;
+		}
+		if (!TryReadText(backupPath, out string backupJson, out reason))
+			return false;
+
+		GameSaveData? recovered;
+		try
+		{
+			recovered = JsonSerializer.Deserialize<GameSaveData>(backupJson, JsonOptions);
+		}
+		catch (JsonException)
+		{
+			reason = "backup_json_malformed";
+			return false;
+		}
+
+		if (recovered is null)
+		{
+			reason = "backup_null_data";
+			return false;
+		}
+		if (!IsValidData(recovered, out reason))
+			return false;
+		if (!SaveChecksum.Verify(recovered))
+		{
+			reason = "backup_checksum_mismatch";
+			return false;
+		}
+		if (!SaveSchema.IsCompatible(recovered.SchemaVersion))
+		{
+			if (!SaveSchema.TryMigrate(recovered, out recovered))
+			{
+				reason = "backup_no_migration";
+				return false;
+			}
+
+			recovered.SchemaVersion = SaveSchema.Current;
+			recovered.Checksum = SaveChecksum.Compute(recovered);
+		}
+
+		if (FileAccess.FileExists(savePath) && !TryBackupCorruptFile(slot, out string archiveError))
+		{
+			reason = $"corrupt_primary_archive_failed:{archiveError}";
+			return false;
+		}
+		if (!TryWriteAtomically(savePath, JsonSerializer.Serialize(recovered, JsonOptions), out reason))
+			return false;
+
+		CurrentData = recovered;
+		WasLastLoadRecoveredFromBackup = true;
+		EmitSignal(SignalName.GameLoaded, slot);
+		return true;
 	}
 }

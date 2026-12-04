@@ -15,6 +15,8 @@ public partial class AIOrchestrator : Node
     public GameStateMachine? StateMachine { get; private set; }
     public CombatPatternBinder? CombatPatterns { get; private set; }
     public ArtbinderSynapseAgent? Artbinder { get; private set; }
+    public JsonSynapseAgent? JsonPersistence { get; private set; }
+    public RestProtocolAgent? RestProtocol { get; private set; }
 
     public override void _EnterTree()
     {
@@ -36,6 +38,7 @@ public partial class AIOrchestrator : Node
         RegisterAgent(CombatPatterns);
 
         var jsonAgent = new JsonSynapseAgent { Name = "JsonSynapseAgent" };
+        JsonPersistence = jsonAgent;
         AddChild(jsonAgent);
         RegisterAgent(jsonAgent);
 
@@ -58,6 +61,7 @@ public partial class AIOrchestrator : Node
         RegisterAgent(voiceBinder);
 
         var restAgent = new RestProtocolAgent { Name = "RestProtocolAgent" };
+        RestProtocol = restAgent;
         AddChild(restAgent);
         RegisterAgent(restAgent);
 
@@ -154,6 +158,8 @@ public partial class AIOrchestrator : Node
 
         _agents.Clear();
         CombatPatterns = null;
+        JsonPersistence = null;
+        RestProtocol = null;
         if (Instance == this)
         {
             Instance = null;

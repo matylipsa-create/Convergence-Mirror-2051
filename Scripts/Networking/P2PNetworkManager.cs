@@ -13,6 +13,8 @@ public partial class P2PNetworkManager : Node
 	// TODO before online launch: add matchmaking/NAT traversal and validate disconnect recovery with production sessions.
 	private const int SnapshotIntervalMs = 50;
 	private const int MaximumCampaignStateBytes = 64 * 1024;
+	private const int MaximumProtocolMessageBytes = 64 * 1024;
+	private const float MinimumProtocolMessageIntervalSeconds = 0.1f;
 	private const float MaximumValidatedSpeed = 60.0f;
 	private const float PositionTolerance = 3.0f;
 	public const int HostMaximumClients = 16;
@@ -40,6 +42,9 @@ public partial class P2PNetworkManager : Node
 	public delegate void ModeEventReceivedEventHandler(string payloadJson);
 
 	[Signal]
+	public delegate void ProtocolMessageReceivedEventHandler(string payloadJson, long senderPeerId);
+
+	[Signal]
 	public delegate void AuthoritativeHitEventHandler(long shooterPeerId, Vector3 hitPosition);
 
 	[Export]
@@ -59,8 +64,10 @@ public partial class P2PNetworkManager : Node
 	private float _snapshotTimer;
 	private uint _localSequence;
 	private bool _localAuthorityAssigned;
+	private bool _connectedToServer;
 	private readonly Dictionary<long, RemotePlayerAvatar> _remotePlayers = new();
 	private readonly Dictionary<long, float> _lastShotGameTimes = new();
+	private readonly Dictionary<long, float> _lastProtocolMessageTimes = new();
 	private readonly RpcRejectionTracker _rejectionTracker = new();
 	private readonly CircuitBreaker _rpcCircuitBreaker = new("p2p-rpc-send");
 	private bool _rpcCircuitOpenReported;
@@ -68,6 +75,8 @@ public partial class P2PNetworkManager : Node
 	public static P2PNetworkManager? Instance => _instance;
 	public bool IsHost => IsNetworkActive && Multiplayer.IsServer();
 	public bool IsNetworkActive => Multiplayer.MultiplayerPeer is ENetMultiplayerPeer;
+	public bool IsProtocolTransportReady => IsNetworkActive &&
+		(IsHost ? Multiplayer.GetPeers().Length > 0 : _connectedToServer);
 
 	public override void _EnterTree()
 	{
@@ -109,6 +118,7 @@ public partial class P2PNetworkManager : Node
 		LastAcceptedGameTimes.Clear();
 		LastSequences.Clear();
 		_lastShotGameTimes.Clear();
+		_lastProtocolMessageTimes.Clear();
 		_rejectionTracker.Clear();
 		_remotePlayers.Clear();
 		_localAuthorityAssigned = false;
@@ -439,6 +449,7 @@ public partial class P2PNetworkManager : Node
 		LastAcceptedGameTimes.Remove(peerId);
 		LastSequences.Remove(peerId);
 		_lastShotGameTimes.Remove(peerId);
+		_lastProtocolMessageTimes.Remove(peerId);
 		_rejectionTracker.RemovePeer(peerId);
 		if (_remotePlayers.Remove(peerId, out RemotePlayerAvatar? avatar) &&
 			GodotObject.IsInstanceValid(avatar))
@@ -451,11 +462,13 @@ public partial class P2PNetworkManager : Node
 
 	private void OnConnectedToServer()
 	{
+		_connectedToServer = true;
 		EmitSignal(SignalName.ConnectionStateChanged, true);
 	}
 
 	private void OnConnectionFailed()
 	{
+		_connectedToServer = false;
 		EmitSignal(SignalName.ConnectionStateChanged, false);
 		EmitSignal(SignalName.NetworkError, "Connection to the host failed.");
 		CloseAndClearNetworkState();
@@ -464,6 +477,7 @@ public partial class P2PNetworkManager : Node
 
 	private void OnServerDisconnected()
 	{
+		_connectedToServer = false;
 		EmitSignal(SignalName.ConnectionStateChanged, false);
 		EmitSignal(SignalName.NetworkError, "Disconnected from the host.");
 		CloseAndClearNetworkState();
@@ -488,6 +502,7 @@ public partial class P2PNetworkManager : Node
 		}
 
 		_enetPeer = null;
+		_connectedToServer = false;
 		_localAuthorityAssigned = false;
 		_snapshotTimer = 0.0f;
 		_localSequence = 0;
@@ -495,6 +510,7 @@ public partial class P2PNetworkManager : Node
 		LastAcceptedGameTimes.Clear();
 		LastSequences.Clear();
 		_lastShotGameTimes.Clear();
+		_lastProtocolMessageTimes.Clear();
 		_rejectionTracker.Clear();
 		ClearRemotePlayers();
 	}
@@ -557,6 +573,153 @@ public partial class P2PNetworkManager : Node
 		return TrySendRpc(
 			() => Rpc(MethodName.ReceiveModeEventRpc, payloadJson),
 			"mode event") ? Error.Ok : Error.Failed;
+	}
+
+	public Error SendProtocolMessageJson(string payloadJson)
+	{
+		if (!IsValidProtocolMessageJson(payloadJson))
+			return Error.InvalidData;
+		if (!IsProtocolTransportReady)
+			return Error.Unavailable;
+
+		if (IsHost)
+			return BroadcastProtocolMessageJson(payloadJson);
+
+		return TrySendRpc(
+			() => RpcId(
+				1,
+				MethodName.SubmitProtocolMessageRpc,
+				payloadJson),
+			"protocol message submission")
+			? Error.Ok
+			: Error.Failed;
+	}
+
+	public Error BroadcastProtocolMessageJson(string payloadJson)
+	{
+		if (!IsHost)
+			return Error.Unauthorized;
+		if (!IsProtocolTransportReady)
+			return Error.Unavailable;
+		if (!IsValidProtocolMessageJson(payloadJson))
+			return Error.InvalidData;
+
+		long senderPeerId = Multiplayer.GetUniqueId();
+		if (!TrySendRpc(
+			() => Rpc(
+				MethodName.ReceiveProtocolMessageRpc,
+				senderPeerId,
+				payloadJson),
+			"protocol message broadcast"))
+		{
+			return Error.Failed;
+		}
+
+		EmitSignal(SignalName.ProtocolMessageReceived, payloadJson, senderPeerId);
+		return Error.Ok;
+	}
+
+	public static bool IsValidProtocolMessageJson(string? payloadJson)
+	{
+		if (string.IsNullOrWhiteSpace(payloadJson) ||
+			System.Text.Encoding.UTF8.GetByteCount(payloadJson) > MaximumProtocolMessageBytes)
+		{
+			return false;
+		}
+
+		try
+		{
+			using System.Text.Json.JsonDocument document =
+				System.Text.Json.JsonDocument.Parse(
+					payloadJson,
+					new System.Text.Json.JsonDocumentOptions { MaxDepth = 16 });
+			System.Text.Json.JsonElement root = document.RootElement;
+			if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+				!root.TryGetProperty("protocol", out System.Text.Json.JsonElement protocol) ||
+				protocol.ValueKind != System.Text.Json.JsonValueKind.String ||
+				string.IsNullOrWhiteSpace(protocol.GetString()) ||
+				!root.TryGetProperty("messages", out System.Text.Json.JsonElement messages) ||
+				messages.ValueKind != System.Text.Json.JsonValueKind.Array ||
+				messages.GetArrayLength() is < 1 or > 4)
+			{
+				return false;
+			}
+
+			foreach (System.Text.Json.JsonElement message in messages.EnumerateArray())
+			{
+				if (message.ValueKind != System.Text.Json.JsonValueKind.Object)
+					return false;
+			}
+
+			return true;
+		}
+		catch (System.Text.Json.JsonException)
+		{
+			return false;
+		}
+	}
+
+	[Rpc(
+		MultiplayerApi.RpcMode.AnyPeer,
+		CallLocal = false,
+		TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+	private void SubmitProtocolMessageRpc(string payloadJson)
+	{
+		if (!Multiplayer.IsServer())
+			return;
+
+		long senderPeerId = Multiplayer.GetRemoteSenderId();
+		if (senderPeerId <= 1)
+			return;
+		if (!IsValidProtocolMessageJson(payloadJson))
+		{
+			RegisterRejectedRpc(senderPeerId);
+			return;
+		}
+		if (!TryAcceptProtocolMessage(senderPeerId))
+		{
+			RegisterRejectedRpc(senderPeerId);
+			return;
+		}
+
+		if (TrySendRpc(
+			() => Rpc(
+				MethodName.ReceiveProtocolMessageRpc,
+				senderPeerId,
+				payloadJson),
+			"protocol message relay"))
+		{
+			EmitSignal(SignalName.ProtocolMessageReceived, payloadJson, senderPeerId);
+		}
+	}
+
+	private bool TryAcceptProtocolMessage(long senderPeerId)
+	{
+		float now = GetGameTimeSeconds();
+		if (_lastProtocolMessageTimes.TryGetValue(senderPeerId, out float previousTime) &&
+			now >= previousTime &&
+			now - previousTime < MinimumProtocolMessageIntervalSeconds)
+		{
+			return false;
+		}
+
+		_lastProtocolMessageTimes[senderPeerId] = now;
+		return true;
+	}
+
+	[Rpc(
+		MultiplayerApi.RpcMode.Authority,
+		CallLocal = false,
+		TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+	private void ReceiveProtocolMessageRpc(long senderPeerId, string payloadJson)
+	{
+		if (senderPeerId <= 0 || !IsValidProtocolMessageJson(payloadJson))
+		{
+			RegisterRejectedRpc(Multiplayer.GetRemoteSenderId());
+			return;
+		}
+
+		EmitSignal(SignalName.ProtocolMessageReceived, payloadJson, senderPeerId);
 	}
 
 	private void SendCampaignState(long peerId, string stateJson)
