@@ -36,7 +36,7 @@ public partial class PixelArtRenderer : CanvasLayer
             AnchorBottom = 1.0f,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale,
-            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            TextureFilter = CanvasItem.TextureFilterEnum.Linear,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Visible = false
         };

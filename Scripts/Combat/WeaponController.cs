@@ -1,4 +1,6 @@
 using Godot;
+using Convergence.Binders;
+using Convergence.Core;
 
 namespace ConquerOfDarkness;
 
@@ -90,6 +92,13 @@ public abstract partial class WeaponController : Node3D
             return;
         }
         CurrentAmmo--;
+
+        if (GetDamageSource() is PlayerController player)
+        {
+            AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+                player,
+                CombatPatternAction.Fire);
+        }
 
         Vector3 normalizedDirection = direction.Normalized();
         P2PNetworkManager? network = P2PNetworkManager.Instance;

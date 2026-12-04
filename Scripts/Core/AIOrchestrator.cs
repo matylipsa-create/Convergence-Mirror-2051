@@ -13,6 +13,8 @@ public partial class AIOrchestrator : Node
     public static AIOrchestrator? Instance { get; private set; }
     public GlobalTelemetry Telemetry { get; } = new();
     public GameStateMachine? StateMachine { get; private set; }
+    public CombatPatternBinder? CombatPatterns { get; private set; }
+    public ArtbinderSynapseAgent? Artbinder { get; private set; }
 
     public override void _EnterTree()
     {
@@ -29,13 +31,27 @@ public partial class AIOrchestrator : Node
         var enemyCatalogLoader = new EnemyCatalogLoader { Name = "EnemyCatalogLoader" };
         AddChild(enemyCatalogLoader);
 
+        CombatPatterns = new CombatPatternBinder { Name = "CombatPatternBinder" };
+        AddChild(CombatPatterns);
+        RegisterAgent(CombatPatterns);
+
         var jsonAgent = new JsonSynapseAgent { Name = "JsonSynapseAgent" };
         AddChild(jsonAgent);
         RegisterAgent(jsonAgent);
 
         var artbinder = new ArtbinderSynapseAgent { Name = "ArtbinderSynapseAgent" };
+        Artbinder = artbinder;
         AddChild(artbinder);
         RegisterAgent(artbinder);
+        HardwareCapabilityDetector? hardware = GetTree().Root.GetNodeOrNull<HardwareCapabilityDetector>(
+            "/root/HardwareCapabilityDetector");
+        if (hardware is not null)
+        {
+            artbinder.SetLowFpsThreshold(
+                HardwareCapabilityDetector.GetLowFpsThresholdForProfile(
+                    hardware.RecommendedProfile));
+            artbinder.SetHardwareProfile(hardware.RecommendedProfile);
+        }
 
         var voiceBinder = new VoiceBinderAgent { Name = "VoiceBinderAgent" };
         AddChild(voiceBinder);
@@ -137,6 +153,7 @@ public partial class AIOrchestrator : Node
         }
 
         _agents.Clear();
+        CombatPatterns = null;
         if (Instance == this)
         {
             Instance = null;

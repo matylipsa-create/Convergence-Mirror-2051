@@ -7,6 +7,9 @@ namespace Convergence.Visuals;
 [GlobalClass]
 public partial class InkParticleSystem : Node3D
 {
+    public const int MaximumActiveVisualEffects = 32;
+    public const int VisualEffectPressureThreshold = 24;
+
     private struct InkParticle
     {
         public Vector3 Position;
@@ -30,8 +33,13 @@ public partial class InkParticleSystem : Node3D
     [Export(PropertyHint.Range, "0.001,0.5,0.001")]
     public float TrailLength { get; set; } = 0.1f;
 
+    public int ActiveVisualEffectCount => _activeEffectCount;
+
     private readonly List<InkParticle> _particles = new();
+    private readonly float[] _activeEffectLifetimes =
+        new float[MaximumActiveVisualEffects];
     private ImmediateMesh? _mesh;
+    private int _activeEffectCount;
 
     public override void _Ready()
     {
@@ -42,6 +50,7 @@ public partial class InkParticleSystem : Node3D
             throw new InvalidOperationException("InkParticleSystem settings must be finite and positive.");
         }
 
+        _particles.Capacity = Math.Max(_particles.Capacity, MaxParticles);
         _mesh = new ImmediateMesh();
         var renderer = new MeshInstance3D
         {
@@ -67,7 +76,10 @@ public partial class InkParticleSystem : Node3D
         if (!IsFinite(position) || !IsFinite(direction) || amount < 0 ||
             (color.HasValue && !IsFinite(color.Value)))
             throw new ArgumentOutOfRangeException(nameof(amount), "Particle emission values are invalid.");
-        if (amount == 0 || _mesh is null || direction.LengthSquared() <= 0.000001f)
+        if (amount == 0 ||
+            _mesh is null ||
+            direction.LengthSquared() <= 0.000001f ||
+            _activeEffectCount >= MaximumActiveVisualEffects)
             return;
 
         Vector3 forward = direction.Normalized();
@@ -96,6 +108,15 @@ public partial class InkParticleSystem : Node3D
                 Color = particleColor
             });
         }
+
+        if (count > 0)
+            _activeEffectLifetimes[_activeEffectCount++] = ParticleLifetime;
+    }
+
+    public void TrimParticlesToLimit()
+    {
+        if (_particles.Count > MaxParticles)
+            _particles.RemoveRange(0, _particles.Count - MaxParticles);
     }
 
     public override void _Process(double delta)
@@ -108,6 +129,20 @@ public partial class InkParticleSystem : Node3D
             return;
 
         float frameDelta = (float)delta;
+        for (int index = _activeEffectCount - 1; index >= 0; index--)
+        {
+            float remaining = _activeEffectLifetimes[index] - frameDelta;
+            if (remaining > 0.0f)
+            {
+                _activeEffectLifetimes[index] = remaining;
+                continue;
+            }
+
+            int lastIndex = --_activeEffectCount;
+            _activeEffectLifetimes[index] = _activeEffectLifetimes[lastIndex];
+            _activeEffectLifetimes[lastIndex] = 0.0f;
+        }
+
         for (int index = _particles.Count - 1; index >= 0; index--)
         {
             InkParticle particle = _particles[index];

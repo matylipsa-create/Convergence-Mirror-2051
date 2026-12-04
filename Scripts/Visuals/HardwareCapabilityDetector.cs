@@ -100,6 +100,7 @@ public partial class HardwareCapabilityDetector : Node
         performanceMonitor?.SetTargetFps(targetFramesPerSecond);
         adaptiveGraphics?.SetQualityMode(qualityMode);
         artbinder?.SetLowFpsThreshold(GetLowFpsThresholdForProfile(profile));
+        artbinder?.SetHardwareProfile(profile);
 
         GD.Print(
             $"[HardwareCapability] Recommended profile={profile}, target_fps={targetFramesPerSecond}, " +
@@ -132,14 +133,10 @@ public partial class HardwareCapabilityDetector : Node
 
     public static float GetLowFpsThresholdForProfile(PerformanceProfile profile)
     {
-        return profile switch
-        {
-            PerformanceProfile.Boost60 => 60.0f,
-            PerformanceProfile.Boost90 => 45.0f,
-            PerformanceProfile.Fps120Plus => 60.0f,
-            PerformanceProfile.MaxQuality => 50.0f,
-            _ => 60.0f
-        };
+        if (!Enum.IsDefined(profile))
+            throw new ArgumentOutOfRangeException(nameof(profile));
+
+        return ArtbinderRules.LowFpsThreshold;
     }
 
     public static bool IsDiscreteGpu(string adapterType)

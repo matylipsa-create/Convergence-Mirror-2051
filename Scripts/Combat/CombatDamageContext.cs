@@ -1,4 +1,5 @@
 using Godot;
+using Convergence.Core;
 
 namespace ConquerOfDarkness;
 
@@ -25,17 +26,22 @@ internal static class CombatDamageReceiverDispatcher
 {
     public static void Dispatch(Node? collider, CombatDamageContext context)
     {
+        if (collider is null)
+            return;
+
         Node? current = collider;
         while (current is not null)
         {
             if (current is ICombatDamageContextReceiver contextualReceiver)
             {
+                AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(context.Source, collider);
                 contextualReceiver.ApplyDamageContext(context);
                 return;
             }
 
             if (current is IDamageReceiver receiver)
             {
+                AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(context.Source, collider);
                 receiver.ApplyDamage(context.Amount);
                 return;
             }

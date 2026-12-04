@@ -7,6 +7,7 @@ using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Equipment;
 using Convergence.Audio;
+using Convergence.Binders;
 using Convergence.Core;
 using Sinerys.Combat;
 using Sinerys.Visuals;
@@ -659,6 +660,7 @@ public partial class PlayerController :
 
     public override void _ExitTree()
     {
+        AIOrchestrator.Instance?.CombatPatterns?.ForgetPlayer(this);
         CancelPendingAegisSync();
         if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
         {
@@ -789,6 +791,9 @@ public partial class PlayerController :
         if (_isDead || _isParrying)
             return;
 
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+            this,
+            CombatPatternAction.Parry);
         _isParrying = true;
         _parryTimer = ParryWindowSeconds;
         EmitSignal(SignalName.ParryStarted);
@@ -806,10 +811,12 @@ public partial class PlayerController :
         GD.Print("[Player] ¡PARRY EXITOSO!");
         FindHordeLootSystem()?.OnParry();
         EmitSignal(SignalName.ParrySucceeded);
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPerfectParry(this);
 
         if (ParryCounterDamage > 0.0f && attacker.CurrentHealth > 0.0f)
         {
             attacker.ApplyDamage(ParryCounterDamage);
+            AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(this, attacker);
             GD.Print("[Player] ¡COUNTER! Daño extra al enemigo.");
             FindHordeLootSystem()?.OnCounter();
         }
@@ -1254,6 +1261,9 @@ public partial class PlayerController :
             _equippedHelmet,
             _activeBuffs,
             _mentalStability);
+        if (finalDamage > 0.0f)
+            AIOrchestrator.Instance?.CombatPatterns?.ResetPerfectParryStreak(this);
+
         if (string.Equals(damageType, CombatDamageTypes.Mental, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(damageType, CombatDamageTypes.Panic, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(
@@ -1362,6 +1372,9 @@ public partial class PlayerController :
         if (_isDead)
             return false;
 
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+            this,
+            CombatPatternAction.Melee);
         Camera3D? rayCamera = ResolveMeleeRayCamera();
         if (rayCamera is null)
             return false;
@@ -1382,6 +1395,7 @@ public partial class PlayerController :
             if (target is IDamageReceiver receiver)
             {
                 receiver.ApplyDamage(MeleeDamage);
+                AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(this, collider);
                 GD.Print("[Player] Corte ejecutado.");
                 return true;
             }
@@ -1404,6 +1418,9 @@ public partial class PlayerController :
     {
         if (_lockOnActive)
         {
+            AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+                this,
+                CombatPatternAction.LockOn);
             _lockOnActive = false;
             _lockOnTarget = null;
             _tacticalCamera?.SetLockOnTarget(null);
@@ -1432,6 +1449,9 @@ public partial class PlayerController :
             return false;
         _lockOnTarget = nearest;
         _lockOnActive = true;
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+            this,
+            CombatPatternAction.LockOn);
         _tacticalCamera?.SetLockOnTarget(
             _cameraMode == CameraMode.Isometric ? nearest : null);
         NotifyFrontLockOn(true);
@@ -1950,6 +1970,7 @@ public partial class PlayerController :
             {
                 _isParrying = false;
                 _parryTimer = 0.0f;
+                AIOrchestrator.Instance?.CombatPatterns?.RecordFailedParry(this);
                 GD.Print("[Player] Ventana de parry cerrada sin bloqueo.");
             }
         }
@@ -2392,6 +2413,9 @@ public partial class PlayerController :
         if (_isDead || _harpoonCooldownRemaining > 0.0f || _camera is null)
             return;
 
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
+            this,
+            CombatPatternAction.Harpoon);
         _harpoonCooldownRemaining = HarpoonCooldownSeconds;
         Vector3 origin = _camera.GlobalPosition;
         Vector3 direction = -_camera.GlobalBasis.Z;
@@ -2460,6 +2484,7 @@ public partial class PlayerController :
         }
 
         receiver.ApplyDamage(HarpoonDamage);
+        AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(this, hitNode);
         Vector3 impactPosition = hit["position"].AsVector3();
         _symbiosisController?.OnHarpoonHit(impactPosition);
 

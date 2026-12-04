@@ -6,6 +6,7 @@ using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
+using Convergence.Binders;
 using Convergence.Core;
 using Convergence.Modes.Horde;
 using Convergence.Player;
@@ -79,6 +80,8 @@ public partial class HordeModeController : Node3D
     };
 
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
+    private readonly List<PerformanceHeldEnemy> _performanceHeldEnemies =
+        new(ArtbinderRules.NormalEnemyLimit);
     private readonly SemaphoreSlim _materialGate = new(1, 1);
     private readonly GlobalTelemetry _lootTelemetry = new();
     private readonly Dictionary<string, ObjectPool<EnemyController>> _enemyPools =
@@ -139,6 +142,11 @@ public partial class HordeModeController : Node3D
     private float _dynamicSpawnMultiplier = 1.0f;
     private float _appliedDirectorVisualJitter = -1.0f;
     private int _dynamicMaximumConcurrentEnemies = MaximumConcurrentEnemies;
+    private int _directorMaximumConcurrentEnemies = MaximumConcurrentEnemies;
+    private int _performanceMaximumConcurrentEnemies = ArtbinderRules.NormalEnemyLimit;
+    private int _nextSteeringStableId = 1;
+    private CombatPatternBinder? _combatPatternBinder;
+    private CombatPatternDecision _combatPatternDecision;
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -211,7 +219,7 @@ public partial class HordeModeController : Node3D
     public int AttackFrontCount => AttackFronts.Length;
     public int DeployedDefenseCount => _defenses.Count;
     public bool IsWaveInProgress => CurrentWave > 0 &&
-        (_pendingEnemies > 0 || _activeEnemies.Count > 0);
+        (_pendingEnemies > 0 || _activeEnemies.Count > 0 || _performanceHeldEnemies.Count > 0);
     public HordeProgressPayload Progress => _progress;
 
     public void SetClaustrophobiaLevel(float level)
@@ -226,6 +234,16 @@ public partial class HordeModeController : Node3D
         if (TotalWaves != VerticalSliceWaveCap)
             throw new InvalidOperationException(
                 $"{nameof(TotalWaves)} is fixed at {VerticalSliceWaveCap} for the vertical slice.");
+
+        _combatPatternBinder = AIOrchestrator.Instance?.CombatPatterns;
+        AIOrchestrator.Instance?.Artbinder?.BindHordeController(this);
+        GetNodeOrNull<AluvionDirectorAgent>("AluvionDirectorAgent")
+            ?.BindHordeController(this);
+        if (_combatPatternBinder is not null)
+        {
+            _combatPatternBinder.DecisionChanged += OnCombatPatternDecisionChanged;
+            _combatPatternDecision = _combatPatternBinder.CurrentDecision;
+        }
 
         _musicDirector = GetNodeOrNull<MusicDirector>(
             "/root/Orchestrator/MusicManager/MusicDirector");
@@ -284,6 +302,10 @@ public partial class HordeModeController : Node3D
     public override void _ExitTree()
     {
         _spawningEnabled = false;
+        if (_combatPatternBinder is not null)
+            _combatPatternBinder.DecisionChanged -= OnCombatPatternDecisionChanged;
+        _combatPatternBinder = null;
+        AIOrchestrator.Instance?.Artbinder?.UnbindHordeController(this);
         WaveStarted -= OnWaveStarted;
         _mutatorManager?.QueueFree();
         if (_lootAndScoring is not null)
@@ -309,6 +331,17 @@ public partial class HordeModeController : Node3D
             {
                 enemy.Destroyed -= OnEnemyDestroyed;
                 enemy.PoolReturnHandler = null;
+                AIOrchestrator.Instance?.Artbinder?.ReleaseBossTextureBudget(enemy.GetInstanceId());
+            }
+        }
+        foreach (PerformanceHeldEnemy heldEnemy in _performanceHeldEnemies)
+        {
+            EnemyController enemy = heldEnemy.Enemy;
+            if (GodotObject.IsInstanceValid(enemy))
+            {
+                enemy.Destroyed -= OnEnemyDestroyed;
+                enemy.PoolReturnHandler = null;
+                AIOrchestrator.Instance?.Artbinder?.ReleaseBossTextureBudget(enemy.GetInstanceId());
             }
         }
         foreach (ObjectPool<EnemyController> pool in _enemyPools.Values)
@@ -318,6 +351,7 @@ public partial class HordeModeController : Node3D
         }
         _enemyPools.Clear();
         _activeEnemies.Clear();
+        _performanceHeldEnemies.Clear();
         _enemyFactory?.Dispose();
         _enemyFactory = null;
     }
@@ -374,6 +408,7 @@ public partial class HordeModeController : Node3D
                 : distanceSquared <= 7225.0f ? 4
                 : 8;
             enemy.SetSimulationTickInterval(tickInterval);
+            enemy.SetSteeringNeighbors(_activeEnemies);
         }
     }
 
@@ -394,7 +429,77 @@ public partial class HordeModeController : Node3D
         if (maximumEnemies < 1 || maximumEnemies > MaximumConcurrentEnemies)
             throw new ArgumentOutOfRangeException(nameof(maximumEnemies));
 
-        _dynamicMaximumConcurrentEnemies = maximumEnemies;
+        _directorMaximumConcurrentEnemies = maximumEnemies;
+        RecalculateEnemyLimit();
+    }
+
+    public void SetPerformanceEnemyLimit(int maximumEnemies)
+    {
+        if (maximumEnemies < 1 || maximumEnemies > MaximumConcurrentEnemies)
+            throw new ArgumentOutOfRangeException(nameof(maximumEnemies));
+
+        _performanceMaximumConcurrentEnemies = maximumEnemies;
+        RecalculateEnemyLimit();
+    }
+
+    private void RecalculateEnemyLimit()
+    {
+        _dynamicMaximumConcurrentEnemies = Math.Min(
+            _directorMaximumConcurrentEnemies,
+            _performanceMaximumConcurrentEnemies);
+
+        while (_activeEnemies.Count > _dynamicMaximumConcurrentEnemies)
+            ParkActiveEnemyForPerformance(_activeEnemies.Count - 1);
+
+        RestorePerformanceHeldEnemiesWithinLimit();
+    }
+
+    private void ParkActiveEnemyForPerformance(int activeIndex)
+    {
+        EnemyController enemy = _activeEnemies[activeIndex];
+        _activeEnemies.RemoveAt(activeIndex);
+        bool isMythicBoss = enemy.IsInGroup(BreachAnomalyEffects.MythicBossGroup);
+        if (isMythicBoss)
+            enemy.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
+        if (_spawnedCategories.TryGetValue(enemy, out EnemySpawnTracking tracking))
+            _swarmDensity?.UnregisterSpawn(tracking.Category, tracking.IsNearby);
+
+        AIOrchestrator.Instance?.Artbinder?.ReleaseBossTextureBudget(enemy.GetInstanceId());
+        if (enemy is EliteColossus colossus)
+            colossus.SetColossusPoolActive(false);
+        enemy.SetPoolActive(false);
+        _performanceHeldEnemies.Add(new PerformanceHeldEnemy(enemy, isMythicBoss));
+    }
+
+    private void RestorePerformanceHeldEnemiesWithinLimit()
+    {
+        while (_performanceHeldEnemies.Count > 0 &&
+            _activeEnemies.Count < _dynamicMaximumConcurrentEnemies)
+        {
+            int heldIndex = _performanceHeldEnemies.Count - 1;
+            PerformanceHeldEnemy heldEnemy = _performanceHeldEnemies[heldIndex];
+            _performanceHeldEnemies.RemoveAt(heldIndex);
+            EnemyController enemy = heldEnemy.Enemy;
+            if (!GodotObject.IsInstanceValid(enemy))
+                continue;
+
+            if (enemy is EliteColossus colossus)
+                colossus.SetColossusPoolActive(true);
+            enemy.SetPoolActive(true);
+            if (heldEnemy.IsMythicBoss)
+                enemy.AddToGroup(BreachAnomalyEffects.MythicBossGroup);
+            if (_spawnedCategories.TryGetValue(enemy, out EnemySpawnTracking tracking))
+            {
+                _swarmDensity?.RegisterSpawn(tracking.Category, tracking.IsNearby);
+                if (tracking.Category == EnemyCategory.Boss)
+                {
+                    AIOrchestrator.Instance?.Artbinder?.TryReserveBossTextureBudget(
+                        enemy.GetInstanceId(),
+                        isBoss: true);
+                }
+            }
+            _activeEnemies.Add(enemy);
+        }
     }
 
     public static int GetEnemyCountForWave(int wave)
@@ -918,6 +1023,7 @@ public partial class HordeModeController : Node3D
         if (!_spawningEnabled || _enemyFactory is null || _enemiesRoot is null)
             return;
 
+        RestorePerformanceHeldEnemiesWithinLimit();
         int spawnBudget = MaximumSpawnsPerFrame;
         int spawnedThisCall = 0;
         while (_pendingEnemies > 0 &&
@@ -949,6 +1055,7 @@ public partial class HordeModeController : Node3D
                 break;
 
             EnemyController enemy = AcquireEnemy(enemyId);
+            enemy.SetSteeringStableId(_nextSteeringStableId++);
 
             _nextFront = (_nextFront + 1) % AttackFronts.Length;
             enemy.Position = spawnPosition;
@@ -962,8 +1069,12 @@ public partial class HordeModeController : Node3D
                 enemy.AddToGroup(BreachAnomalyEffects.MythicBossGroup);
                 enemy.SetMeta("SonicDistortionActive", _currentDirective.EnableSonicDistortion);
                 enemy.SetMeta("PhantomDuplicateUiJitter", _currentDirective.PhantomUiJitter);
+                AIOrchestrator.Instance?.Artbinder?.TryReserveBossTextureBudget(
+                    enemy.GetInstanceId(),
+                    isBoss: true);
             }
             _enemiesRoot.AddChild(enemy);
+            enemy.ApplyCombatPatternDecision(_combatPatternDecision);
             _activeEnemies.Add(enemy);
             _pendingEnemies--;
             _spawnedInWave++;
@@ -979,7 +1090,10 @@ public partial class HordeModeController : Node3D
             _spawnedInWave,
             _waveEnemyCount,
             _activeEnemies.Count);
-        if (_pendingEnemies == 0 && _activeEnemies.Count == 0 && _enemyDefeatsInFlight == 0)
+        if (_pendingEnemies == 0 &&
+            _activeEnemies.Count == 0 &&
+            _performanceHeldEnemies.Count == 0 &&
+            _enemyDefeatsInFlight == 0)
             CompleteCurrentWave();
     }
 
@@ -1018,6 +1132,7 @@ public partial class HordeModeController : Node3D
                 Vector3 deathPosition = enemy.GlobalPosition;
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
+                AIOrchestrator.Instance?.Artbinder?.ReleaseBossTextureBudget(enemy.GetInstanceId());
                 if (_spawnedCategories.Remove(enemy, out EnemySpawnTracking tracking))
                     _swarmDensity?.UnregisterSpawn(tracking.Category, tracking.IsNearby);
                 enemy.RemoveFromGroup(BreachAnomalyEffects.MythicBossGroup);
@@ -1068,9 +1183,13 @@ public partial class HordeModeController : Node3D
         finally
         {
             _enemyDefeatsInFlight--;
+            RestorePerformanceHeldEnemiesWithinLimit();
             if (_spawningEnabled && _pendingEnemies > 0)
                 QueueSpawnWithinBudget();
-            if (_spawningEnabled && _pendingEnemies == 0 && _activeEnemies.Count == 0)
+            if (_spawningEnabled &&
+                _pendingEnemies == 0 &&
+                _activeEnemies.Count == 0 &&
+                _performanceHeldEnemies.Count == 0)
                 QueueSpawnWithinBudget();
         }
     }
@@ -1326,6 +1445,16 @@ public partial class HordeModeController : Node3D
     private void OnWaveProgress(int wave, int spawned, int total, int active)
     {
         UpdateHordeHud();
+    }
+
+    private void OnCombatPatternDecisionChanged(CombatPatternDecision decision)
+    {
+        _combatPatternDecision = decision;
+        foreach (EnemyController enemy in _activeEnemies)
+        {
+            if (GodotObject.IsInstanceValid(enemy))
+                enemy.ApplyCombatPatternDecision(decision);
+        }
     }
 
     private async void OnWaveStarted(int wave, int enemyCount, int difficulty)
@@ -1882,6 +2011,10 @@ public partial class HordeModeController : Node3D
     private readonly record struct EnemySpawnTracking(
         EnemyCategory Category,
         bool IsNearby);
+
+    private readonly record struct PerformanceHeldEnemy(
+        EnemyController Enemy,
+        bool IsMythicBoss);
 
     private readonly record struct HordeSliceTransition(
         string BiomeId,

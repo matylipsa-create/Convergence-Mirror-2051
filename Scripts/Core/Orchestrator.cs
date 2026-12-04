@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using ConquerOfDarkness.Campaign;
 using ConquerOfDarkness.Narrative;
 using ConquerOfDarkness.Social;
@@ -193,6 +194,18 @@ public partial class Orchestrator : Node
 		}
 
 		EmitSignal(SignalName.GameEventRaised, eventName, payload);
+	}
+
+	public void PublishCombatPatternDecision(string decisionJson)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(decisionJson);
+		using JsonDocument document = JsonDocument.Parse(decisionJson);
+		if (document.RootElement.ValueKind != JsonValueKind.Object)
+		{
+			throw new ArgumentException("Combat pattern decisions must be JSON objects.", nameof(decisionJson));
+		}
+
+		RaiseGameEvent(new StringName("combat.pattern_decision"), decisionJson);
 	}
 
 	public void PublishMissionResultJson(string payloadJson)

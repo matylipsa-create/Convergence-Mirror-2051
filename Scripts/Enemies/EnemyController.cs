@@ -1,10 +1,19 @@
 using System;
+using System.Collections.Generic;
+using Convergence.Binders;
 using Convergence.Audio;
+using Convergence.Combat;
 using Convergence.Visuals;
 using Godot;
 using Sinerys.Vision.Core;
 
 namespace ConquerOfDarkness;
+
+public enum EnemyCombatPosture : byte
+{
+	Upright,
+	Quadruped
+}
 
 [GlobalClass]
 public partial class EnemyController : CharacterBody3D, IDamageReceiver
@@ -13,6 +22,17 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private const string DeathDebrisScenePath = "res://Scenes/Combat/DebrisPiece.tscn";
 	private const int MaximumDeathDebrisInWorld = 64;
 	private const float RotationEpsilonSquared = 0.000001f;
+	private const float FocusCounterDamageMultiplier = 1.15f;
+	private const float BeastMovementMultiplier = 1.15f;
+	private const float BeastVisualScaleX = 1.15f;
+	private const float BeastVisualScaleY = 0.78f;
+	private const float BeastVisualScaleZ = 1.15f;
+	private const float BeastVisualPitchRadians = -0.18f;
+	private const float QuadrupedBodyHeightRatio = 0.72f;
+	private const float MultiplayerAoeRangeMultiplier = 1.5f;
+	private const float PatternFeintDelaySeconds = 0.35f;
+	private const float SteeringResponsiveness = 10.0f;
+	private const float PlayerLookupInterval = 0.5f;
 
 	[Export(PropertyHint.Range, "0.1,30.0,0.1,or_greater")]
 	public float MoveSpeed { get; set; } = 3.5f;
@@ -64,6 +84,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	public float PauseDuration { get; set; }
 
 	private Node3D? _player;
+	private float _playerLookupTimer;
 	private PredatorBehaviorController? _predatorBehavior;
 	private MovementComponent? _movementComponent;
 	private float _gravity;
@@ -80,6 +101,28 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private EnemyData? _enemyData;
 	private PackedScene? _deathDebrisScene;
 	private AudioVariantPlayer3D? _attackSfx;
+	private CollisionShape3D? _bodyCollisionShape;
+	private Shape3D? _baseBodyShape;
+	private CapsuleShape3D? _quadrupedBodyShape;
+	private Vector3 _baseBodyShapePosition;
+	private Node3D? _visualRoot;
+	private Vector3 _baseVisualScale = Vector3.One;
+	private Vector3 _baseVisualPosition;
+	private Vector3 _baseVisualRotation;
+	private float _baseMoveSpeed;
+	private float _baseAttackRange;
+	private float _baseAttackDamage;
+	private bool _baseMovementCircle;
+	private bool _baseGroupBiasHigh;
+	private CombatPatternBranch _combatPatternBranch;
+	private bool _patternFeintPending;
+	private bool _multiPlayerAoeRequired;
+	private readonly SteeringNeighbor[] _steeringNeighbors =
+		new SteeringNeighbor[DeterministicSteering.MaximumNeighborCount];
+	private int _steeringNeighborCount;
+	private int _steeringStableId;
+	private Vector3 _smoothedSteeringDirection;
+	private bool _hasSmoothedSteeringDirection;
 
 	internal Action<EnemyController>? PoolReturnHandler { get; set; }
 
@@ -97,6 +140,19 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	[Signal]
 	public delegate void ShockwaveStepTriggeredEventHandler(Vector3 position);
+
+	[Signal]
+	public delegate void AttackFeintedEventHandler(Node3D target);
+
+	public CombatPatternBranch CurrentCombatPattern => _combatPatternBranch;
+	public EnemyCombatPosture CombatPosture { get; private set; }
+	public bool IsMultiPlayerAoeRequired => _multiPlayerAoeRequired;
+	public bool IsAttackFeintPending => _patternFeintPending;
+
+	public static EnemyCombatPosture ResolveCombatPosture(CombatPatternBranch branch) =>
+		branch == CombatPatternBranch.D
+			? EnemyCombatPosture.Quadruped
+			: EnemyCombatPosture.Upright;
 
 	public override void _Ready()
 	{
@@ -133,6 +189,33 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		AttackCooldown = Mathf.Max(0.05f, AttackCooldown);
 		AttackSearchInterval = Mathf.Max(0.02f, AttackSearchInterval);
 		SimulationTickInterval = Mathf.Clamp(SimulationTickInterval, 1, 8);
+		_baseMoveSpeed = MoveSpeed;
+		_baseAttackRange = AttackRange;
+		_baseAttackDamage = AttackDamage;
+		_baseMovementCircle = MovementCircle;
+		_baseGroupBiasHigh = GroupBiasHigh;
+		_bodyCollisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
+		if (_bodyCollisionShape is not null)
+		{
+			_baseBodyShape = _bodyCollisionShape.Shape;
+			_baseBodyShapePosition = _bodyCollisionShape.Position;
+			if (_baseBodyShape is CapsuleShape3D capsuleShape)
+			{
+				_quadrupedBodyShape = capsuleShape.Duplicate() as CapsuleShape3D
+					?? throw new InvalidOperationException(
+						"Could not duplicate the enemy collision capsule for quadruped posture.");
+				_quadrupedBodyShape.Height = Mathf.Max(
+					_quadrupedBodyShape.Radius * 2.0f,
+					capsuleShape.Height * QuadrupedBodyHeightRatio);
+			}
+		}
+		_visualRoot = GetNodeOrNull<Node3D>("EnemyVisual");
+		if (_visualRoot is not null)
+		{
+			_baseVisualScale = _visualRoot.Scale;
+			_baseVisualPosition = _visualRoot.Position;
+			_baseVisualRotation = _visualRoot.Rotation;
+		}
 		_player = FindPlayer();
 
 		if (_player is null)
@@ -297,8 +380,38 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_accumulatedSimulationDelta = 0.0;
 		_simulationFrameInitialized = false;
 		_player = FindPlayer();
+		_playerLookupTimer = 0.0f;
+		_steeringNeighborCount = 0;
+		_hasSmoothedSteeringDirection = false;
 		_predatorBehavior?.ResetForPool();
 		_movementComponent?.ResetForPool();
+	}
+
+	internal void SetSteeringStableId(int stableId)
+	{
+		if (stableId <= 0)
+			throw new ArgumentOutOfRangeException(nameof(stableId));
+
+		_steeringStableId = stableId;
+		_hasSmoothedSteeringDirection = false;
+	}
+
+	internal void SetSteeringNeighbors(IReadOnlyList<EnemyController> enemies)
+	{
+		ArgumentNullException.ThrowIfNull(enemies);
+		_steeringNeighborCount = 0;
+		for (int index = 0;
+			index < enemies.Count && _steeringNeighborCount < _steeringNeighbors.Length;
+			index++)
+		{
+			EnemyController enemy = enemies[index];
+			if (enemy == this || !GodotObject.IsInstanceValid(enemy))
+				continue;
+
+			_steeringNeighbors[_steeringNeighborCount++] = new SteeringNeighbor(
+				enemy.GlobalPosition,
+				enemy._steeringStableId);
+		}
 	}
 
 	internal void SetSimulationTickInterval(int interval)
@@ -319,6 +432,102 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			AddToGroup("Enemies");
 		else
 			RemoveFromGroup("Enemies");
+
+		if (!active)
+		{
+			_steeringNeighborCount = 0;
+			_hasSmoothedSteeringDirection = false;
+		}
+	}
+
+	public void ApplyCombatPatternDecision(CombatPatternDecision decision)
+	{
+		if (_combatPatternBranch != decision.SelectedBranch)
+		{
+			_patternFeintPending = false;
+			_hasSmoothedSteeringDirection = false;
+		}
+		_combatPatternBranch = decision.SelectedBranch;
+		CombatPosture = ResolveCombatPosture(_combatPatternBranch);
+		_multiPlayerAoeRequired = decision.IsMultiPlayerAoeRequired;
+		MoveSpeed = _baseMoveSpeed;
+		AttackRange = _baseAttackRange;
+		AttackDamage = _baseAttackDamage;
+		MovementCircle = _baseMovementCircle;
+		GroupBiasHigh = _baseGroupBiasHigh;
+
+		if (_bodyCollisionShape is not null &&
+			GodotObject.IsInstanceValid(_bodyCollisionShape))
+		{
+			_bodyCollisionShape.Shape = _baseBodyShape;
+			_bodyCollisionShape.Position = _baseBodyShapePosition;
+		}
+
+		if (_visualRoot is not null && GodotObject.IsInstanceValid(_visualRoot))
+		{
+			_visualRoot.Scale = _baseVisualScale;
+			_visualRoot.Position = _baseVisualPosition;
+			_visualRoot.Rotation = _baseVisualRotation;
+		}
+
+		if (_combatPatternBranch == CombatPatternBranch.C)
+		{
+			AttackDamage = _baseAttackDamage * FocusCounterDamageMultiplier;
+		}
+		else if (_combatPatternBranch == CombatPatternBranch.D)
+		{
+			MoveSpeed = _baseMoveSpeed * BeastMovementMultiplier;
+			MovementCircle = true;
+			GroupBiasHigh = true;
+			if (_bodyCollisionShape is not null &&
+				_quadrupedBodyShape is not null &&
+				GodotObject.IsInstanceValid(_bodyCollisionShape))
+			{
+				_bodyCollisionShape.Shape = _quadrupedBodyShape;
+				_bodyCollisionShape.Position = new Vector3(
+					_baseBodyShapePosition.X,
+					_baseBodyShapePosition.Y * QuadrupedBodyHeightRatio,
+					_baseBodyShapePosition.Z);
+			}
+			if (_visualRoot is not null && GodotObject.IsInstanceValid(_visualRoot))
+			{
+				_visualRoot.Scale = _baseVisualScale * new Vector3(
+					BeastVisualScaleX,
+					BeastVisualScaleY,
+					BeastVisualScaleZ);
+				_visualRoot.Position = _baseVisualPosition + Vector3.Down * 0.1f;
+				_visualRoot.Rotation = _baseVisualRotation +
+					new Vector3(BeastVisualPitchRadians, 0.0f, 0.0f);
+			}
+		}
+
+		if (_multiPlayerAoeRequired)
+			AttackRange = _baseAttackRange * MultiplayerAoeRangeMultiplier;
+
+		if (IsInsideTree())
+		{
+			if (_combatPatternBranch == CombatPatternBranch.None)
+				RemoveMeta("CombatPatternBranch");
+			else
+				SetMeta("CombatPatternBranch", _combatPatternBranch.ToString());
+			SetMeta("CombatPosture", CombatPosture.ToString());
+		}
+	}
+
+	internal bool TryStartPatternFeint(Node3D target)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (!GodotObject.IsInstanceValid(target) ||
+			_combatPatternBranch != CombatPatternBranch.F ||
+			_patternFeintPending)
+		{
+			return false;
+		}
+
+		_patternFeintPending = true;
+		_attackTimer = PatternFeintDelaySeconds;
+		EmitSignal(SignalName.AttackFeinted, target);
+		return true;
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -328,8 +537,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			return;
 		}
 
-		if (_player is null || !GodotObject.IsInstanceValid(_player))
-			_player = FindPlayer();
+		RefreshCachedPlayer(delta);
 
 		double simulationDelta = delta;
 		if (SimulationTickInterval > 1)
@@ -359,6 +567,14 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		}
 
 		float deltaSeconds = (float)simulationDelta;
+		if (_patternFeintPending &&
+			(_combatPatternBranch != CombatPatternBranch.F ||
+			 _player is null ||
+			 _player.GlobalPosition.DistanceSquaredTo(GlobalPosition) > AttackRange * AttackRange))
+		{
+			_patternFeintPending = false;
+		}
+
 		float timeScale = TemporalScaleState.GetEffectiveTimeScale(GlobalPosition);
 		bool wasOnFloor = IsOnFloor();
 		_attackTimer = Mathf.Max(0.0f, _attackTimer - deltaSeconds);
@@ -383,24 +599,42 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			Vector3 offset = targetPosition - GlobalPosition;
 			offset.Y = 0.0f;
 			float distanceSquared = offset.LengthSquared();
-			float stoppingDistance = Mathf.Max(StoppingDistance, 0.0f);
+			float stoppingDistance = _patternFeintPending
+				? 0.0f
+				: Mathf.Max(StoppingDistance, 0.0f);
 
 			bool paused = _movementComponent?.ShouldPause(deltaSeconds) == true;
 			if (!paused && !cautious && distanceSquared > stoppingDistance * stoppingDistance &&
 				distanceSquared > RotationEpsilonSquared)
 			{
-				Vector3 direction = offset / Mathf.Sqrt(distanceSquared);
-				if (MovementCircle)
+				SteeringMode steeringMode = ResolveSteeringMode(
+					_combatPatternBranch,
+					_patternFeintPending,
+					MovementCircle);
+				Vector3 direction = DeterministicSteering.CalculateDesiredDirection(
+					GlobalPosition,
+					targetPosition,
+					_steeringNeighbors.AsSpan(0, _steeringNeighborCount),
+					_steeringStableId,
+					steeringMode,
+					(_steeringStableId & 1) == 0 ? -1.0f : 1.0f,
+					GroupBiasHigh);
+				if (direction == Vector3.Zero)
+					direction = DeterministicSteering.NormalizePlanar(offset, Vector3.Zero);
+				if (_hasSmoothedSteeringDirection)
 				{
-					Vector3 tangent = new(-direction.Z, 0.0f, direction.X);
-					direction = (direction * 0.7f + tangent * 0.3f * (_movementComponent?.GetCircleDirection() ?? 1.0f)).Normalized();
+					direction = DeterministicSteering.SmoothDirection(
+						_smoothedSteeringDirection,
+						direction,
+						SteeringResponsiveness,
+						deltaSeconds);
 				}
+				_smoothedSteeringDirection = direction;
+				_hasSmoothedSteeringDirection = direction != Vector3.Zero;
 
 				float glitch = _movementComponent?.GetMovementGlitch(deltaSeconds) ?? 0.0f;
 				if (glitch != 0.0f)
 					direction = direction.Rotated(Vector3.Up, glitch);
-				if (GroupBiasHigh)
-					direction = ApplyGroupCohesion(direction);
 				velocity.X = direction.X * MoveSpeed * movementMultiplier;
 				velocity.Z = direction.Z * MoveSpeed * movementMultiplier;
 
@@ -414,6 +648,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			}
 			else
 			{
+				_hasSmoothedSteeringDirection = false;
 				Decelerate(ref velocity, deltaSeconds, timeScale);
 			}
 		}
@@ -434,6 +669,13 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			if (_player is not null &&
 				_player.GlobalPosition.DistanceSquaredTo(GlobalPosition) <= AttackRange * AttackRange)
 			{
+				if (_combatPatternBranch == CombatPatternBranch.F &&
+					TryStartPatternFeint(_player))
+				{
+					return;
+				}
+
+				_patternFeintPending = false;
 				_attackTimer = _predatorBehavior?.GetAttackIntervalSeconds() ?? AttackCooldown;
 				EmitSignal(SignalName.AttackRequested, _player);
 			}
@@ -451,34 +693,30 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		return GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Player");
 	}
 
-	private Vector3 ApplyGroupCohesion(Vector3 direction)
+	private void RefreshCachedPlayer(double delta)
 	{
-		if (!IsInsideTree())
-			return direction;
+		if (_player is not null && GodotObject.IsInstanceValid(_player))
+			return;
 
-		Vector3 center = Vector3.Zero;
-		int count = 0;
-		foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
-		{
-			if (node is not EnemyController enemy || enemy == this ||
-				!GodotObject.IsInstanceValid(enemy) ||
-				GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > 144.0f)
-			{
-				continue;
-			}
+		_player = null;
+		_playerLookupTimer -= (float)delta;
+		if (_playerLookupTimer > 0.0f)
+			return;
 
-			center += enemy.GlobalPosition;
-			count++;
-		}
+		_playerLookupTimer = PlayerLookupInterval;
+		_player = FindPlayer();
+	}
 
-		if (count == 0)
-			return direction;
-
-		Vector3 cohesion = center / count - GlobalPosition;
-		cohesion.Y = 0.0f;
-		return cohesion.LengthSquared() <= RotationEpsilonSquared
-			? direction
-			: (direction * 0.75f + cohesion.Normalized() * 0.25f).Normalized();
+	internal static SteeringMode ResolveSteeringMode(
+		CombatPatternBranch branch,
+		bool feintPending,
+		bool movementCircle)
+	{
+		if (feintPending)
+			return SteeringMode.Evasive;
+		if (branch == CombatPatternBranch.D)
+			return SteeringMode.Flank;
+		return movementCircle ? SteeringMode.Strafe : SteeringMode.Approach;
 	}
 
 	private Vector3 GetCommandedMovementTarget(Vector3 fallback)
