@@ -1372,6 +1372,7 @@ public partial class PlayerController :
             if (target is IDamageReceiver receiver)
             {
                 receiver.ApplyDamage(MeleeDamage);
+                GD.Print("[Player] Corte ejecutado.");
                 return true;
             }
             target = target.GetParent();
@@ -1526,7 +1527,8 @@ public partial class PlayerController :
             return;
         }
 
-        if (@event.IsActionPressed(MeleeAction) &&
+        if (!_isFusedWithAegis &&
+            @event.IsActionPressed(MeleeAction) &&
             @event is not InputEventKey { Echo: true })
         {
             TryMelee();
