@@ -29,6 +29,7 @@ func _ready() -> void:
 	_bridge.horde_plan_changed.connect(_on_horde_plan)
 	_bridge.world_event_changed.connect(_on_world_event)
 	_bridge.network_state_changed.connect(_on_network_state)
+	_bridge.parry_started_feedback.connect(_on_parry_started)
 	_bridge.parry_feedback.connect(_on_parry)
 	_bridge.lock_on_feedback.connect(_on_lock_on)
 	_bridge.object_feedback.connect(_on_object_action)
@@ -52,6 +53,8 @@ func _exit_tree() -> void:
 		_bridge.world_event_changed.disconnect(_on_world_event)
 	if _bridge.network_state_changed.is_connected(_on_network_state):
 		_bridge.network_state_changed.disconnect(_on_network_state)
+	if _bridge.parry_started_feedback.is_connected(_on_parry_started):
+		_bridge.parry_started_feedback.disconnect(_on_parry_started)
 	if _bridge.parry_feedback.is_connected(_on_parry):
 		_bridge.parry_feedback.disconnect(_on_parry)
 	if _bridge.lock_on_feedback.is_connected(_on_lock_on):
@@ -142,6 +145,9 @@ func _on_parry(succeeded: bool) -> void:
 	if not succeeded:
 		return
 	_show_feedback("PARRY // CONTRAATAQUE", Color(0.43, 0.96, 0.89))
+
+func _on_parry_started() -> void:
+	_show_feedback("PARRY // VENTANA ABIERTA", Color(0.55, 0.82, 1.0))
 
 func _on_lock_on(active: bool) -> void:
 	_lock_on_active = active

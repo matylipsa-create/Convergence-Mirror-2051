@@ -6,6 +6,7 @@ signal horde_plan_changed(wave: int, enemies: int, arena_id: String, world_boss:
 signal world_event_changed(active: bool, boss_id: String, next_unix_seconds: int)
 signal player_profile_changed(profile_json: String)
 signal network_state_changed(connected: bool)
+signal parry_started_feedback
 signal parry_feedback(succeeded: bool)
 signal combat_feedback(action: String, origin: Vector3)
 signal lock_on_feedback(active: bool)
@@ -79,6 +80,8 @@ func _ready() -> void:
 
 	if _player.has_signal("ParrySucceeded"):
 		_player.ParrySucceeded.connect(_on_parry_succeeded)
+	if _player.has_signal("ParryStarted"):
+		_player.ParryStarted.connect(_on_parry_started)
 	if _player.has_signal("DamageTaken"):
 		_player.DamageTaken.connect(_on_damage_taken)
 	if _player.has_signal("HarpoonModeChanged"):
@@ -109,6 +112,8 @@ func _exit_tree() -> void:
 	if _player != null:
 		if _player.has_signal("ParrySucceeded") and _player.ParrySucceeded.is_connected(_on_parry_succeeded):
 			_player.ParrySucceeded.disconnect(_on_parry_succeeded)
+		if _player.has_signal("ParryStarted") and _player.ParryStarted.is_connected(_on_parry_started):
+			_player.ParryStarted.disconnect(_on_parry_started)
 		if _player.has_signal("DamageTaken") and _player.DamageTaken.is_connected(_on_damage_taken):
 			_player.DamageTaken.disconnect(_on_damage_taken)
 		if _player.has_signal("HarpoonModeChanged") and _player.HarpoonModeChanged.is_connected(_on_harpoon_mode_changed):
@@ -308,6 +313,10 @@ func _on_network_state_changed(connected: bool) -> void:
 func _on_parry_succeeded() -> void:
 	parry_feedback.emit(true)
 	_play_camera_feedback(0.018, 2.8)
+
+func _on_parry_started() -> void:
+	parry_started_feedback.emit()
+	_play_camera_feedback(0.008, -0.5)
 
 func _on_damage_taken(_amount: float, _health: float) -> void:
 	combat_feedback.emit("damage", Vector3.ZERO)

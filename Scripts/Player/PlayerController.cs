@@ -46,6 +46,8 @@ public partial class PlayerController :
     private const int WallTraversalModeNone = 0;
     private const int WallTraversalModeRun = 1;
     private const int WallTraversalModeWalk = 2;
+    private const float LockOnMaximumRange = 35.0f;
+    private const float LockOnTurnSpeed = 8.0f;
     private const float MedkitUseDurationSeconds = 2.0f;
     private const float SmallMedkitHealing = 25.0f;
     private const float LargeMedkitHealing = 75.0f;
@@ -323,6 +325,9 @@ public partial class PlayerController :
 
     [Signal]
     public delegate void ParrySucceededEventHandler();
+
+    [Signal]
+    public delegate void ParryStartedEventHandler();
 
     [Signal]
     public delegate void HarpoonModeChangedEventHandler(int mode);
@@ -786,6 +791,7 @@ public partial class PlayerController :
 
         _isParrying = true;
         _parryTimer = ParryWindowSeconds;
+        EmitSignal(SignalName.ParryStarted);
         GD.Print("[Player] Parry iniciado.");
     }
 
@@ -1353,12 +1359,16 @@ public partial class PlayerController :
 
     public bool TryMelee()
     {
-        if (_isDead || _camera is null)
+        if (_isDead)
+            return false;
+
+        Camera3D? rayCamera = ResolveMeleeRayCamera();
+        if (rayCamera is null)
             return false;
 
         PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
-            _camera.GlobalPosition,
-            _camera.GlobalPosition + (-_camera.GlobalBasis.Z * MeleeRange));
+            rayCamera.GlobalPosition,
+            rayCamera.GlobalPosition + (-rayCamera.GlobalBasis.Z * MeleeRange));
         query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
         Godot.Collections.Dictionary hit =
             GetWorld3D().DirectSpaceState.IntersectRay(query);
@@ -1380,18 +1390,29 @@ public partial class PlayerController :
         return false;
     }
 
+    private Camera3D? ResolveMeleeRayCamera()
+    {
+        Camera3D? rayCamera = _camera;
+        if (_cameraMode == CameraMode.Shoulder && _thirdPersonCamera is not null && _thirdPersonCamera.Current)
+            rayCamera = _thirdPersonCamera;
+        else if (_cameraMode == CameraMode.Isometric && _tacticalCamera is not null && _tacticalCamera.Current)
+            rayCamera = _tacticalCamera;
+        return rayCamera;
+    }
+
     public bool ToggleLockOn()
     {
         if (_lockOnActive)
         {
             _lockOnActive = false;
             _lockOnTarget = null;
+            _tacticalCamera?.SetLockOnTarget(null);
             NotifyFrontLockOn(false);
             return false;
         }
 
         Node3D? nearest = null;
-        float nearestDistanceSquared = float.PositiveInfinity;
+        float nearestDistanceSquared = LockOnMaximumRange * LockOnMaximumRange;
         foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
         {
             if (node is not Node3D enemy ||
@@ -1399,7 +1420,8 @@ public partial class PlayerController :
                 !enemy.IsInsideTree())
                 continue;
             float distanceSquared = GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
-            if (distanceSquared < nearestDistanceSquared)
+            if (distanceSquared < nearestDistanceSquared &&
+                HasLineOfSightTo(enemy))
             {
                 nearestDistanceSquared = distanceSquared;
                 nearest = enemy;
@@ -1410,22 +1432,75 @@ public partial class PlayerController :
             return false;
         _lockOnTarget = nearest;
         _lockOnActive = true;
+        _tacticalCamera?.SetLockOnTarget(
+            _cameraMode == CameraMode.Isometric ? nearest : null);
         NotifyFrontLockOn(true);
         return true;
     }
 
-    private void UpdateLockOn()
+    private bool HasLineOfSightTo(Node3D target)
+    {
+        Camera3D? camera = ResolveMeleeRayCamera();
+        Vector3 origin = camera?.GlobalPosition ?? GlobalPosition + Vector3.Up;
+        Vector3 targetPosition = target.GlobalPosition;
+        PhysicsRayQueryParameters3D query =
+            PhysicsRayQueryParameters3D.Create(origin, targetPosition);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        Godot.Collections.Dictionary hit =
+            GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (!hit.TryGetValue("collider", out Variant colliderVariant) ||
+            colliderVariant.AsGodotObject() is not Node hitNode)
+        {
+            return true;
+        }
+
+        return hitNode == target || target.IsAncestorOf(hitNode);
+    }
+
+    private void UpdateLockOn(float deltaSeconds)
     {
         if (!_lockOnActive)
             return;
         if (_lockOnTarget is null ||
             !GodotObject.IsInstanceValid(_lockOnTarget) ||
-            !_lockOnTarget.IsInsideTree())
+            !_lockOnTarget.IsInsideTree() ||
+            GlobalPosition.DistanceSquaredTo(_lockOnTarget.GlobalPosition) >
+                LockOnMaximumRange * LockOnMaximumRange)
         {
             _lockOnActive = false;
             _lockOnTarget = null;
+            _tacticalCamera?.SetLockOnTarget(null);
             NotifyFrontLockOn(false);
+            return;
         }
+
+        Camera3D? camera = ResolveMeleeRayCamera();
+        Vector3 origin = camera?.GlobalPosition ?? GlobalPosition + Vector3.Up;
+        Vector3 direction = _lockOnTarget.GlobalPosition - origin;
+        float horizontalLength = Mathf.Sqrt(
+            direction.X * direction.X + direction.Z * direction.Z);
+        if (horizontalLength <= 0.0001f)
+            return;
+
+        float blend = 1.0f - Mathf.Exp(-LockOnTurnSpeed * deltaSeconds);
+        Vector3 playerRotation = GlobalRotation;
+        float targetYaw = Mathf.Atan2(-direction.X, -direction.Z);
+        playerRotation.Y = Mathf.LerpAngle(playerRotation.Y, targetYaw, blend);
+        GlobalRotation = playerRotation;
+
+        if (_cameraPivot is null)
+            return;
+
+        float maxPitch = Mathf.DegToRad(MaximumLookAngle);
+        float targetPitch = Mathf.Clamp(
+            Mathf.Atan2(direction.Y, horizontalLength),
+            -maxPitch,
+            maxPitch);
+        Vector3 pivotRotation = _cameraPivot.Rotation;
+        pivotRotation.X = Mathf.LerpAngle(pivotRotation.X, targetPitch, blend);
+        _cameraPivot.Rotation = pivotRotation;
+        if (_dynamicCamera is not null)
+            _dynamicCamera.LookPitch = pivotRotation.X;
     }
 
     public bool TryPickupObject()
@@ -1757,6 +1832,8 @@ public partial class PlayerController :
                 -maxPitch,
                 maxPitch);
             _cameraPivot.Rotation = pivotRotation;
+            if (_dynamicCamera is not null)
+                _dynamicCamera.LookPitch = pivotRotation.X;
         }
     }
 
@@ -1814,7 +1891,7 @@ public partial class PlayerController :
         if (_isFusedWithAegis)
             return;
 
-        UpdateLockOn();
+        UpdateLockOn((float)delta);
 
         if (_heldObject is not null)
         {
@@ -2252,6 +2329,13 @@ public partial class PlayerController :
 
         camera.MakeCurrent();
         _cameraMode = mode;
+        if (_tacticalCamera is not null)
+        {
+            _tacticalCamera.SetLockOnTarget(
+                mode == CameraMode.Isometric && _lockOnActive
+                    ? _lockOnTarget
+                    : null);
+        }
         _mutationVisual?.SetThirdPersonVisible(mode != CameraMode.FirstPerson);
         if (_playerVisual is not null)
             _playerVisual.Visible = mode != CameraMode.FirstPerson;

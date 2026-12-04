@@ -14,6 +14,8 @@ public partial class DynamicCamera3D : Node3D
     [Export]
     public Vector3 CameraOffset { get; set; } = new(0.0f, 2.5f, 4.0f);
 
+    public float LookPitch { get; set; }
+
     private Node3D? _player;
     private SpringArm3D? _springArm;
 
@@ -76,6 +78,9 @@ public partial class DynamicCamera3D : Node3D
             return;
         }
 
-        GlobalRotation = new Vector3(0.0f, _player.GlobalRotation.Y + Mathf.Pi, 0.0f);
+        GlobalRotation = new Vector3(
+            LookPitch,
+            _player.GlobalRotation.Y + Mathf.Pi,
+            0.0f);
     }
 }

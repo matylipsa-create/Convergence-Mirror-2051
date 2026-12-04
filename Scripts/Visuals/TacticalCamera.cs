@@ -19,6 +19,7 @@ public partial class TacticalCamera : Camera3D
     public Vector3 TargetOffset { get; set; } = new(0.0f, 12.0f, -8.0f);
 
     private Node3D? _target;
+    private Node3D? _lockOnTarget;
     private float _targetFov = 75.0f;
 
     public override void _Ready()
@@ -51,7 +52,12 @@ public partial class TacticalCamera : Camera3D
         float followWeight = 1.0f - Mathf.Exp(-Mathf.Max(0.0f, FollowSpeed) * dt);
         float zoomWeight = 1.0f - Mathf.Exp(-Mathf.Max(0.0f, ZoomSpeed) * dt);
         Vector3 desiredPosition = _target.GlobalPosition + TargetOffset;
-        Vector3 lookDirection = _target.GlobalPosition - desiredPosition;
+        Node3D focusTarget = _lockOnTarget is not null &&
+            GodotObject.IsInstanceValid(_lockOnTarget) &&
+            _lockOnTarget.IsInsideTree()
+                ? _lockOnTarget
+                : _target;
+        Vector3 lookDirection = focusTarget.GlobalPosition - desiredPosition;
 
         if (lookDirection.LengthSquared() > Mathf.Epsilon)
         {
@@ -79,5 +85,10 @@ public partial class TacticalCamera : Camera3D
         _target = newTarget;
         TargetOffset = newOffset;
         _targetFov = newFov;
+    }
+
+    public void SetLockOnTarget(Node3D? target)
+    {
+        _lockOnTarget = target;
     }
 }
