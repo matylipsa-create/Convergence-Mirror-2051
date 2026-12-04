@@ -15,6 +15,7 @@ signal harpoon_mode_feedback(mode: int)
 signal aegis_presence_changed(deployed: bool)
 signal aegis_fusion_feedback(active: bool)
 signal aegis_camera_feedback(mode: String)
+signal wall_traversal_feedback(mode: int)
 
 const AEGIS_CHASSIS_VISIBILITY_LAYER: int = 2
 const AEGIS_CENTRAL_FOV_KICK: float = -3.0
@@ -49,6 +50,7 @@ var _feedback_base_roll: float = 0.0
 
 func _ready() -> void:
 	_scene_tree = get_tree()
+	_scene_tree.node_added.connect(_on_node_added)
 	var existing_aegis: Array[Node] = _scene_tree.get_nodes_in_group("Aegis")
 	for aegis: Node in existing_aegis:
 		_bind_aegis(aegis)
@@ -81,6 +83,8 @@ func _ready() -> void:
 		_player.DamageTaken.connect(_on_damage_taken)
 	if _player.has_signal("HarpoonModeChanged"):
 		_player.HarpoonModeChanged.connect(_on_harpoon_mode_changed)
+	if _player.has_signal("WallTraversalChanged"):
+		_player.WallTraversalChanged.connect(_on_wall_traversal_changed)
 
 	_symbiosis = _player.get_node_or_null("SymbiosisController")
 	if _symbiosis != null and _symbiosis.has_signal("FormChanged"):
@@ -100,6 +104,8 @@ func _exit_tree() -> void:
 		_orchestrator.GameEventRaised.disconnect(_on_game_event)
 	if _network != null and _network.has_signal("ConnectionStateChanged") and _network.ConnectionStateChanged.is_connected(_on_network_state_changed):
 		_network.ConnectionStateChanged.disconnect(_on_network_state_changed)
+	if _scene_tree != null and _scene_tree.node_added.is_connected(_on_node_added):
+		_scene_tree.node_added.disconnect(_on_node_added)
 	if _player != null:
 		if _player.has_signal("ParrySucceeded") and _player.ParrySucceeded.is_connected(_on_parry_succeeded):
 			_player.ParrySucceeded.disconnect(_on_parry_succeeded)
@@ -107,6 +113,8 @@ func _exit_tree() -> void:
 			_player.DamageTaken.disconnect(_on_damage_taken)
 		if _player.has_signal("HarpoonModeChanged") and _player.HarpoonModeChanged.is_connected(_on_harpoon_mode_changed):
 			_player.HarpoonModeChanged.disconnect(_on_harpoon_mode_changed)
+		if _player.has_signal("WallTraversalChanged") and _player.WallTraversalChanged.is_connected(_on_wall_traversal_changed):
+			_player.WallTraversalChanged.disconnect(_on_wall_traversal_changed)
 	if _symbiosis != null and _symbiosis.has_signal("FormChanged") and _symbiosis.FormChanged.is_connected(_on_form_changed):
 		_symbiosis.FormChanged.disconnect(_on_form_changed)
 	for aegis: Node in _aegis_controllers:
@@ -146,6 +154,10 @@ func _bind_aegis(aegis: Node) -> bool:
 	aegis.connect("PilotFusionChanged", fusion_callback)
 	aegis.tree_exiting.connect(exiting_callback)
 	return true
+
+func _on_node_added(node: Node) -> void:
+	if node.is_in_group("Aegis") and _bind_aegis(node):
+		aegis_presence_changed.emit(true)
 
 func _on_aegis_tree_exiting(aegis: Node) -> void:
 	if aegis == _active_aegis:
@@ -312,6 +324,9 @@ func _on_harpoon_mode_changed(mode: int) -> void:
 	if _has_received_harpoon_mode:
 		_play_camera_feedback(0.006, 0.8)
 	_has_received_harpoon_mode = true
+
+func _on_wall_traversal_changed(mode: int) -> void:
+	wall_traversal_feedback.emit(mode)
 
 func _publish_lock_on(active: bool) -> void:
 	_lock_on_active = active

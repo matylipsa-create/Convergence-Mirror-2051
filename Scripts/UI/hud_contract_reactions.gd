@@ -13,6 +13,7 @@ var _aegis_deployed: bool = false
 var _aegis_fused: bool = false
 var _aegis_camera_mode: String = "off"
 var _lock_on_active: bool = false
+var _wall_traversal_mode: int = 0
 
 func _ready() -> void:
 	var player: Node = get_tree().get_first_node_in_group("Player")
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_bridge.aegis_presence_changed.connect(_on_aegis_presence)
 	_bridge.aegis_fusion_feedback.connect(_on_aegis_fusion)
 	_bridge.aegis_camera_feedback.connect(_on_aegis_camera_mode)
+	_bridge.wall_traversal_feedback.connect(_on_wall_traversal)
 	_aegis_deployed = bool(_bridge.call("is_aegis_deployed"))
 	_refresh_combat_state()
 
@@ -66,6 +68,8 @@ func _exit_tree() -> void:
 		_bridge.aegis_fusion_feedback.disconnect(_on_aegis_fusion)
 	if _bridge.aegis_camera_feedback.is_connected(_on_aegis_camera_mode):
 		_bridge.aegis_camera_feedback.disconnect(_on_aegis_camera_mode)
+	if _bridge.wall_traversal_feedback.is_connected(_on_wall_traversal):
+		_bridge.wall_traversal_feedback.disconnect(_on_wall_traversal)
 
 func _build_labels() -> void:
 	var hud: CanvasLayer = get_parent() as CanvasLayer
@@ -179,6 +183,10 @@ func _on_aegis_camera_mode(mode: String) -> void:
 	_aegis_camera_mode = mode
 	_pulse_combat_state(Color(0.60, 0.92, 0.96))
 
+func _on_wall_traversal(mode: int) -> void:
+	_wall_traversal_mode = mode
+	_pulse_combat_state(Color(0.55, 0.95, 0.75))
+
 func _refresh_combat_state() -> void:
 	if _combat_state_label == null:
 		return
@@ -196,6 +204,10 @@ func _refresh_combat_state() -> void:
 		text += " // ARPON " + _harpoon_mode_name(_harpoon_mode)
 	if _lock_on_active:
 		text += " // LOCK-ON"
+	if _wall_traversal_mode == 1:
+		text += " // PARED // CARRERA"
+	elif _wall_traversal_mode == 2:
+		text += " // PARED // ANDAR"
 	_combat_state_label.text = text
 
 func _pulse_combat_state(color: Color) -> void:

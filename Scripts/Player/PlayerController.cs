@@ -43,6 +43,9 @@ public partial class PlayerController :
     private const string MedkitAction = "medkit";
     private const string ArmorPatchAction = "armor_patch";
     private const string TacticalLidarAction = "tactical_lidar";
+    private const int WallTraversalModeNone = 0;
+    private const int WallTraversalModeRun = 1;
+    private const int WallTraversalModeWalk = 2;
     private const float MedkitUseDurationSeconds = 2.0f;
     private const float SmallMedkitHealing = 25.0f;
     private const float LargeMedkitHealing = 75.0f;
@@ -141,6 +144,9 @@ public partial class PlayerController :
 
     [Export]
     public bool HasMagneticBoots { get; set; } = true;
+
+    [Export(PropertyHint.Range, "1.0,2.0,0.05")]
+    public float WallRunSpeedMultiplier { get; private set; } = 1.15f;
 
     [Export(PropertyHint.Range, "1.0,30.0,0.5")]
     public float MagneticStickForce { get; set; } = 10.0f;
@@ -306,6 +312,7 @@ public partial class PlayerController :
     private bool _lockOnActive;
     private Node3D? _lockOnTarget;
     private RigidBody3D? _heldObject;
+    private int _wallTraversalMode;
     private static readonly StringName InputTag = new("player.movement");
 
     [Signal]
@@ -321,6 +328,9 @@ public partial class PlayerController :
     public delegate void HarpoonModeChangedEventHandler(int mode);
 
     [Signal]
+    public delegate void WallTraversalChangedEventHandler(int mode);
+
+    [Signal]
     public delegate void MentalStabilityChangedEventHandler(float stability);
 
     public float Health => _health;
@@ -330,6 +340,7 @@ public partial class PlayerController :
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
     public bool TacticalLidarActive => _tacticalLidarActive;
     public bool LockOnActive => _lockOnActive;
+    public int CurrentWallTraversalMode => _wallTraversalMode;
     public Node3D? LockOnTarget => _lockOnTarget;
     public int CurrentMedkits =>
         GetStoredShopItemCount(SmallMedkitItemId) + GetStoredShopItemCount(LargeMedkitItemId);
@@ -354,6 +365,75 @@ public partial class PlayerController :
 
     internal Vector3 GetMovementDirection(Vector2 input) =>
         (GlobalBasis * new Vector3(input.X, 0.0f, input.Y)).Normalized();
+
+    private int GetWallTraversalMode(Vector2 input, bool onFloor)
+    {
+        if (!HasMagneticBoots || _isDead || _isUsingMedkit ||
+            _mountedElite is not null || !IsOnWall() ||
+            input.LengthSquared() <= 0.01f)
+        {
+            return WallTraversalModeNone;
+        }
+
+        if (Input.IsActionPressed(CrouchAction))
+            return WallTraversalModeWalk;
+        if (!onFloor && Input.IsActionPressed(JumpAction))
+            return WallTraversalModeRun;
+        return WallTraversalModeNone;
+    }
+
+    private bool TryGetWallTraversalVelocity(
+        Vector2 input,
+        int mode,
+        float movementSpeed,
+        out Vector3 wallVelocity)
+    {
+        wallVelocity = Vector3.Zero;
+        Vector3 wallNormal = GetWallNormal().Normalized();
+        Vector3 wallUp = Vector3.Up.Slide(wallNormal).Normalized();
+        if (wallNormal.LengthSquared() <= 0.0001f ||
+            wallUp.LengthSquared() <= 0.0001f)
+        {
+            return false;
+        }
+
+        Vector3 wallRight = wallNormal.Cross(wallUp).Normalized();
+        if (wallRight.Dot(GlobalBasis.X) < 0.0f)
+            wallRight = -wallRight;
+
+        Vector3 direction;
+        float speed = movementSpeed;
+        if (mode == WallTraversalModeWalk)
+        {
+            direction = wallRight * input.X - wallUp * input.Y;
+        }
+        else
+        {
+            float alongWall = Mathf.Abs(input.X) >= Mathf.Abs(input.Y)
+                ? input.X
+                : -input.Y;
+            if (Mathf.Abs(alongWall) <= 0.1f)
+                return false;
+            direction = wallRight * Mathf.Sign(alongWall);
+            speed *= WallRunSpeedMultiplier;
+        }
+
+        if (direction.LengthSquared() <= 0.0001f)
+            return false;
+
+        wallVelocity = direction.Normalized() * speed -
+            wallNormal * MagneticStickForce;
+        return true;
+    }
+
+    private void SetWallTraversalMode(int mode)
+    {
+        if (_wallTraversalMode == mode)
+            return;
+
+        _wallTraversalMode = mode;
+        EmitSignal(SignalName.WallTraversalChanged, mode);
+    }
 
     public float Heal(float amount)
     {
@@ -1894,10 +1974,25 @@ public partial class PlayerController :
         float movementSpeed = CurrentMovementSpeed *
             (_symbiosisController?.MovementSpeedMultiplier ?? 1.0f);
 
-        velocity.X = Mathf.MoveToward(
-            velocity.X, direction.X * movementSpeed, acceleration * deltaSeconds);
-        velocity.Z = Mathf.MoveToward(
-            velocity.Z, direction.Z * movementSpeed, acceleration * deltaSeconds);
+        int wallTraversalMode = GetWallTraversalMode(input, onFloor);
+        if (wallTraversalMode != WallTraversalModeNone &&
+            TryGetWallTraversalVelocity(
+                input,
+                wallTraversalMode,
+                movementSpeed,
+                out Vector3 wallVelocity))
+        {
+            SetWallTraversalMode(wallTraversalMode);
+            velocity = wallVelocity;
+        }
+        else
+        {
+            SetWallTraversalMode(WallTraversalModeNone);
+            velocity.X = Mathf.MoveToward(
+                velocity.X, direction.X * movementSpeed, acceleration * deltaSeconds);
+            velocity.Z = Mathf.MoveToward(
+                velocity.Z, direction.Z * movementSpeed, acceleration * deltaSeconds);
+        }
 
         float landingImpactSpeed = velocity.Y;
         Velocity = velocity;
@@ -1932,6 +2027,7 @@ public partial class PlayerController :
         }
 
         TrackAegisController(aegis);
+        SetWallTraversalMode(WallTraversalModeNone);
         _isFusedWithAegis = true;
         Velocity = Vector3.Zero;
         if (_collisionShape is not null)
@@ -2336,6 +2432,7 @@ public partial class PlayerController :
             throw new InvalidOperationException("The player cannot mount another Elite Colossus.");
 
         colossus.OnPilotMount(this);
+        SetWallTraversalMode(WallTraversalModeNone);
         _mountedElite = colossus;
         _hitTriggerCharge = 0;
         _climbProgress = 0.3f;
