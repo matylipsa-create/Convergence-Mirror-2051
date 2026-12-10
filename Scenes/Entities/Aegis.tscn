@@ -72,6 +72,18 @@ position = Vector3(0, 0.05, -0.57)
 mesh = SubResource("SphereMesh_aegis_core")
 material_override = SubResource("ShaderMaterial_aegis")
 
+[node name="WeaponSockets" type="Node3D" parent="."]
+
+[node name="Back" type="Node3D" parent="WeaponSockets"]
+position = Vector3(0, 1.65, 0.55)
+rotation = Vector3(0, 1.5708, -0.18)
+
+[node name="Hands" type="Node3D" parent="WeaponSockets"]
+position = Vector3(0.58, 1.05, -0.85)
+
+[node name="Shoulders" type="Node3D" parent="WeaponSockets"]
+position = Vector3(-0.88, 1.85, 0.12)
+
 [node name="AegisCamera" type="Camera3D" parent="."]
 position = Vector3(0, 1.65, 4.1)
 rotation = Vector3(-0.15, 0, 0)
@@ -84,6 +96,10 @@ script = ExtResource("5_assembly")
 [node name="MechaWeaponHolster" type="Node" parent="."]
 script = ExtResource("7_holster")
 WeaponVisualPath = NodePath("../HolsterWeapon")
+BackSocketPath = NodePath("../WeaponSockets/Back")
+HandsSocketPath = NodePath("../WeaponSockets/Hands")
+ShouldersSocketPath = NodePath("../WeaponSockets/Shoulders")
+PoseRootPath = NodePath("../VisualRoot")
 
 [node name="HolsterWeapon" type="Node3D" parent="."]
 visible = false

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "baseCoreSlots": 4,
+  "inheritedPassiveLimit": 5,
+  "paths": [
+    { "id": "None", "core": "None", "languageKey": "path.none" },
+    { "id": "White", "core": "WhiteCore", "languageKey": "path.white" },
+    { "id": "Dark", "core": "DarkCore", "languageKey": "path.dark" },
+    { "id": "Grey", "core": "GreyCore", "languageKey": "path.grey" }
+  ]
+}

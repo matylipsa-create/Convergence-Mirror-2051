@@ -21,6 +21,20 @@
     "mission.5.title": "Zona de exclusión",
     "mission.5.description": "Llegá al complejo y cortá la transmisión.",
     "npc.medic.name": "Médica",
-    "npc.scout.name": "Explorador"
+    "npc.scout.name": "Explorador",
+    "path.none": "Senda sin elegir",
+    "path.white": "Senda Blanca",
+    "path.dark": "Senda Oscura",
+    "path.grey": "Senda Gris",
+    "enemy.behavior.stalker": "Acecho y cerco",
+    "enemy.study.stalker": "El enemigo estudia la distancia antes de cerrar el paso.",
+    "enemy.behavior.brute": "Avance y guardia",
+    "enemy.study.brute": "El enemigo registra el daño recibido y refuerza su avance.",
+    "enemy.behavior.swarm": "Envolvimiento de grupo",
+    "enemy.study.swarm": "El enemigo estudia agrupaciones y rutas de flanqueo.",
+    "enemy.behavior.aberrant": "Finta y desplazamiento irregular",
+    "enemy.study.aberrant": "El enemigo estudia cambios de ritmo y rutas de escape.",
+    "enemy.behavior.colossal": "Avance pesado y control de zona",
+    "enemy.study.colossal": "El enemigo registra la presión y protege su zona."
   }
 }

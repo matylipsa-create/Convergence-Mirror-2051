@@ -13,6 +13,7 @@ public partial class MovementComponent : Node
     private float _glitchSign = 1.0f;
     private float _resolvedSpeed;
     private float _resolvedTurnRate;
+    private float _circleDirection = 1.0f;
 
     public MovementProfile? Profile => _profile;
 
@@ -45,12 +46,22 @@ public partial class MovementComponent : Node
         if (_enemy is null && GetParent() is EnemyController parent)
             _enemy = parent;
 
-        _resolvedSpeed = profile.HasRandomSpeed
-            ? (float)GD.RandRange(profile.SpeedRange![0], profile.SpeedRange[1])
-            : profile.Speed;
-        _resolvedTurnRate = profile.HasRandomTurnRate
-            ? (float)GD.RandRange(profile.TurnRateRange![0], profile.TurnRateRange[1])
-            : profile.TurnRate;
+        string enemyId = _enemy?.GetEnemyId() ?? profile.Id;
+        uint identityHash = AppendStableHash(2166136261, enemyId);
+        identityHash = AppendStableHash(identityHash, profile.Id);
+        _circleDirection = (identityHash & 1u) == 0 ? 1.0f : -1.0f;
+        _resolvedSpeed = ResolveDeterministicRange(
+            profile.SpeedRange,
+            profile.Speed,
+            enemyId,
+            profile.Id,
+            "speed");
+        _resolvedTurnRate = ResolveDeterministicRange(
+            profile.TurnRateRange,
+            profile.TurnRate,
+            enemyId,
+            profile.Id,
+            "turnRate");
 
         ApplyToEnemy();
     }
@@ -86,6 +97,15 @@ public partial class MovementComponent : Node
         _pauseClock = 0.0f;
         _glitchClock = 0.0f;
         _glitchSign = 1.0f;
+        _circleDirection = ResolveFallbackCircleDirection();
+    }
+
+    internal void SetStableId(int stableId)
+    {
+        if (stableId <= 0)
+            throw new System.ArgumentOutOfRangeException(nameof(stableId));
+
+        _circleDirection = (stableId & 1) == 0 ? 1.0f : -1.0f;
     }
 
     public bool ShouldPause(float delta)
@@ -136,11 +156,53 @@ public partial class MovementComponent : Node
         if (_profile?.Circle != true)
             return 0.0f;
 
-        return GetInstanceId() % 2 == 0 ? 1.0f : -1.0f;
+        return _circleDirection;
+    }
+
+    private float ResolveFallbackCircleDirection()
+    {
+        if (_profile is null)
+            return 1.0f;
+
+        string enemyId = _enemy?.GetEnemyId() ?? _profile.Id;
+        uint identityHash = AppendStableHash(2166136261, enemyId);
+        identityHash = AppendStableHash(identityHash, _profile.Id);
+        return (identityHash & 1u) == 0 ? 1.0f : -1.0f;
     }
 
     private static bool IsValidRange(float[]? range) =>
         range is null || (range.Length == 2 &&
             float.IsFinite(range[0]) && float.IsFinite(range[1]) &&
             range[0] > 0.0f && range[1] >= range[0]);
+
+    private static float ResolveDeterministicRange(
+        float[]? range,
+        float fallback,
+        string enemyId,
+        string profileId,
+        string parameter)
+    {
+        if (range is not { Length: 2 })
+            return fallback;
+
+        uint hash = 2166136261;
+        hash = AppendStableHash(hash, enemyId);
+        hash = AppendStableHash(hash, profileId);
+        hash = AppendStableHash(hash, parameter);
+        float normalized = hash / (float)uint.MaxValue;
+        return range[0] + (range[1] - range[0]) * normalized;
+    }
+
+    private static uint AppendStableHash(uint hash, string value)
+    {
+        foreach (char character in value)
+        {
+            hash ^= character;
+            hash *= 16777619;
+        }
+
+        hash ^= 0xFF;
+        hash *= 16777619;
+        return hash;
+    }
 }

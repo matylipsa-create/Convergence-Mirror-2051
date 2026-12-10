@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Convergence.Binders;
 using Godot;
 using GodotFileAccess = Godot.FileAccess;
 
@@ -121,10 +122,14 @@ public partial class ProceduralEnemyVisualBinder : Node3D
         if (!GodotFileAccess.FileExists(BlueprintPath))
             throw new FileNotFoundException($"Enemy blueprints were not found: '{BlueprintPath}'.");
 
+        string json = GodotFileAccess.GetFileAsString(BlueprintPath);
+        if (!JsonSynapseAgent.TryValidateContentJson(json, out string error))
+            throw new InvalidDataException($"Enemy blueprints '{BlueprintPath}' are invalid: {error}.");
+
         try
         {
             EnemyBlueprintDocument? document = JsonSerializer.Deserialize<EnemyBlueprintDocument>(
-                GodotFileAccess.GetFileAsString(BlueprintPath),
+                json,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (document is null ||
                 document.SchemaVersion != 1 ||

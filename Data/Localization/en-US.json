@@ -21,6 +21,20 @@
     "mission.5.title": "Exclusion Zone",
     "mission.5.description": "Reach the complex and cut the transmission.",
     "npc.medic.name": "Medic",
-    "npc.scout.name": "Scout"
+    "npc.scout.name": "Scout",
+    "path.none": "Unchosen path",
+    "path.white": "White Path",
+    "path.dark": "Dark Path",
+    "path.grey": "Grey Path",
+    "enemy.behavior.stalker": "Stalk and encircle",
+    "enemy.study.stalker": "The enemy studies distance before closing in.",
+    "enemy.behavior.brute": "Advance and guard",
+    "enemy.study.brute": "The enemy records damage and reinforces its advance.",
+    "enemy.behavior.swarm": "Group encirclement",
+    "enemy.study.swarm": "The enemy studies groupings and flanking routes.",
+    "enemy.behavior.aberrant": "Feint and irregular movement",
+    "enemy.study.aberrant": "The enemy studies changes in pace and escape routes.",
+    "enemy.behavior.colossal": "Heavy advance and area control",
+    "enemy.study.colossal": "The enemy records pressure and protects its area."
   }
 }

@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using Convergence.Core;
+using Convergence.Progression;
 
 namespace ConquerOfDarkness;
 
@@ -13,14 +15,46 @@ public partial class MemoryComponent : Node
     private EnemyController? _enemy;
     private WeatherSystem? _weather;
     private Node3D? _player;
+    private PathSystem? _pathSystem;
+    private PathSystem? _localizedPathSystem;
+    private EnemyStudyProfile? _studyProfile;
+    private string _localizedBehavior = string.Empty;
+    private string _localizedSignal = string.Empty;
+    private string _localizedPath = string.Empty;
+    private float _playerLookupTimer;
     private float _previousHealth;
     private bool _playerWasNearby;
     private ulong _simulationUsec;
+    private int _studyObservationCount;
+    private readonly long[] _studyA = new long[3];
+    private readonly long[] _studyB = new long[3];
+    private bool _hasStudyLanguage;
+    private PathType? _localizedPathType;
+    private string _localizedLocale = string.Empty;
 
     [Export(PropertyHint.Range, "1.0,100.0,1.0")]
     public float PlayerProximityRadius { get; set; } = 20.0f;
 
     public int Count => _count;
+    public int StudyObservationCount => _studyObservationCount;
+    public EnemyStudyDecision StudyDecision { get; private set; }
+    public string StudiedRoute => _studyProfile?.GetRoute(StudyDecision.SelectedBranch) ?? string.Empty;
+    public string LocalizedStudyBehavior => _localizedBehavior;
+    public string LocalizedStudySignal => _localizedSignal;
+    public string LocalizedPath => _localizedPath;
+
+    public void ConfigureStudy(EnemyStudyProfile? profile)
+    {
+        _studyProfile = profile;
+        _localizedBehavior = profile is null
+            ? string.Empty
+            : EnemyStudyCatalog.GetLocalizedText(profile.BehaviorKey);
+        _localizedSignal = profile is null
+            ? string.Empty
+            : EnemyStudyCatalog.GetLocalizedText(profile.LanguageKey);
+        _hasStudyLanguage = profile is not null;
+        EvaluateStudyDecision();
+    }
 
     public void Bind(EnemyController enemy)
     {
@@ -31,6 +65,22 @@ public partial class MemoryComponent : Node
         Unbind();
         _enemy = enemy;
         _previousHealth = _enemy.CurrentHealth;
+        _pathSystem = AIOrchestrator.Instance?.PathProgression;
+        RefreshLocalizedPath();
+        if (_studyProfile is null)
+        {
+            string? movementProfile = _enemy.ProfileData?.MovementProfile;
+            if (!string.IsNullOrWhiteSpace(movementProfile) &&
+                EnemyStudyCatalog.TryGet(movementProfile, out EnemyStudyProfile? studyProfile))
+            {
+                ConfigureStudy(studyProfile);
+            }
+            else
+            {
+                EvaluateStudyDecision();
+            }
+        }
+        EvaluateStudyDecision();
         _enemy.HealthChanged += OnHealthChanged;
         _weather = WeatherSystem.Instance;
         if (_weather is not null)
@@ -49,7 +99,14 @@ public partial class MemoryComponent : Node
             return;
 
         if (_player is null || !GodotObject.IsInstanceValid(_player))
-            _player = _enemy.GetTree().GetFirstNodeInGroup("Player") as Node3D;
+        {
+            _playerLookupTimer -= (float)delta;
+            if (_playerLookupTimer <= 0.0f)
+            {
+                _player = _enemy.GetTree().GetFirstNodeInGroup("Player") as Node3D;
+                _playerLookupTimer = 0.5f;
+            }
+        }
 
         bool nearby = _player is not null &&
             _enemy.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <=
@@ -76,6 +133,28 @@ public partial class MemoryComponent : Node
             _weather.WeatherChanged -= OnWeatherChanged;
         _enemy = null;
         _weather = null;
+        _pathSystem = null;
+        _localizedPathSystem = null;
+        _localizedPathType = null;
+        _localizedLocale = string.Empty;
+        _localizedPath = string.Empty;
+    }
+
+    internal void ResetForPool()
+    {
+        Array.Clear(_events);
+        _nextIndex = 0;
+        _count = 0;
+        _simulationUsec = 0;
+        _player = null;
+        _playerLookupTimer = 0.0f;
+        _playerWasNearby = false;
+        _studyObservationCount = 0;
+        Array.Clear(_studyA);
+        Array.Clear(_studyB);
+        _previousHealth = _enemy?.CurrentHealth ?? 0.0f;
+        RefreshLocalizedPath();
+        EvaluateStudyDecision();
     }
 
     public void RecordDamage(float amount) =>
@@ -154,6 +233,7 @@ public partial class MemoryComponent : Node
         _events[_nextIndex] = new MemoryEvent(kind, value, sourceId, _simulationUsec);
         _nextIndex = (_nextIndex + 1) % Capacity;
         _count = Math.Min(Capacity, _count + 1);
+        RecordStudyObservation(kind);
     }
 
     private void OnHealthChanged(float current, float maximum)
@@ -168,4 +248,83 @@ public partial class MemoryComponent : Node
         if (Enum.IsDefined(typeof(WeatherCondition), condition))
             RecordWeather((WeatherCondition)condition);
     }
+
+    private void RecordStudyObservation(MemoryEventKind kind)
+    {
+        if (_studyProfile is null)
+            return;
+
+        RefreshLocalizedPath();
+        if (_studyObservationCount < int.MaxValue)
+            _studyObservationCount++;
+        EnemyStudyBranch selected = _pathSystem?.CurrentPath switch
+        {
+            PathType.White => EnemyStudyBranch.C,
+            PathType.Dark => EnemyStudyBranch.D,
+            PathType.Grey => EnemyStudyBranch.F,
+            _ => kind switch
+            {
+                MemoryEventKind.PlayerNearby => EnemyStudyBranch.C,
+                MemoryEventKind.DamageTaken => EnemyStudyBranch.D,
+                _ => EnemyStudyBranch.F
+            }
+        };
+
+        for (int index = 0; index < 3; index++)
+        {
+            EnemyStudyBranch branch = (EnemyStudyBranch)(index + 1);
+            if (selected == branch)
+                _studyA[index] = IncrementSaturated(_studyA[index]);
+            else
+                _studyB[index] = IncrementSaturated(_studyB[index]);
+        }
+
+        EvaluateStudyDecision();
+    }
+
+    private void RefreshLocalizedPath()
+    {
+        PathType? currentPath = _pathSystem?.CurrentPath;
+        string locale = _pathSystem is null ? string.Empty : TranslationServer.GetLocale();
+        if (ReferenceEquals(_localizedPathSystem, _pathSystem) &&
+            _localizedPathType == currentPath &&
+            string.Equals(_localizedLocale, locale, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _localizedPathSystem = _pathSystem;
+        _localizedPathType = currentPath;
+        _localizedLocale = locale;
+        _localizedPath = _pathSystem is null
+            ? string.Empty
+            : EnemyStudyCatalog.GetLocalizedText(
+                _pathSystem.GetPathLanguageKey(currentPath!.Value),
+                locale);
+    }
+
+    private void EvaluateStudyDecision()
+    {
+        string? movementProfile = _enemy?.ProfileData?.MovementProfile;
+        bool hasMovementProfile = _studyProfile is not null &&
+            string.Equals(
+                movementProfile,
+                _studyProfile.MovementProfile,
+                StringComparison.OrdinalIgnoreCase);
+        bool hasStudyObservation = _studyProfile is not null &&
+            _studyObservationCount >= _studyProfile.RequiredObservations;
+
+        StudyDecision = EnemyStudyRules.Evaluate(
+            _studyProfile is not null,
+            hasMovementProfile,
+            hasStudyObservation,
+            _hasStudyLanguage,
+            new EnemyStudyBiasSnapshot(
+                _studyA[0], _studyB[0],
+                _studyA[1], _studyB[1],
+                _studyA[2], _studyB[2]));
+    }
+
+    private static long IncrementSaturated(long value) =>
+        value == long.MaxValue ? value : value + 1;
 }

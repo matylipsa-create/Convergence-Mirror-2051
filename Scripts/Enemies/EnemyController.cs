@@ -87,6 +87,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private float _playerLookupTimer;
 	private PredatorBehaviorController? _predatorBehavior;
 	private MovementComponent? _movementComponent;
+	private MemoryComponent? _memoryComponent;
 	private float _gravity;
 	private float _health;
 	private float _attackTimer;
@@ -145,6 +146,11 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	public delegate void AttackFeintedEventHandler(Node3D target);
 
 	public CombatPatternBranch CurrentCombatPattern => _combatPatternBranch;
+	public EnemyStudyDecision StudyDecision => _memoryComponent?.StudyDecision ?? default;
+	public string StudiedRoute => _memoryComponent?.StudiedRoute ?? string.Empty;
+	public string LocalizedStudyBehavior => _memoryComponent?.LocalizedStudyBehavior ?? string.Empty;
+	public string LocalizedStudySignal => _memoryComponent?.LocalizedStudySignal ?? string.Empty;
+	public string LocalizedPath => _memoryComponent?.LocalizedPath ?? string.Empty;
 	public EnemyCombatPosture CombatPosture { get; private set; }
 	public bool IsMultiPlayerAoeRequired => _multiPlayerAoeRequired;
 	public bool IsAttackFeintPending => _patternFeintPending;
@@ -169,7 +175,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_deathDebrisScene = GD.Load<PackedScene>(DeathDebrisScenePath)
 			?? throw new InvalidOperationException(
 				$"Enemy death debris scene could not be loaded: '{DeathDebrisScenePath}'.");
-		GetNodeOrNull<MemoryComponent>("MemoryComponent")?.Bind(this);
+		_memoryComponent = GetNodeOrNull<MemoryComponent>("MemoryComponent");
+		_memoryComponent?.Bind(this);
 		_poolProcessMode = ProcessMode;
 		_poolCollisionLayer = CollisionLayer;
 		_poolCollisionMask = CollisionMask;
@@ -382,9 +389,11 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_player = FindPlayer();
 		_playerLookupTimer = 0.0f;
 		_steeringNeighborCount = 0;
+		_steeringStableId = 0;
 		_hasSmoothedSteeringDirection = false;
 		_predatorBehavior?.ResetForPool();
 		_movementComponent?.ResetForPool();
+		_memoryComponent?.ResetForPool();
 	}
 
 	internal void SetSteeringStableId(int stableId)
@@ -394,6 +403,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 		_steeringStableId = stableId;
 		_hasSmoothedSteeringDirection = false;
+		_movementComponent?.SetStableId(stableId);
 	}
 
 	internal void SetSteeringNeighbors(IReadOnlyList<EnemyController> enemies)

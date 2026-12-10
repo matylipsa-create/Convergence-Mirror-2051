@@ -9,6 +9,7 @@ using Convergence.Binders;
 using Convergence.Core;
 using Convergence.UI;
 using ConquerOfDarkness;
+using ConquerOfDarkness.Data;
 using ConquerOfDarkness.Equipment;
 using Convergence.Modes.Horde;
 using Sinerys.Core.Persistence;
@@ -314,6 +315,8 @@ public partial class SaveDataTestRunner : Node
 
 	private async Task TestCharacterAndShopUi()
 	{
+		TestAegisAssemblyRules();
+
 		PackedScene creatorScene = GD.Load<PackedScene>("res://Scenes/UI/CharacterCreator.tscn")
 			?? throw new InvalidOperationException("Character creator scene could not be loaded.");
 		var creator = creatorScene.Instantiate<CharacterCreatorController>();
@@ -335,10 +338,39 @@ public partial class SaveDataTestRunner : Node
 			Assert(shop.CatalogItemCount == 6, "Shop UI did not load all catalog items.");
 
 			AddChild(binder);
-			for (int frame = 0; frame < 30 && binder.GetNodeOrNull<MeshInstance3D>("torso") == null; frame++)
+			for (int frame = 0; frame < 120 && !binder.IsAssemblyComplete; frame++)
 			{
 				await YieldOneFrame();
 			}
+			Assert(binder.IsAssemblyComplete, "AEGIS assembly did not finish its incremental work plan.");
+			Assert(
+				binder.MaxPartsCreatedInCycle <= AegisAssemblyBinder.MaxPartsPerCycle &&
+				binder.LastCyclePartsCreated <= AegisAssemblyBinder.MaxPartsPerCycle,
+				"AEGIS assembly exceeded its five-part cycle budget.");
+			Assert(binder.GetNodeOrNull<MeshInstance3D>("torso") is not null,
+				"AEGIS chassis catalog did not create its torso mesh.");
+
+			PlayerProgressData progress = GetNode<PlayerProgressStore>(
+				"/root/PlayerProgressStore").CurrentProgress;
+			Dictionary<AegisCustomizationSlot, string> effectiveLoadout =
+				AegisCustomizationManager.GetEffectiveLoadout(
+					progress.EquippedAegisPieces,
+					progress.AegisArchetype);
+			foreach ((AegisCustomizationSlot slot, string pieceId) in effectiveLoadout)
+			{
+				Assert(
+					binder.GetNodeOrNull<MeshInstance3D>($"Loadout_{slot}_{pieceId}") is not null,
+					$"AEGIS loadout slot '{slot}' did not create its preview mesh.");
+			}
+			int expectedGeneratedParts =
+				15 + effectiveLoadout.Count + (effectiveLoadout.ContainsKey(AegisCustomizationSlot.Arms) ? 1 : 0);
+			Assert(binder.GeneratedPartCount == expectedGeneratedParts,
+				"AEGIS preview did not assemble every chassis and loadout visual.");
+			Assert(binder.CurrentDecision.HasShapeCatalog &&
+				   binder.CurrentDecision.HasArtPalette &&
+				   binder.CurrentDecision.HasSavedProgress,
+				"AEGIS assembly rules did not recognize the loaded catalogs and progress.");
+
 			ShaderMaterial torsoMaterial = binder.GetNode<MeshInstance3D>("torso").MaterialOverride
 				as ShaderMaterial
 				?? throw new InvalidOperationException("AEGIS torso material was not created.");
@@ -346,6 +378,14 @@ public partial class SaveDataTestRunner : Node
 				torsoMaterial.GetShaderParameter("albedo_color").AsColor() ==
 				new Color(0.0f, 229.0f / 255.0f, 1.0f),
 				"Selected AEGIS color was not applied to the primary chassis material.");
+
+			binder.RefreshAssembly();
+			for (int frame = 0; frame < 120 && !binder.IsAssemblyComplete; frame++)
+				await YieldOneFrame();
+			Assert(binder.IsAssemblyComplete &&
+				   binder.GeneratedPartCount == expectedGeneratedParts &&
+				   binder.MaxPartsCreatedInCycle <= AegisAssemblyBinder.MaxPartsPerCycle,
+				"AEGIS hangar preview refresh did not preserve the incremental loadout assembly.");
 		}
 		finally
 		{
@@ -364,6 +404,72 @@ public partial class SaveDataTestRunner : Node
 				binder.Free();
 		}
 		await YieldOneFrame();
+	}
+
+	private void TestAegisAssemblyRules()
+	{
+		AegisAssemblyBiasSnapshot noBias = default;
+		AegisAssemblyDecision complete = AegisAssemblyRules.Evaluate(
+			true, true, true, true, in noBias);
+		Assert(complete.HasShapeCatalog &&
+			   complete.HasArtPalette &&
+			   complete.HasSavedProgress &&
+			   complete.HasExplicitCompleteLoadout &&
+			   !complete.IsBiasThresholdMet &&
+			   complete.SelectedBranch == AegisAssemblyBranch.C &&
+			   complete.AppliedRule == AegisAssemblyRule.CompleteLoadoutBaseline,
+			"Complete AEGIS resources and loadout did not resolve to the C baseline.");
+
+		AegisAssemblyDecision defaultedLoadout = AegisAssemblyRules.Evaluate(
+			true, true, true, false, in noBias);
+		Assert(!defaultedLoadout.HasExplicitCompleteLoadout &&
+			   defaultedLoadout.SelectedBranch == AegisAssemblyBranch.D &&
+			   defaultedLoadout.AppliedRule == AegisAssemblyRule.EffectiveLoadoutFallback,
+			"An incomplete explicit loadout did not resolve to the D fallback.");
+
+		AegisAssemblyBiasSnapshot equalBias = new(3, 2, 3, 2, 3, 2);
+		AegisAssemblyDecision cTie = AegisAssemblyRules.Evaluate(
+			true, true, true, true, in equalBias);
+		Assert(cTie.IsBiasThresholdMet &&
+			   Mathf.IsEqualApprox((float)cTie.BiasShare, 0.60f) &&
+			   cTie.BiasWinner == AegisAssemblyBranch.C &&
+			   cTie.SelectedBranch == AegisAssemblyBranch.C,
+			"Exactly 60% AEGIS bias or the C-first three-way tie-break failed.");
+
+		AegisAssemblyBiasSnapshot dTieBias = new(2, 3, 3, 2, 3, 2);
+		AegisAssemblyDecision dTie = AegisAssemblyRules.Evaluate(
+			true, true, true, true, in dTieBias);
+		Assert(dTie.BiasWinner == AegisAssemblyBranch.D &&
+			   dTie.SelectedBranch == AegisAssemblyBranch.D,
+			"The AEGIS D-before-F tie-break failed when C was below threshold.");
+
+		AegisAssemblyBiasSnapshot fBias = new(2, 3, 2, 3, 3, 2);
+		AegisAssemblyDecision fWinner = AegisAssemblyRules.Evaluate(
+			true, true, true, true, in fBias);
+		Assert(fWinner.BiasWinner == AegisAssemblyBranch.F &&
+			   fWinner.SelectedBranch == AegisAssemblyBranch.F,
+			"The AEGIS F branch was not selected when it alone met the threshold.");
+
+		AegisAssemblyBiasSnapshot belowThreshold = new(5, 4, 5, 4, 5, 4);
+		AegisAssemblyDecision noQualifiedBias = AegisAssemblyRules.Evaluate(
+			true, true, true, true, in belowThreshold);
+		Assert(!noQualifiedBias.IsBiasThresholdMet &&
+			   noQualifiedBias.SelectedBranch == AegisAssemblyBranch.C,
+			"AEGIS bias below 60% did not preserve the complete-loadout baseline.");
+
+		AegisAssemblyDecision missingCatalog = AegisAssemblyRules.Evaluate(
+			false, true, true, true, in noBias);
+		AegisAssemblyDecision missingPalette = AegisAssemblyRules.Evaluate(
+			true, false, true, true, in noBias);
+		AegisAssemblyDecision missingProgress = AegisAssemblyRules.Evaluate(
+			true, true, false, true, in noBias);
+		Assert(missingCatalog.SelectedBranch == AegisAssemblyBranch.F &&
+			   missingCatalog.AppliedRule == AegisAssemblyRule.MissingShapeCatalog &&
+			   missingPalette.SelectedBranch == AegisAssemblyBranch.F &&
+			   missingPalette.AppliedRule == AegisAssemblyRule.MissingArtPalette &&
+			   missingProgress.SelectedBranch == AegisAssemblyBranch.F &&
+			   missingProgress.AppliedRule == AegisAssemblyRule.MissingSavedProgress,
+			"Missing AEGIS source data did not deterministically select its F safety rules.");
 	}
 
 	private async Task TestJsonSynapseSave()

@@ -53,6 +53,47 @@ public static class JsonSynapseRules
     public const double BiasThreshold = 0.60;
     public const int MaximumPayloadCharacters = 1_048_576;
     public const int MaximumPayloadDepth = 32;
+    public const int MaximumContentJsonCharacters = 262_144;
+    public const int MaximumContentJsonDepth = 24;
+
+    public static bool TryValidateContentJson(string? json, out string error)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            error = "content_json_empty";
+            return false;
+        }
+        if (json.Length > MaximumContentJsonCharacters)
+        {
+            error = "content_json_too_large";
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(
+                json,
+                new JsonDocumentOptions
+                {
+                    AllowTrailingCommas = false,
+                    CommentHandling = JsonCommentHandling.Disallow,
+                    MaxDepth = MaximumContentJsonDepth
+                });
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                error = "content_json_root_not_object";
+                return false;
+            }
+        }
+        catch (JsonException)
+        {
+            error = "content_json_malformed";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 
     public static JsonSynapseDecision Evaluate(
         bool isJsonPayloadValid,
@@ -307,6 +348,9 @@ public partial class JsonSynapseAgent : Node, ISynapseAgent
     public string LastValidationError { get; private set; } = string.Empty;
     public string LastQueueError { get; private set; } = string.Empty;
     public JsonSynapseDecision CurrentDecision { get; private set; }
+
+    public static bool TryValidateContentJson(string? json, out string error) =>
+        JsonSynapseRules.TryValidateContentJson(json, out error);
 
     public void InitializeSynapse()
     {

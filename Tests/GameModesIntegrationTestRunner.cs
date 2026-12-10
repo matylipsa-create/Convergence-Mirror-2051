@@ -1,5 +1,6 @@
 using System;
 using ConquerOfDarkness.Core;
+using Convergence.Binders;
 using Godot;
 using Sinerys.Systems;
 using Sinerys.Vision.Modes.Horde;
@@ -25,6 +26,7 @@ public partial class GameModesIntegrationTestRunner : Node
         string savedGame = ReadUserFile(savePath, hadSavedGame);
 
         RunTest("Horde manager forwards wave events", TestHordeEvents);
+        RunTest("Environment rules resolve deterministic branches and bias", TestEnvironmentRules);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
         RunTest("PvPvE fall eliminates the practice player", TestPvPvEFallElimination);
         RunTest("Terrain visual is radius-limited without changing collision", TestTerrainVisualRadius);
@@ -97,6 +99,7 @@ public partial class GameModesIntegrationTestRunner : Node
             Assert(horde.CurrentWaveEnemyCount == expectedWaveCount,
                 "Horde wave size did not reflect the dynamic spawn multiplier.");
             Assert(bossWave == 0, "A non-leader wave emitted a boss event.");
+            TestHordeEnvironmentTransitions(horde);
 
             horde.SetDynamicSpawnMultiplier(2.0f);
             int expectedUpdatedWaveCount = Mathf.Min(
@@ -122,6 +125,119 @@ public partial class GameModesIntegrationTestRunner : Node
             eventBus.OnHordeWaveProgress -= OnWaveProgress;
             eventBus.OnHordeBossSpawned -= OnBossSpawned;
         }
+    }
+
+    private void TestEnvironmentRules()
+    {
+        var noBias = new EnvironmentBiasSnapshot(0, 0, 0, 0, 0, 0);
+        EnvironmentDecision withinBlock = EnvironmentRules.Evaluate(4, true, true, true, in noBias);
+        Assert(!withinBlock.IsBlockBoundary &&
+               withinBlock.HasTileTarget &&
+               withinBlock.HasSkyboxTarget &&
+               withinBlock.HasAudioTargets &&
+               !withinBlock.IsBiasThresholdMet &&
+               withinBlock.SelectedBranch == EnvironmentBranch.C &&
+               withinBlock.AppliedRule == EnvironmentRule.HoldWithinWaveBlock,
+            "The five deterministic decision flags or within-block rule were incorrect.");
+
+        var exactThreshold = new EnvironmentBiasSnapshot(3, 2, 0, 0, 0, 0);
+        EnvironmentDecision branchC = EnvironmentRules.Evaluate(5, true, true, true, in exactThreshold);
+        Assert(branchC.IsBlockBoundary &&
+               branchC.IsBiasThresholdMet &&
+               branchC.BiasShare >= EnvironmentRules.BiasThreshold &&
+               branchC.SelectedBranch == EnvironmentBranch.C &&
+               branchC.AppliedRule == EnvironmentRule.BiasDominance,
+            "The exact 60% C bias did not qualify.");
+
+        var biasD = new EnvironmentBiasSnapshot(0, 0, 6, 4, 0, 0);
+        EnvironmentDecision branchD = EnvironmentRules.Evaluate(5, true, true, true, in biasD);
+        Assert(branchD.SelectedBranch == EnvironmentBranch.D &&
+               branchD.BiasShare >= EnvironmentRules.BiasThreshold,
+            "The 60% D bias did not select branch D.");
+
+        var biasF = new EnvironmentBiasSnapshot(0, 0, 0, 0, 3, 2);
+        EnvironmentDecision branchF = EnvironmentRules.Evaluate(5, true, true, true, in biasF);
+        Assert(branchF.SelectedBranch == EnvironmentBranch.F,
+            "The 60% F bias did not select branch F.");
+
+        var tiedBias = new EnvironmentBiasSnapshot(3, 2, 3, 2, 3, 2);
+        EnvironmentDecision tie = EnvironmentRules.Evaluate(5, true, true, true, in tiedBias);
+        Assert(tie.SelectedBranch == EnvironmentBranch.C,
+            "Equal qualified shares did not use C > D > F tie-breaking.");
+        var tiedDFBias = new EnvironmentBiasSnapshot(0, 0, 3, 2, 3, 2);
+        EnvironmentDecision tieDOverF = EnvironmentRules.Evaluate(5, true, true, true, in tiedDFBias);
+        Assert(tieDOverF.SelectedBranch == EnvironmentBranch.D,
+            "Equal D/F shares did not use D > F tie-breaking.");
+
+        var belowThreshold = new EnvironmentBiasSnapshot(59, 41, 0, 0, 0, 0);
+        EnvironmentDecision rotationC = EnvironmentRules.Evaluate(5, true, true, true, in belowThreshold);
+        EnvironmentDecision rotationD = EnvironmentRules.Evaluate(10, true, true, true, in noBias);
+        EnvironmentDecision rotationF = EnvironmentRules.Evaluate(15, true, true, true, in noBias);
+        Assert(!rotationC.IsBiasThresholdMet &&
+               rotationC.SelectedBranch == EnvironmentBranch.C &&
+               rotationD.SelectedBranch == EnvironmentBranch.D &&
+               rotationF.SelectedBranch == EnvironmentBranch.F &&
+               rotationC.AppliedRule == EnvironmentRule.BlockRotation,
+            "Below-threshold block rotation did not follow deterministic C/D/F order.");
+
+        EnvironmentDecision noVisuals = EnvironmentRules.Evaluate(5, false, false, true, in noBias);
+        EnvironmentDecision partialVisuals = EnvironmentRules.Evaluate(5, true, false, true, in noBias);
+        EnvironmentDecision noAudio = EnvironmentRules.Evaluate(5, true, true, false, in noBias);
+        Assert(!noVisuals.ShouldApply &&
+               noVisuals.AppliedRule == EnvironmentRule.VisualTargetsUnavailable &&
+               partialVisuals.ShouldApply &&
+               partialVisuals.AppliedRule == EnvironmentRule.PartialVisualFallback &&
+               noAudio.SelectedBranch == EnvironmentBranch.C &&
+               noAudio.AppliedRule == EnvironmentRule.AudioFallback,
+            "Visual/audio fallback rules produced an unexpected decision.");
+    }
+
+    private static void TestHordeEnvironmentTransitions(HordeModeController horde)
+    {
+        EnvironmentBinder binder = horde.EnvironmentTransitions
+            ?? throw new InvalidOperationException("Horde environment binder was not registered.");
+        for (int wave = 1; wave <= 4; wave++)
+        {
+            EnvironmentDecision hold = binder.ProcessWaveCompleted(wave);
+            Assert(!hold.IsBlockBoundary && binder.AppliedTransitionCount == 0,
+                "The environment changed before completing a five-wave block.");
+        }
+
+        EnvironmentDecision fifthWave = binder.ProcessWaveCompleted(5);
+        EnvironmentTransitionPreset firstPreset = binder.CurrentPreset
+            ?? throw new InvalidOperationException("Wave 5 did not select an environment preset.");
+        Assert(fifthWave.ShouldApply &&
+               binder.AppliedTransitionCount == 1 &&
+               binder.CurrentBiomeId == firstPreset.BiomeId,
+            "Wave 5 did not apply exactly one environment transition.");
+        Assert(binder.BoundTileMaterial?.AlbedoColor == firstPreset.GroundColor,
+            "The five-wave transition did not update the cached terrain material.");
+        Godot.Environment skybox = binder.BoundWorldEnvironment?.Environment
+            ?? throw new InvalidOperationException("The Horde skybox environment was not bound.");
+        Assert(skybox.BackgroundMode == Godot.Environment.BGMode.Color &&
+               skybox.BackgroundColor == firstPreset.SkyColor &&
+               skybox.FogEnabled &&
+               skybox.FogLightColor == firstPreset.FogColor,
+            "The five-wave transition did not update the cached skybox and fog.");
+        if (binder.BoundMusicDirector is { } musicDirector)
+            Assert(musicDirector.CurrentMood == firstPreset.MusicMood,
+                "The five-wave transition did not update the music mood.");
+        if (binder.BoundHorrorDirector is { } horrorDirector)
+            Assert(horrorDirector.CurrentHorror == firstPreset.HorrorLevel,
+                "The five-wave transition did not coordinate the horror level.");
+        if (binder.BoundMusicSfxBinder is { } musicBinder)
+            Assert(musicBinder.CurrentHorror == firstPreset.HorrorLevel,
+                "The five-wave transition did not reach the music SFX binder.");
+
+        for (int wave = 6; wave <= 9; wave++)
+        {
+            EnvironmentDecision hold = binder.ProcessWaveCompleted(wave);
+            Assert(!hold.IsBlockBoundary && binder.AppliedTransitionCount == 1,
+                "The environment changed inside the second five-wave block.");
+        }
+        EnvironmentDecision tenthWave = binder.ProcessWaveCompleted(10);
+        Assert(tenthWave.ShouldApply && binder.AppliedTransitionCount == 2,
+            "Wave 10 did not apply the second environment transition.");
     }
 
     private void TestPvPvEEvents()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ConquerOfDarkness;
 using Convergence.Binders;
+using Convergence.Progression;
 using Godot;
 
 namespace Convergence.Core;
@@ -17,6 +18,9 @@ public partial class AIOrchestrator : Node
     public ArtbinderSynapseAgent? Artbinder { get; private set; }
     public JsonSynapseAgent? JsonPersistence { get; private set; }
     public RestProtocolAgent? RestProtocol { get; private set; }
+    public PathSystem? PathProgression { get; private set; }
+    public MusicSfXBinderAgent? MusicBinder { get; private set; }
+    public HorrorDirector? ImmersionDirector { get; private set; }
 
     public override void _EnterTree()
     {
@@ -30,8 +34,13 @@ public partial class AIOrchestrator : Node
 
     public override void _Ready()
     {
+        PathProgression = new PathSystem { Name = "PathSystem" };
+        AddChild(PathProgression);
+        RegisterAgent(PathProgression);
+
         var enemyCatalogLoader = new EnemyCatalogLoader { Name = "EnemyCatalogLoader" };
         AddChild(enemyCatalogLoader);
+        RegisterAgent(enemyCatalogLoader);
 
         CombatPatterns = new CombatPatternBinder { Name = "CombatPatternBinder" };
         AddChild(CombatPatterns);
@@ -66,6 +75,7 @@ public partial class AIOrchestrator : Node
         RegisterAgent(restAgent);
 
         var musicAgent = new MusicSfXBinderAgent { Name = "MusicSfXBinderAgent" };
+        MusicBinder = musicAgent;
         AddChild(musicAgent);
         RegisterAgent(musicAgent);
 
@@ -84,6 +94,7 @@ public partial class AIOrchestrator : Node
         RegisterAgent(proceduralAudio);
 
         var horrorDirector = new HorrorDirector { Name = "HorrorDirector" };
+        ImmersionDirector = horrorDirector;
         horrorDirector.Configure(musicAgent, artbinder, voiceBinder);
         AddChild(horrorDirector);
 
@@ -157,9 +168,14 @@ public partial class AIOrchestrator : Node
         }
 
         _agents.Clear();
+        StateMachine = null;
         CombatPatterns = null;
+        Artbinder = null;
         JsonPersistence = null;
         RestProtocol = null;
+        PathProgression = null;
+        MusicBinder = null;
+        ImmersionDirector = null;
         if (Instance == this)
         {
             Instance = null;

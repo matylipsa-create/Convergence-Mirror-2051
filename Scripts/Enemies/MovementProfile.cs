@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Convergence.Binders;
 using Godot;
 using GodotFileAccess = Godot.FileAccess;
 
@@ -92,6 +93,8 @@ public static class MovementProfileCatalog
             throw new FileNotFoundException($"Movement profile catalog not found: '{CatalogPath}'.");
 
         string json = GodotFileAccess.GetFileAsString(CatalogPath);
+        if (!JsonSynapseAgent.TryValidateContentJson(json, out string error))
+            throw new InvalidDataException($"Movement profile catalog '{CatalogPath}' is invalid: {error}.");
         MovementProfileDocument? document;
         try
         {

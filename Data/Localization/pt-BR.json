@@ -21,6 +21,20 @@
     "mission.5.title": "Zona de exclusão",
     "mission.5.description": "Chegue ao complexo e interrompa a transmissão.",
     "npc.medic.name": "Médica",
-    "npc.scout.name": "Batedor"
+    "npc.scout.name": "Batedor",
+    "path.none": "Caminho não escolhido",
+    "path.white": "Caminho Branco",
+    "path.dark": "Caminho Sombrio",
+    "path.grey": "Caminho Cinzento",
+    "enemy.behavior.stalker": "Perseguir e cercar",
+    "enemy.study.stalker": "O inimigo estuda a distância antes de avançar.",
+    "enemy.behavior.brute": "Avançar e defender",
+    "enemy.study.brute": "O inimigo registra o dano recebido e reforça o avanço.",
+    "enemy.behavior.swarm": "Cerco em grupo",
+    "enemy.study.swarm": "O inimigo estuda agrupamentos e rotas de flanqueamento.",
+    "enemy.behavior.aberrant": "Finta e movimento irregular",
+    "enemy.study.aberrant": "O inimigo estuda mudanças de ritmo e rotas de fuga.",
+    "enemy.behavior.colossal": "Avanço pesado e controle de área",
+    "enemy.study.colossal": "O inimigo registra a pressão e protege sua área."
   }
 }

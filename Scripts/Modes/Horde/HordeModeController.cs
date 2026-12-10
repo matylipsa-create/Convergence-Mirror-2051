@@ -71,14 +71,6 @@ public partial class HordeModeController : Node3D
         "field_training"
     };
 
-    private static readonly HordeSliceTransition[] SliceTransitions =
-    {
-        new("bosque_ciego", MusicMood.Pursuit, new Color(0.12f, 0.18f, 0.15f)),
-        new("costa_hundida", MusicMood.Combat, new Color(0.10f, 0.19f, 0.23f)),
-        new("ciudad_ceniza", MusicMood.Inferno, new Color(0.22f, 0.16f, 0.17f)),
-        new("giza_ionizada", MusicMood.LastEmber, new Color(0.28f, 0.23f, 0.16f))
-    };
-
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
     private readonly List<PerformanceHeldEnemy> _performanceHeldEnemies =
         new(ArtbinderRules.NormalEnemyLimit);
@@ -100,6 +92,7 @@ public partial class HordeModeController : Node3D
     private StandardMaterial3D? _campFloorMaterial;
     private PlayerCenteredTerrainVisual? _campTerrainVisual;
     private MusicDirector? _musicDirector;
+    private EnvironmentBinder? _environmentBinder;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
     private HordeScoreboardController? _scoreboard;
@@ -183,6 +176,7 @@ public partial class HordeModeController : Node3D
 
     public int CurrentWave { get; private set; }
     public string CurrentSliceBiomeId { get; private set; } = "pampa_mutada";
+    public EnvironmentBinder? EnvironmentTransitions => _environmentBinder;
     public int CurrentWaveEnemyCount => _waveEnemyCount;
     public float DynamicSpawnMultiplier => _dynamicSpawnMultiplier;
     public int DynamicMaximumConcurrentEnemies => _dynamicMaximumConcurrentEnemies;
@@ -279,6 +273,7 @@ public partial class HordeModeController : Node3D
             _player,
             _campFloorVisualSource
                 ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
+        InitializeEnvironmentBinder();
         _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
         _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
         _permanentRewardPanel.RewardOpened += PauseForPermanentReward;
@@ -302,6 +297,14 @@ public partial class HordeModeController : Node3D
     public override void _ExitTree()
     {
         _spawningEnabled = false;
+        if (_environmentBinder is not null)
+        {
+            if (AIOrchestrator.Instance is { } aiOrchestrator)
+                aiOrchestrator.UnregisterAgent(_environmentBinder);
+            else
+                _environmentBinder.ShutdownSynapse();
+            _environmentBinder = null;
+        }
         if (_combatPatternBinder is not null)
             _combatPatternBinder.DecisionChanged -= OnCombatPatternDecisionChanged;
         _combatPatternBinder = null;
@@ -1925,29 +1928,62 @@ public partial class HordeModeController : Node3D
 
     private void ApplySliceTransition(int completedWave)
     {
-        if (completedWave < 1 || completedWave > SliceTransitions.Length)
-            throw new ArgumentOutOfRangeException(nameof(completedWave));
-
-        HordeSliceTransition transition = SliceTransitions[completedWave - 1];
-        CurrentSliceBiomeId = transition.BiomeId;
-        StandardMaterial3D floorMaterial = _campFloorMaterial
-            ?? throw new InvalidOperationException("Horde camp floor material is not initialized.");
-        MeshInstance3D floorVisual = _campFloorVisualSource
-            ?? throw new InvalidOperationException("Horde camp floor visual is not initialized.");
-        floorMaterial.AlbedoColor = transition.GroundColor;
-        _campTerrainVisual?.RefreshMaterials(floorVisual);
-        _musicDirector?.SetMood(transition.MusicMood);
+        EnvironmentBinder environmentBinder = _environmentBinder
+            ?? throw new InvalidOperationException("Horde environment binder is not initialized.");
+        EnvironmentDecision decision = environmentBinder.ProcessWaveCompleted(completedWave);
+        if (decision.ShouldApply)
+            CurrentSliceBiomeId = environmentBinder.CurrentBiomeId;
 
         if (_sliceVignetteLabel is not null && _sliceVignettePanel is not null)
         {
             _sliceVignetteLabel.Text = completedWave == VerticalSliceWaveCap
-                ? $"VIGNETTE PLACEHOLDER // SLICE COMPLETE\nBIOME: {transition.BiomeId}  //  RETURNING TO SS ALLUVION"
-                : $"VIGNETTE PLACEHOLDER // WAVE {completedWave} COMPLETE\nBIOME SHIFT: {transition.BiomeId}";
+                ? $"VIGNETTE PLACEHOLDER // SLICE COMPLETE\nBIOME: {CurrentSliceBiomeId}  //  RETURNING TO SS ALLUVION"
+                : decision.IsBlockBoundary && decision.ShouldApply
+                    ? $"ENVIRONMENT BLOCK {decision.BlockIndex} // BIOME SHIFT: {CurrentSliceBiomeId}"
+                    : $"WAVE {completedWave} COMPLETE // ENVIRONMENT HOLD: {CurrentSliceBiomeId}";
             _sliceVignettePanel.Visible = true;
         }
 
-        EmitSignal(SignalName.SliceVignetteRequested, completedWave, transition.BiomeId);
-        EmitSignal(SignalName.SliceBiomeChanged, completedWave, transition.BiomeId);
+        EmitSignal(SignalName.SliceVignetteRequested, completedWave, CurrentSliceBiomeId);
+        EmitSignal(SignalName.SliceBiomeChanged, completedWave, CurrentSliceBiomeId);
+    }
+
+    private void InitializeEnvironmentBinder()
+    {
+        StandardMaterial3D tileMaterial = _campFloorMaterial
+            ?? throw new InvalidOperationException("Horde camp floor material is not initialized.");
+        MeshInstance3D tileVisual = _campFloorVisualSource
+            ?? throw new InvalidOperationException("Horde camp floor visual is not initialized.");
+        PlayerCenteredTerrainVisual terrainVisual = _campTerrainVisual
+            ?? throw new InvalidOperationException("Horde terrain visual is not initialized.");
+        WorldEnvironment worldEnvironment =
+            GetTree().CurrentScene?.GetNodeOrNull<WorldEnvironment>("WorldEnvironment")
+            ?? GetNodeOrNull<WorldEnvironment>("HordeWorldEnvironment")
+            ?? CreateHordeWorldEnvironment();
+
+        AIOrchestrator? aiOrchestrator = AIOrchestrator.Instance;
+        _environmentBinder = new EnvironmentBinder { Name = EnvironmentBinder.AgentId };
+        _environmentBinder.Configure(
+            tileMaterial,
+            tileVisual,
+            terrainVisual,
+            worldEnvironment,
+            GetViewport().GetCamera3D(),
+            _musicDirector,
+            aiOrchestrator?.MusicBinder,
+            aiOrchestrator?.ImmersionDirector);
+        AddChild(_environmentBinder);
+        if (aiOrchestrator is not null)
+            aiOrchestrator.RegisterAgent(_environmentBinder);
+        else
+            _environmentBinder.InitializeSynapse();
+    }
+
+    private WorldEnvironment CreateHordeWorldEnvironment()
+    {
+        var worldEnvironment = new WorldEnvironment { Name = "HordeWorldEnvironment" };
+        AddChild(worldEnvironment);
+        return worldEnvironment;
     }
 
     private void UpdateHordeHud()
@@ -2015,11 +2051,6 @@ public partial class HordeModeController : Node3D
     private readonly record struct PerformanceHeldEnemy(
         EnemyController Enemy,
         bool IsMythicBoss);
-
-    private readonly record struct HordeSliceTransition(
-        string BiomeId,
-        MusicMood MusicMood,
-        Color GroundColor);
 
     private void ValidateEnemyProfiles()
     {

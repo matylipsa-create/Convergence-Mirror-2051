@@ -198,7 +198,7 @@ namespace Convergence.Bosses
             GD.Print("[AegisPrime] Derrotado. Has obtenido el Núcleo Prime.");
             await LootRewardManager.Instance.OnBossDefeated("AegisPrime", 1000);
 
-            PathSystem? pathSystem = GetTree().Root.FindChild("PathSystem", true, false) as PathSystem;
+            PathSystem? pathSystem = AIOrchestrator.Instance?.PathProgression;
             if (pathSystem is not null)
             {
                 pathSystem.EquipCore(CoreType.GreyCore);

@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Convergence.Binders;
+using Convergence.Core;
 using Godot;
 using GodotFileAccess = Godot.FileAccess;
 
 namespace ConquerOfDarkness;
 
-public partial class EnemyCatalogLoader : Node
+public partial class EnemyCatalogLoader : Node, ISynapseAgent
 {
     public const string CatalogPath = "res://Data/Enemies/Enemy_Template.json";
 
@@ -18,8 +20,12 @@ public partial class EnemyCatalogLoader : Node
 
     private readonly Dictionary<string, EnemyData> _catalog =
         new(StringComparer.OrdinalIgnoreCase);
+    private bool _isLoaded;
 
     public static EnemyCatalogLoader? Instance { get; private set; }
+    public string AgentName => "Enemy_Catalog_Synapse";
+    public AgentBias Bias => AgentBias.Gameplay;
+    public bool IsActive { get; set; } = true;
     public int LoadedCount => _catalog.Count;
     public IReadOnlyCollection<EnemyData> Enemies => _catalog.Values;
 
@@ -33,6 +39,12 @@ public partial class EnemyCatalogLoader : Node
 
     public override void _Ready() => LoadCatalog();
 
+    public void InitializeSynapse() => LoadCatalog();
+
+    public void SynapseProcess(double delta, GlobalTelemetry telemetry) { }
+
+    public void ShutdownSynapse() { }
+
     public override void _ExitTree()
     {
         if (Instance == this)
@@ -41,10 +53,15 @@ public partial class EnemyCatalogLoader : Node
 
     public int LoadCatalog()
     {
+        if (_isLoaded)
+            return _catalog.Count;
         if (!GodotFileAccess.FileExists(CatalogPath))
             throw new FileNotFoundException($"Enemy template catalog was not found: '{CatalogPath}'.");
 
-        using JsonDocument document = JsonDocument.Parse(GodotFileAccess.GetFileAsString(CatalogPath));
+        string json = GodotFileAccess.GetFileAsString(CatalogPath);
+        if (!JsonSynapseAgent.TryValidateContentJson(json, out string error))
+            throw new InvalidDataException($"Enemy template catalog '{CatalogPath}' is invalid: {error}.");
+        using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("bestiary", out JsonElement bestiary) ||
@@ -106,6 +123,7 @@ public partial class EnemyCatalogLoader : Node
                 $"{_catalog.Count} complete records. Referenced external records were not supplied.");
         }
 
+        _isLoaded = true;
         GD.Print($"[EnemyCatalogLoader] Loaded {_catalog.Count} enemy records from {CatalogPath}.");
         return _catalog.Count;
     }

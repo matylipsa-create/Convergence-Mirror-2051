@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "movementProfile": "STALKER",
+      "routeC": "direct",
+      "routeD": "circle",
+      "routeF": "feint",
+      "behaviorKey": "enemy.behavior.stalker",
+      "languageKey": "enemy.study.stalker",
+      "requiredObservations": 3
+    },
+    {
+      "movementProfile": "BRUTE",
+      "routeC": "direct",
+      "routeD": "guard",
+      "routeF": "feint",
+      "behaviorKey": "enemy.behavior.brute",
+      "languageKey": "enemy.study.brute",
+      "requiredObservations": 3
+    },
+    {
+      "movementProfile": "SWARM",
+      "routeC": "surround",
+      "routeD": "flank",
+      "routeF": "scatter",
+      "behaviorKey": "enemy.behavior.swarm",
+      "languageKey": "enemy.study.swarm",
+      "requiredObservations": 3
+    },
+    {
+      "movementProfile": "ABERRANT",
+      "routeC": "feint",
+      "routeD": "flank",
+      "routeF": "scatter",
+      "behaviorKey": "enemy.behavior.aberrant",
+      "languageKey": "enemy.study.aberrant",
+      "requiredObservations": 4
+    },
+    {
+      "movementProfile": "COLOSSAL",
+      "routeC": "direct",
+      "routeD": "guard",
+      "routeF": "circle",
+      "behaviorKey": "enemy.behavior.colossal",
+      "languageKey": "enemy.study.colossal",
+      "requiredObservations": 5
+    }
+  ]
+}

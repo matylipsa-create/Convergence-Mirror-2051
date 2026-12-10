@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Convergence.Binders;
 using Godot;
 using GodotFileAccess = Godot.FileAccess;
 
@@ -51,6 +52,8 @@ public sealed class EnemyFactory : IDisposable
             throw new FileNotFoundException($"Enemy catalog was not found: '{_catalogPath}'.");
 
         string json = GodotFileAccess.GetFileAsString(_catalogPath);
+        if (!JsonSynapseAgent.TryValidateContentJson(json, out string contentError))
+            throw new InvalidDataException($"Enemy catalog '{_catalogPath}' is invalid: {contentError}.");
         EnemyCatalogDocument? document;
         try
         {
@@ -88,11 +91,14 @@ public sealed class EnemyFactory : IDisposable
         if (!GodotFileAccess.FileExists(BossCatalogPath))
             throw new FileNotFoundException($"Boss catalog was not found: '{BossCatalogPath}'.");
 
+        string bossJson = GodotFileAccess.GetFileAsString(BossCatalogPath);
+        if (!JsonSynapseAgent.TryValidateContentJson(bossJson, out string bossContentError))
+            throw new InvalidDataException($"Boss catalog '{BossCatalogPath}' is invalid: {bossContentError}.");
         BossCatalogDocument? bossDocument;
         try
         {
             bossDocument = JsonSerializer.Deserialize<BossCatalogDocument>(
-                GodotFileAccess.GetFileAsString(BossCatalogPath),
+                bossJson,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         }
         catch (JsonException exception)
@@ -234,7 +240,17 @@ public sealed class EnemyFactory : IDisposable
             enemy.SetMeta("WeakPoint", data.WeakPoint);
         if (!string.IsNullOrWhiteSpace(data.BossMechanic))
             enemy.SetMeta("BossMechanic", data.BossMechanic);
-        enemy.AddChild(new MemoryComponent { Name = "MemoryComponent" });
+        var memory = new MemoryComponent { Name = "MemoryComponent" };
+        if (!string.IsNullOrWhiteSpace(data.MovementProfile))
+        {
+            EnemyStudyCatalog.TryGet(data.MovementProfile, out EnemyStudyProfile? studyProfile);
+            memory.ConfigureStudy(studyProfile);
+        }
+        else
+        {
+            memory.ConfigureStudy(null);
+        }
+        enemy.AddChild(memory);
         if (!string.IsNullOrWhiteSpace(data.MovementProfile))
         {
             enemy.AddChild(new MovementComponent { Name = "MovementComponent" });

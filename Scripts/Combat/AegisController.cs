@@ -23,6 +23,9 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     public delegate void RampageStartedEventHandler();
 
     [Signal]
+    public delegate void RampageEndedEventHandler();
+
+    [Signal]
     public delegate void PilotEjectedEventHandler();
 
     [Signal]
@@ -651,6 +654,8 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         {
             if (_isPiloted)
                 TryUnfusePilot();
+            _isRampage = false;
+            EmitSignal(SignalName.RampageEnded);
             QueueFree();
             return;
         }
@@ -673,6 +678,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         pilot.GlobalPosition += Vector3.Up * 2.0f;
         pilot.Velocity = Vector3.Up * 2.5f;
         _isRampage = false;
+        EmitSignal(SignalName.RampageEnded);
         EmitSignal(SignalName.PilotEjected);
         QueueFree();
     }

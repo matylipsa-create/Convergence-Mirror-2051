@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Godot;
 using ConquerOfDarkness.AI.Executors;
+using Convergence.Binders;
+using Convergence.Core;
 using Convergence.Player;
 using Sinerys.Combat;
 
@@ -23,6 +25,7 @@ public partial class TacticalMechanicsTestRunner : Node
 
         TestPlayerInputBindings();
         TestCombatInputAdapter();
+        TestMechaWeaponDecisionRules();
 
         var destructibleScene = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn");
         _destructible = destructibleScene.Instantiate<Destructible>();
@@ -197,7 +200,19 @@ public partial class TacticalMechanicsTestRunner : Node
 
         Convergence.Binders.MechaWeaponHolsterBinder holster =
             aegis.GetNode<Convergence.Binders.MechaWeaponHolsterBinder>("MechaWeaponHolster");
+        Node3D poseRoot = aegis.GetNode<Node3D>("VisualRoot");
+        Vector3 omniPosePosition = poseRoot.Position;
+        Vector3 omniPoseRotation = poseRoot.Rotation;
+        Vector3 omniPoseScale = poseRoot.Scale;
         Assert(holster.IsActive, "The A.E.G.I.S. weapon holster did not initialize during fusion.");
+        Assert(holster.CurrentPhase == MechaCombatPhase.Omni &&
+               holster.CurrentBranch == MechaWeaponBranch.C &&
+               holster.CurrentSocket == MechaWeaponSocket.Hands,
+            "Pilot fusion did not route the weapon to the Omni hand socket.");
+        Assert(aegis.GetNode<Node3D>("WeaponSockets/Back") is not null &&
+               aegis.GetNode<Node3D>("WeaponSockets/Hands") is not null &&
+               aegis.GetNode<Node3D>("WeaponSockets/Shoulders") is not null,
+            "One or more A.E.G.I.S. weapon sockets are missing.");
 
         Destructible target = GD.Load<PackedScene>("res://Scenes/Combat/Destructible.tscn")
             .Instantiate<Destructible>();
@@ -230,6 +245,121 @@ public partial class TacticalMechanicsTestRunner : Node
         Assert(aegis.TryUnfusePilot(), "The A.E.G.I.S. pilot unfusion was rejected after fusion.");
         Assert(!aegis.IsPiloted, "The A.E.G.I.S. pilot unfusion did not release fusion.");
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Assert(holster.CurrentPhase == MechaCombatPhase.Omni &&
+               holster.CurrentSocket == MechaWeaponSocket.Back &&
+               holster.CurrentState == MechaWeaponHolsterState.Stowing,
+            "Pilot unfusion did not begin returning the weapon to the Omni back socket.");
+        holster.SynapseProcess(holster.StowSeconds + 0.01, new GlobalTelemetry());
+        Assert(holster.CurrentState == MechaWeaponHolsterState.Holstered &&
+               !aegis.GetNode<Node3D>("HolsterWeapon").Visible,
+            "The Omni return did not finish stowing the back-mounted weapon.");
+
+        holster.SetCombatPhase(MechaCombatPhase.Unleashed, false, true);
+        Assert(holster.CurrentPhase == MechaCombatPhase.Unleashed &&
+               holster.CurrentBranch == MechaWeaponBranch.C &&
+               holster.CurrentSocket == MechaWeaponSocket.Hands &&
+               poseRoot.Position.Y < omniPosePosition.Y &&
+               poseRoot.Rotation.X < omniPoseRotation.X &&
+               poseRoot.Scale.X > omniPoseScale.X,
+            "Unleashed threat posture did not select the animalistic hand socket.");
+        holster.SynapseProcess(holster.DeploySeconds + 0.01, new GlobalTelemetry
+        {
+            CurrentTensionLevel = 0.60f
+        });
+        Assert(holster.CurrentState == MechaWeaponHolsterState.Equipped &&
+               aegis.GetNode<Node3D>("HolsterWeapon").Position.IsEqualApprox(
+                   aegis.GetNode<Node3D>("WeaponSockets/Hands").Position),
+            "The Unleashed hand-socket transition did not complete at its cached anchor.");
+
+        holster.SetCombatPhase(MechaCombatPhase.Unleashed, false, false);
+        Assert(holster.CurrentBranch == MechaWeaponBranch.D &&
+               holster.CurrentSocket == MechaWeaponSocket.Shoulders,
+            "The Unleashed non-threat posture did not select the shoulder socket.");
+        holster.SynapseProcess(holster.DeploySeconds + 0.01, new GlobalTelemetry());
+        Assert(holster.CurrentState == MechaWeaponHolsterState.Equipped &&
+               aegis.GetNode<Node3D>("HolsterWeapon").Position.IsEqualApprox(
+                   aegis.GetNode<Node3D>("WeaponSockets/Shoulders").Position),
+            "The Unleashed shoulder-socket transition did not complete at its cached anchor.");
+
+        holster.SetCombatPhase(MechaCombatPhase.Omni, false, false);
+        holster.SynapseProcess(holster.StowSeconds + 0.01, new GlobalTelemetry());
+        Assert(holster.CurrentPhase == MechaCombatPhase.Omni &&
+               holster.CurrentBranch == MechaWeaponBranch.F &&
+               holster.CurrentSocket == MechaWeaponSocket.Back &&
+               holster.CurrentState == MechaWeaponHolsterState.Holstered &&
+               poseRoot.Position.IsEqualApprox(omniPosePosition) &&
+               poseRoot.Rotation.IsEqualApprox(omniPoseRotation) &&
+               poseRoot.Scale.IsEqualApprox(omniPoseScale),
+            "Returning from Unleashed did not reorder the weapon to the Omni back socket.");
+
+        holster.SynapseProcess(0.01, new GlobalTelemetry { CurrentTensionLevel = 0.60f });
+        Assert(holster.CurrentBranch == MechaWeaponBranch.D &&
+               holster.CurrentSocket == MechaWeaponSocket.Shoulders,
+            "AIOrchestrator tension telemetry at 60% did not select the braced shoulder layout.");
+        holster.SynapseProcess(holster.DeploySeconds + 0.01, new GlobalTelemetry
+        {
+            CurrentTensionLevel = 0.60f
+        });
+        Assert(holster.CurrentState == MechaWeaponHolsterState.Equipped,
+            "The telemetry-driven shoulder deployment did not complete.");
+        holster.SynapseProcess(0.01, new GlobalTelemetry());
+        holster.SynapseProcess(holster.StowSeconds + 0.01, new GlobalTelemetry());
+        Assert(holster.CurrentBranch == MechaWeaponBranch.F &&
+               holster.CurrentState == MechaWeaponHolsterState.Holstered,
+            "Clearing threat telemetry did not restore the idle Omni back layout.");
+
+        aegis.TriggerRampageProtocol();
+        Assert(holster.CurrentPhase == MechaCombatPhase.Unleashed,
+            "Aegis rampage did not map to the Unleashed weapon phase.");
+        aegis.QueueFree();
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    private void TestMechaWeaponDecisionRules()
+    {
+        MechaWeaponDecision closeCombat = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(true, true, true, false, true));
+        Assert(closeCombat.A == 4 && closeCombat.B == 1 &&
+               Mathf.IsEqualApprox(closeCombat.SupportRatio, 0.8f) &&
+               closeCombat.Branch == MechaWeaponBranch.C,
+            "Unleashed threat votes did not favor branch C at an 80% support ratio.");
+
+        MechaWeaponDecision shoulderOnly = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(true, true, false, false, true));
+        Assert(shoulderOnly.A == 3 && shoulderOnly.B == 2 &&
+               Mathf.IsEqualApprox(shoulderOnly.SupportRatio, MechaWeaponHolsterBinder.MinimumSupportRatio) &&
+               shoulderOnly.Branch == MechaWeaponBranch.D &&
+               shoulderOnly.AppliedRule == "R2",
+            "Exactly 60% support did not pass the threshold and select branch D.");
+
+        MechaWeaponDecision cTie = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(true, true, true, false, true));
+        Assert(cTie.Branch == MechaWeaponBranch.C &&
+               cTie.AppliedRule.Contains("R1") &&
+               cTie.AppliedRule.Contains("tie C>D"),
+            "A C/D score tie did not resolve with the required C-first priority.");
+
+        MechaWeaponDecision dTie = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(false, false, true, true, true));
+        Assert(dTie.A == 3 && dTie.SupportRatio >= MechaWeaponHolsterBinder.MinimumSupportRatio &&
+               dTie.Branch == MechaWeaponBranch.D &&
+               dTie.AppliedRule.Contains("R4/R5") &&
+               dTie.AppliedRule.Contains("tie D>F"),
+            "A D/F score tie at the threshold did not resolve with D before F.");
+
+        MechaWeaponDecision pilotedHands = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(false, true, false, true, true));
+        Assert(pilotedHands.SupportRatio >= MechaWeaponHolsterBinder.MinimumSupportRatio &&
+               pilotedHands.Branch == MechaWeaponBranch.C &&
+               pilotedHands.AppliedRule == "R3",
+            "The piloted-hand rule did not independently select branch C.");
+
+        MechaWeaponDecision fallback = MechaWeaponHolsterBinder.EvaluateDecision(
+            new MechaWeaponDecisionInput(false, false, false, false, false));
+        Assert(fallback.A == 0 && fallback.B == 5 && fallback.SupportRatio < 0.60f &&
+               fallback.Branch == MechaWeaponBranch.F &&
+               fallback.AppliedRule == "Threshold fallback below 60%.",
+            "Support below 60% did not deterministically fall back to branch F.");
     }
 
     private async System.Threading.Tasks.Task TestParryInputAndRangedDamage()
