@@ -64,11 +64,19 @@ namespace Convergence.Enemies
             }
         }
 
+        // Real player damage through the unified entry point: mitigated by
+        // armor/buffs/DNA inside PlayerController, parryable when the
+        // attacker resolves as an EnemyController (bosses do not, so this
+        // melee is NOT parryable — same contract as Prime's laser/area).
+        // _player is cached in _Ready (no per-frame group search).
         private void PerformAttack()
         {
+            if (_player is PlayerController player && !player.IsDead &&
+                !player.IsTeardownStarted)
+            {
+                player.ApplyDamageFrom(Damage, this, CombatDamageTypes.Physical);
+            }
             GD.Print($"[BringerOfChaos] ¡Ataque METALFLESH! Daño: {Damage}");
-            // TODO: Aquí se conectará con el sistema de daño del jugador
-            // Ejemplo: _player.TakeDamage(Damage);
         }
 
         public void ApplyDamage(float amount)

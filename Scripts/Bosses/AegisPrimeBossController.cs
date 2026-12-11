@@ -8,7 +8,7 @@ using ConquerOfDarkness;
 
 namespace Convergence.Bosses
 {
-    public partial class AegisPrimeBossController : CharacterBody3D
+    public partial class AegisPrimeBossController : CharacterBody3D, IDamageReceiver
     {
         [Export] public float MaxHealth = 15000.0f;
         [Export] public float Phase2Threshold = 0.66f; // 66%
@@ -26,6 +26,22 @@ namespace Convergence.Bosses
         private float _currentHealth;
         private int _currentPhase = 1;
         private Node3D? _player;
+
+        // Observable contract (same shape as Omnios/TrueReversor):
+        // C# event + Godot signal for HUD/tests, no per-frame allocation.
+        // Godot signal `PhaseChanged` (delegate below) only — a C# event
+        // with the same name collides with the generated SignalName
+        // accessor (CS0102). Subscribers use += on the signal delegate.
+        [Signal]
+        public delegate void PhaseChangedEventHandler(int phase);
+        [Signal]
+        public delegate void DefeatedEventHandler();
+
+        public float CurrentHealth => _currentHealth;
+        public int CurrentPhase => _currentPhase;
+        public bool IsDefeated => _isDefeated;
+        public bool HasSummonedBringer => _hasSummoned;
+        public float HealthPercentage => MaxHealth > 0.0f ? _currentHealth / MaxHealth : 0.0f;
 
         private float _attackTimer = 0f;
         private float _attackCooldown = 2.0f;
@@ -53,19 +69,23 @@ namespace Convergence.Bosses
 
         private void UpdatePhase()
         {
-            float healthPercent = _currentHealth / MaxHealth;
+            float healthPercent = HealthPercentage;
 
+            // Evaluate BOTH thresholds every tick: a single massive hit can
+            // jump phase 1 -> 3, and the phase-2 summon must not be skipped.
+            if (healthPercent <= Phase2Threshold && _currentPhase < 2)
+            {
+                _currentPhase = 2;
+                GD.Print("[AegisPrime] FASE 2: Invocando al Bringer of Chaos.");
+                SummonBringerOfChaos();
+                EmitSignal(SignalName.PhaseChanged, 2);
+            }
             if (healthPercent <= Phase3Threshold && _currentPhase < 3)
             {
                 _currentPhase = 3;
                 GD.Print("[AegisPrime] FASE 3: Modo Berserk. Ataques de área activados.");
                 _attackCooldown = Phase3AttackCooldown;
-            }
-            else if (healthPercent <= Phase2Threshold && _currentPhase < 2)
-            {
-                _currentPhase = 2;
-                GD.Print("[AegisPrime] FASE 2: Invocando al Bringer of Chaos.");
-                SummonBringerOfChaos();
+                EmitSignal(SignalName.PhaseChanged, 3);
             }
         }
 
@@ -152,10 +172,15 @@ namespace Convergence.Bosses
 
         private void PerformAreaBurst()
         {
+            // Radius gate: the exported Phase3AreaRadius was decorative.
+            // Group lookup happens only on attack cadence (not per frame).
+            float radiusSquared = Phase3AreaRadius * Phase3AreaRadius;
             Godot.Collections.Array<Node> players = GetTree().GetNodesInGroup("Player");
             foreach (Node node in players)
             {
-                if (node is PlayerController player)
+                if (node is PlayerController player &&
+                    !player.IsDead && !player.IsTeardownStarted &&
+                    GlobalPosition.DistanceSquaredTo(player.GlobalPosition) <= radiusSquared)
                 {
                     player.ApplyDamageFrom(Phase3AreaDamage, this, CombatDamageTypes.Physical);
                 }
@@ -166,29 +191,43 @@ namespace Convergence.Bosses
 
         private void SummonBringerOfChaos()
         {
+            // Single-summon guard only: retries stay possible when the scene
+            // is unassigned (export wired later) instead of latching forever.
             if (_hasSummoned || BringerOfChaosScene == null) return;
 
             _hasSummoned = true;
-            var chaos = BringerOfChaosScene.Instantiate<Node3D>();
+            Node3D chaos = BringerOfChaosScene.Instantiate<Node3D>();
             GetTree().Root.AddChild(chaos);
             chaos.GlobalPosition = GlobalPosition + new Vector3(0, 0, 5);
             GD.Print("[AegisPrime] Bringer of Chaos desplegado.");
         }
 
-        public void TakeDamage(float amount)
+        // Unified damage contract (same shape as Omnios.ApplyDamage):
+        // finite validation, zero no-op, clamped at 0, phase evaluation is
+        // immediate so big hits crossing thresholds transition at once.
+        public void ApplyDamage(float amount)
         {
             if (!float.IsFinite(amount) || amount < 0.0f)
                 throw new ArgumentOutOfRangeException(nameof(amount));
             if (_isDefeated || amount == 0.0f)
                 return;
 
-            _currentHealth -= amount;
-            if (_currentHealth <= 0)
+            _currentHealth = Mathf.Max(0.0f, _currentHealth - amount);
+            if (_currentHealth <= 0.0f)
             {
                 Die();
+                return;
             }
+            UpdatePhase();
         }
 
+        public void TakeDamage(float amount) => ApplyDamage(amount);
+
+        // Prime reward: the defeated boss's core. There is no Prime form on
+        // AegisController yet (forms/piloting are separate systems), so the
+        // tangible grant is the boss_core loot deposit from OnBossDefeated
+        // plus the GreyCore path unlock below — inventing a Prime form here
+        // would fork the symbiosis contract. Signal fires for HUD/tests.
         private async void Die()
         {
             if (_isDefeated)
@@ -196,6 +235,7 @@ namespace Convergence.Bosses
 
             _isDefeated = true;
             GD.Print("[AegisPrime] Derrotado. Has obtenido el Núcleo Prime.");
+            EmitSignal(SignalName.Defeated);
             await LootRewardManager.Instance.OnBossDefeated("AegisPrime", 1000);
 
             PathSystem? pathSystem = AIOrchestrator.Instance?.PathProgression;
@@ -205,7 +245,6 @@ namespace Convergence.Bosses
                 GD.Print("[AegisPrime] Senda Gris desbloqueada: Núcleo GreyCore equipado al Portador.");
             }
 
-            // TODO: Otorgar la fase Prime al Aegis del jugador
             QueueFree();
         }
     }
