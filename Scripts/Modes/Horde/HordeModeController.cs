@@ -43,6 +43,9 @@ public partial class HordeModeController : Node3D
     private const float LodRefreshInterval = 0.25f;
     private const int LeaderWaveInterval = 10;
     private const int PermanentBossInterval = 100;
+    private const string CampFloorTexturePath = "res://Assets/lightweight/texture_08_64x64.png";
+    private const float CampFloorUvScale = 20.0f;
+    private const float CampFloorGridStrength = 0.85f;
     private const string BossEnemyId = "elite_enforcer";
     private const string ColossusEnemyId = "elite_colossus";
     private static readonly StringName SpawnWithinBudgetDeferredMethod =
@@ -271,6 +274,7 @@ public partial class HordeModeController : Node3D
         _campTerrainVisual = PlayerCenteredTerrainVisual.Attach(
             this,
             _player,
+            CampFloorGridStrength,
             _campFloorVisualSource
                 ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
         InitializeEnvironmentBinder();
@@ -785,11 +789,18 @@ public partial class HordeModeController : Node3D
             Position = new Vector3(0.0f, -0.5f, 0.0f)
         });
         AddChild(ground);
-        _campFloorMaterial = new StandardMaterial3D
+
+        // HordeCamp ships with no DirectionalLight3D and an empty (default
+        // black) WorldEnvironment, so the shaded floor rendered pitch black.
+        // Give the camp a cheap sun + ambient base (same values as the
+        // SS Alluvion hub) so the floor and props stay legible under Boost60.
+        AddChild(new DirectionalLight3D
         {
-            AlbedoColor = new Color(0.13f, 0.18f, 0.23f),
-            Roughness = 1.0f
-        };
+            Name = "CampSun",
+            Rotation = new Vector3(-0.82f, 0.55f, 0.0f),
+            LightEnergy = 1.15f
+        });
+        _campFloorMaterial = BuildCampFloorMaterial();
         _campFloorVisualSource = new MeshInstance3D
         {
             Name = "CampFloorVisualSource",
@@ -1981,9 +1992,49 @@ public partial class HordeModeController : Node3D
 
     private WorldEnvironment CreateHordeWorldEnvironment()
     {
-        var worldEnvironment = new WorldEnvironment { Name = "HordeWorldEnvironment" };
+        // A bare WorldEnvironment defaults to a black background with no
+        // ambient light, which is what left the camp floor pitch black.
+        // Provide a readable base (hub values) that EnvironmentBinder then
+        // animates per 5-wave block (background color + fog).
+        var environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.10f, 0.16f, 0.20f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.35f, 0.55f, 0.54f),
+            AmbientLightEnergy = 0.7f,
+            TonemapMode = Godot.Environment.ToneMapper.Linear
+        };
+        var worldEnvironment = new WorldEnvironment
+        {
+            Name = "HordeWorldEnvironment",
+            Environment = environment
+        };
         AddChild(worldEnvironment);
         return worldEnvironment;
+    }
+
+    private static StandardMaterial3D BuildCampFloorMaterial()
+    {
+        // Brighter blue-grey base (was 0.13/0.18/0.23, near-black unlit) with
+        // the lightweight 64x64 checker as tint variation. The readable grid
+        // itself is drawn by PlayerCenteredTerrainVisual's procedural lines
+        // (grid_strength below): the low-contrast checker alone washed out
+        // at gameplay distance. Uv1Scale feeds the shader's uv_scale, and
+        // PlayerCenteredTerrainVisual copies AlbedoColor/AlbedoTexture, so
+        // EnvironmentBinder ground-color transitions keep working unchanged.
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.30f, 0.40f, 0.48f),
+            Roughness = 1.0f,
+            Uv1Scale = new Vector3(CampFloorUvScale, CampFloorUvScale, 1.0f)
+        };
+        Texture2D? floorTexture = GD.Load<Texture2D>(CampFloorTexturePath);
+        if (floorTexture is not null)
+            material.AlbedoTexture = floorTexture;
+        else
+            GD.PushWarning($"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' is unavailable; using flat albedo.");
+        return material;
     }
 
     private void UpdateHordeHud()

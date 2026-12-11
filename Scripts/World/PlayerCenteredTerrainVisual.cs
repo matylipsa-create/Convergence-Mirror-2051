@@ -17,6 +17,8 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         uniform float metallic : hint_range(0.0, 1.0) = 0.0;
         uniform float maximum_visibility_radius = 20.0;
         uniform vec2 terrain_center = vec2(0.0);
+        uniform float uv_scale = 1.0;
+        uniform float grid_strength = 0.0;
 
         varying vec2 terrain_world_xz;
 
@@ -31,7 +33,14 @@ public partial class PlayerCenteredTerrainVisual : Node3D
 
             vec4 surface_color = albedo_color;
             if (has_albedo_texture) {
-                surface_color *= texture(albedo_texture, UV);
+                surface_color *= texture(albedo_texture, UV * uv_scale);
+            }
+
+            if (grid_strength > 0.0) {
+                vec2 grid_uv = fract(terrain_world_xz * uv_scale);
+                float grid_line = min(min(grid_uv.x, 1.0 - grid_uv.x), min(grid_uv.y, 1.0 - grid_uv.y));
+                float grid_mask = 1.0 - smoothstep(0.0, 0.08, grid_line);
+                surface_color.rgb = mix(surface_color.rgb, surface_color.rgb * 0.55, grid_mask * clamp(grid_strength, 0.0, 1.0));
             }
 
             ALBEDO = surface_color.rgb;
@@ -48,6 +57,13 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         Node parent,
         Node3D? player,
         params MeshInstance3D[] sourceFloors)
+        => Attach(parent, player, 0.0f, sourceFloors);
+
+    public static PlayerCenteredTerrainVisual Attach(
+        Node parent,
+        Node3D? player,
+        float gridStrength,
+        params MeshInstance3D[] sourceFloors)
     {
         if (parent is null)
             throw new ArgumentNullException(nameof(parent));
@@ -60,7 +76,7 @@ public partial class PlayerCenteredTerrainVisual : Node3D
             _player = player ?? parent as Node3D,
             _discoverPlayerFromGroup = player is null
         };
-        visual._floorBindings = CreateFloorBindings(sourceFloors);
+        visual._floorBindings = CreateFloorBindings(sourceFloors, gridStrength);
         visual.SetAsTopLevel(true);
         parent.AddChild(visual);
         visual.UpdateCenter();
@@ -93,11 +109,11 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         {
             FloorBinding binding = _floorBindings[index];
             binding.SourceMaterial = sourceMaterials[index];
-            ConfigureMaterial(binding.Material, binding.SourceMaterial);
+            ConfigureMaterial(binding.Material, binding.SourceMaterial, binding.GridStrength);
         }
     }
 
-    private static FloorBinding[] CreateFloorBindings(MeshInstance3D[] sourceFloors)
+    private static FloorBinding[] CreateFloorBindings(MeshInstance3D[] sourceFloors, float gridStrength)
     {
         var bindings = new FloorBinding[sourceFloors.Length];
         var shader = new Shader { Code = TerrainShaderCode };
@@ -107,8 +123,8 @@ public partial class PlayerCenteredTerrainVisual : Node3D
                 ?? throw new ArgumentException("A source floor cannot be null.", nameof(sourceFloors));
             StandardMaterial3D sourceMaterial = ResolveFloorMaterial(sourceFloor, null);
             var material = new ShaderMaterial { Shader = shader };
-            ConfigureMaterial(material, sourceMaterial);
-            bindings[index] = new FloorBinding(sourceFloor, sourceMaterial, material);
+            ConfigureMaterial(material, sourceMaterial, gridStrength);
+            bindings[index] = new FloorBinding(sourceFloor, sourceMaterial, material, gridStrength);
         }
 
         foreach (FloorBinding binding in bindings)
@@ -146,7 +162,8 @@ public partial class PlayerCenteredTerrainVisual : Node3D
 
     private static void ConfigureMaterial(
         ShaderMaterial target,
-        StandardMaterial3D source)
+        StandardMaterial3D source,
+        float gridStrength = 0.0f)
     {
         target.SetShaderParameter("albedo_color", source.AlbedoColor);
         target.SetShaderParameter("has_albedo_texture", source.AlbedoTexture is not null);
@@ -155,6 +172,8 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         target.SetShaderParameter("roughness", source.Roughness);
         target.SetShaderParameter("metallic", source.Metallic);
         target.SetShaderParameter("maximum_visibility_radius", MaximumVisibilityRadius);
+        target.SetShaderParameter("uv_scale", source.Uv1Scale.X);
+        target.SetShaderParameter("grid_strength", gridStrength);
     }
 
     private void UpdateCenter()
@@ -189,15 +208,18 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         public FloorBinding(
             MeshInstance3D sourceFloor,
             StandardMaterial3D sourceMaterial,
-            ShaderMaterial material)
+            ShaderMaterial material,
+            float gridStrength)
         {
             SourceFloor = sourceFloor;
             SourceMaterial = sourceMaterial;
             Material = material;
+            GridStrength = gridStrength;
         }
 
         public MeshInstance3D SourceFloor { get; }
         public StandardMaterial3D SourceMaterial { get; set; }
         public ShaderMaterial Material { get; }
+        public float GridStrength { get; }
     }
 }
