@@ -82,6 +82,16 @@ public partial class BreachAnomalyEffects : Node
     public void SetSpectrumVisorActive(PlayerController player, bool active)
     {
         ArgumentNullException.ThrowIfNull(player);
+        // Managed flag first: a disposed player throws on IsInstanceValid.
+        if (player.IsTeardownStarted)
+        {
+            if (!active && ReferenceEquals(_spectrumPlayer, player))
+            {
+                _spectrumPlayer = null;
+                _spectrumDrainElapsed = 0.0f;
+            }
+            return;
+        }
         if (!GodotObject.IsInstanceValid(player))
             throw new ArgumentException("Spectrum visor player must be a valid Godot object.", nameof(player));
 

@@ -310,7 +310,10 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
         if (_visualUpdateTimer <= 0.0f)
         {
             _visualUpdateTimer = VisualUpdateInterval;
-            if (_player is null || !GodotObject.IsInstanceValid(_player))
+            // Managed flag first: IsInstanceValid(_player) on a freed native
+            // instance throws ObjectDisposedException instead of returning
+            // false (Godot 4.7 C#). IsTeardownStarted is a plain bool field.
+            if (_player is null || _player.IsTeardownStarted || !GodotObject.IsInstanceValid(_player))
             {
                 _playerLookupTimer -= VisualUpdateInterval;
                 if (_playerLookupTimer <= 0.0f)
@@ -324,7 +327,11 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
                 CurrentDecision.SelectedBranch == ArtbinderBranch.F
                 ? Mathf.Max(_currentTension, 0.35f)
                 : 0.0f;
-            _player?.SetHorrorVisualJitter(Mathf.Max(HorrorIntensity, tensionJitter));
+            // Same managed-flag guard as the lookup above: after a teardown
+            // the lookup leaves _player null, but a stale non-null reference
+            // here would throw ObjectDisposedException inside the setter.
+            if (_player is not null && !_player.IsTeardownStarted)
+                _player.SetHorrorVisualJitter(Mathf.Max(HorrorIntensity, tensionJitter));
         }
 
         bool isTensionHigh = _currentTension >= HighTensionThreshold;

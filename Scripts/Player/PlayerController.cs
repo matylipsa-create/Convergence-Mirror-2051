@@ -214,6 +214,7 @@ public partial class PlayerController :
     public StringName PopulationProfileId { get; set; } = "npc_opt_rattrap";
 
     private float _gravity;
+    private bool _teardownStarted;
     private SynerisAnchor? _synerisAnchor;
     private Camera3D? _camera;
     private Camera3D? _thirdPersonCamera;
@@ -495,7 +496,7 @@ public partial class PlayerController :
                 return;
             }
 
-            if (!GodotObject.IsInstanceValid(this) || !IsInsideTree() || _isDead)
+            if (!IsAliveInTree || _isDead)
                 return;
             bool ironSkin = FindHordeLootSystem()?.HasPassive("IronSkin") == true;
             _armorPatchRemaining = ironSkin
@@ -658,8 +659,26 @@ public partial class PlayerController :
         EmitSignal(SignalName.HarpoonModeChanged, (int)CurrentHarpoonMode);
     }
 
+    // True once teardown has begun. Post-teardown continuations (async shop
+    // consumption, deferred HUD refreshes) must bail out instead of touching
+    // native state on a disposed GodotObject (ObjectDisposedException in the
+    // SaveData test teardown).
+    // NOTE: GodotObject.IsInstanceValid(this) throws ObjectDisposedException
+    // once the native instance is freed, so it can never be used to probe
+    // our own disposal. The managed flag (set first thing in _ExitTree) plus
+    // IsInsideTree() are the only safe probes.
+    // Managed teardown flag: safe to read after disposal (plain bool field,
+    // no native call). Cross-system guards (CombatPatternBinder) poll this
+    // instead of probing native state on a possibly-freed instance.
+    internal bool IsTeardownStarted => _teardownStarted;
+
+    private bool IsTeardownActive => _teardownStarted;
+
+    private bool IsAliveInTree => !IsTeardownActive && IsInsideTree();
+
     public override void _ExitTree()
     {
+        _teardownStarted = true;
         AIOrchestrator.Instance?.CombatPatterns?.ForgetPlayer(this);
         CancelPendingAegisSync();
         if (_aegisController is not null && GodotObject.IsInstanceValid(_aegisController))
@@ -1011,7 +1030,7 @@ public partial class PlayerController :
                 GD.PushWarning($"[Player] Could not consume '{itemId}'; no healing was applied.");
                 return;
             }
-            if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
+            if (!IsAliveInTree)
                 return;
 
             float healing = itemId == SmallMedkitItemId
@@ -1024,17 +1043,20 @@ public partial class PlayerController :
         }
         finally
         {
+            // The instance may already be freed (test/scene teardown): plain
+            // managed field writes are safe, but native calls are not.
             _isUsingMedkit = false;
             _isCompletingMedkit = false;
             _medkitItemInUse = string.Empty;
             _medkitUseRemaining = 0.0f;
-            RefreshConsumableHud();
+            if (IsAliveInTree)
+                RefreshConsumableHud();
         }
     }
 
     private void RefreshConsumableHud()
     {
-        if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
+        if (!IsAliveInTree)
             return;
 
         if (GetTree().GetFirstNodeInGroup("HUDLayer") is HUDLayer hud)
@@ -1859,6 +1881,11 @@ public partial class PlayerController :
 
     public override void _Process(double delta)
     {
+        // Godot can deliver pending process/physics callbacks after
+        // _ExitTree (deferred frames during test/scene teardown): touching
+        // native cameras then throws ObjectDisposedException. Bail first.
+        if (_teardownStarted)
+            return;
         AdvanceAegisSyncWindow(delta);
 
         if (_camera is not null)
@@ -1908,6 +1935,8 @@ public partial class PlayerController :
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_teardownStarted)
+            return;
         if (_isFusedWithAegis)
             return;
 

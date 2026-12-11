@@ -62,8 +62,9 @@ public partial class FourthWallSystem : Node
 
     public override void _ExitTree()
     {
-        if (_player is not null && GodotObject.IsInstanceValid(_player))
+        if (_player is not null && !_player.IsTeardownStarted && GodotObject.IsInstanceValid(_player))
             _player.DamageTaken -= OnPlayerDamageTaken;
+        _player = null;
     }
 
     public override void _Process(double delta)
@@ -136,18 +137,26 @@ public partial class FourthWallSystem : Node
 
     private void TryConnectPlayer()
     {
-        if (_player is not null && GodotObject.IsInstanceValid(_player))
+        // Managed flag first: IsInstanceValid(_player) on a freed native
+        // instance throws ObjectDisposedException (Godot 4.7 C#), never
+        // returns false. IsTeardownStarted is a plain bool field.
+        if (_player is not null && !_player.IsTeardownStarted && GodotObject.IsInstanceValid(_player))
             return;
+        if (_player is { } stale && stale.IsTeardownStarted)
+            _player = null;
 
         _player = GetTree().GetFirstNodeInGroup("Player") as PlayerController;
-        if (_player is not null)
+        if (_player is not null && !_player.IsTeardownStarted)
             _player.DamageTaken += OnPlayerDamageTaken;
     }
 
     private void UpdateDangerFromPlayer()
     {
-        if (_player is null || !GodotObject.IsInstanceValid(_player))
+        if (_player is null || _player.IsTeardownStarted || !GodotObject.IsInstanceValid(_player))
+        {
+            _player = null;
             return;
+        }
 
         float healthRatio = _player.MaxHealth > 0.0f
             ? Mathf.Clamp(_player.Health / _player.MaxHealth, 0.0f, 1.0f)

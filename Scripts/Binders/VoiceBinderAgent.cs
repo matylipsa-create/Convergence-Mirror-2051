@@ -1,5 +1,8 @@
 using System;
 using Godot;
+#if VOICE_TRANSCRIPTION
+using Vosk;
+#endif
 using Convergence.Core;
 
 namespace Convergence.Binders;
@@ -168,6 +171,23 @@ public static class VoiceSfxRules
 
 public partial class VoiceBinderAgent : Node, ISynapseAgent
 {
+	// Transcription diagnosis (this build): there is NO speech-to-text in the
+	// repo. VoiceSfxRules consumes an intent string that nothing produces
+	// from audio (LatestVoiceIntent stays empty), and SynapseProcess only
+	// drains the capture buffer. Real offline STT would require: (1) a model
+	// — Vosk small ES/EN (~40-50 MB) too heavy for the 32 MB VRAM budget and
+	// risky on the Celeron 1037U/Boost60; (2) a grammar of the ~5 intents the
+	// rules actually care about (miedo/frustración/ayuda/fear/help) which
+	// shrinks the recognizer massively; (3) feeding AudioEffectCapture frames
+	// into it off the hot loop. Until that decision lands, keep capture
+	// draining only and the deterministic intent rules as the sole consumer.
+#if VOICE_TRANSCRIPTION
+	private Model? _speechModel;
+	private KaldiRecognizer? _speechRecognizer;
+	private bool _speechReady;
+	private string _latestTranscript = string.Empty;
+#endif
+
 	private readonly long[] _biasA = new long[3];
 	private readonly long[] _biasB = new long[3];
 	private AudioEffectCapture? _captureEffect;
@@ -242,7 +262,28 @@ public partial class VoiceBinderAgent : Node, ISynapseAgent
 
 		AudioEffectCapture? captureEffect = ValidCaptureEffect;
 		if (captureEffect is not null && captureEffect.GetFramesAvailable() > 0)
+		{
+#if VOICE_TRANSCRIPTION
+			if (_speechReady && _speechRecognizer is not null)
+			{
+				// ConvertStereoToMono keeps the recognizer input at 16 kHz
+				// mono; in the default build the buffer is simply drained.
+				AudioStreamWav buffer = captureEffect.GetBuffer(captureEffect.GetFramesAvailable());
+				if (buffer.Format == AudioStreamWav.FormatEnum.Format16Bits)
+				{
+					ReadOnlySpan<byte> pcm = buffer.Data.AsSpan();
+					if (_speechRecognizer.AcceptWaveform(pcm.ToArray(), 16000) &&
+						!string.IsNullOrWhiteSpace(_speechRecognizer.Result()))
+					{
+						_latestTranscript = _speechRecognizer.Result()!;
+						GD.Print($"[{AgentName}] Transcript: {_latestTranscript}");
+					}
+				}
+			}
+			else
+#endif
 			captureEffect.ClearBuffer();
+		}
 	}
 
 	public void OnHorrorLevelChanged(HorrorLevel level, float intensity)
@@ -260,6 +301,14 @@ public partial class VoiceBinderAgent : Node, ISynapseAgent
 
 	public void ShutdownSynapse()
 	{
+#if VOICE_TRANSCRIPTION
+		_speechRecognizer?.Dispose();
+		_speechRecognizer = null;
+		_speechModel?.Dispose();
+		_speechModel = null;
+		_speechReady = false;
+		_latestTranscript = string.Empty;
+#endif
 		_captureEffect = null;
 		CurrentHorror = HorrorLevel.Calm;
 		HorrorIntensity = 0.0f;

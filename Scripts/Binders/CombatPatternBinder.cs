@@ -266,10 +266,9 @@ public partial class CombatPatternBinder : Node, ISynapseAgent
     public void RecordPerfectParry(PlayerController player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        if (!GodotObject.IsInstanceValid(player))
+        if (!TryGetLivePlayerId(player, out ulong playerId))
             return;
 
-        ulong playerId = player.GetInstanceId();
         int currentStreak = _perfectParryStreaks.GetValueOrDefault(playerId);
         if (currentStreak < int.MaxValue)
             currentStreak++;
@@ -280,27 +279,27 @@ public partial class CombatPatternBinder : Node, ISynapseAgent
     public void RecordFailedParry(PlayerController player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        if (!GodotObject.IsInstanceValid(player))
+        if (!TryGetLivePlayerId(player, out ulong playerId))
             return;
 
-        _perfectParryStreaks.Remove(player.GetInstanceId());
+        _perfectParryStreaks.Remove(playerId);
         RecordBiasSample(CombatPatternBranch.D, favorsA: false);
     }
 
     public void ResetPerfectParryStreak(PlayerController player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        if (_perfectParryStreaks.Remove(player.GetInstanceId()))
+        if (!TryGetLivePlayerId(player, out ulong playerId))
+            return;
+        if (_perfectParryStreaks.Remove(playerId))
             EvaluateAndPublish();
     }
 
     public void RecordPlayerAction(PlayerController player, CombatPatternAction action)
     {
         ArgumentNullException.ThrowIfNull(player);
-        if (!GodotObject.IsInstanceValid(player) || !Enum.IsDefined(action))
+        if (!Enum.IsDefined(action) || !TryGetLivePlayerId(player, out ulong playerId))
             return;
-
-        ulong playerId = player.GetInstanceId();
         if (!_playerActionHistories.TryGetValue(playerId, out PlayerActionHistory? history))
         {
             history = new PlayerActionHistory();
@@ -346,7 +345,8 @@ public partial class CombatPatternBinder : Node, ISynapseAgent
     public void ForgetPlayer(PlayerController player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        ulong playerId = player.GetInstanceId();
+        if (!TryGetLivePlayerId(player, out ulong playerId))
+            return;
         bool changed = _perfectParryStreaks.Remove(playerId);
         changed |= _playerActionHistories.Remove(playerId);
         if (changed)
@@ -369,6 +369,23 @@ public partial class CombatPatternBinder : Node, ISynapseAgent
         CurrentDecision = default;
         _hasPublishedSignature = false;
         DecisionChanged = null;
+    }
+
+    // PlayerController teardown guard: native probes (IsInstanceValid,
+    // IsInsideTree, GetInstanceId) all throw ObjectDisposedException once
+    // the instance is freed, so they cannot detect disposal. The player's
+    // own _teardownStarted flag (set first thing in _ExitTree, before any
+    // of this runs) is the only safe liveness signal post-teardown; the
+    // managed instance id is only read while the player is alive.
+    private static bool TryGetLivePlayerId(PlayerController player, out ulong playerId)
+    {
+        if (player.IsTeardownStarted)
+        {
+            playerId = 0;
+            return false;
+        }
+        playerId = player.GetInstanceId();
+        return true;
     }
 
     private bool RefreshPlayerCount()

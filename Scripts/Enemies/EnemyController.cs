@@ -620,7 +620,12 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 				SteeringMode steeringMode = ResolveSteeringMode(
 					_combatPatternBranch,
 					_patternFeintPending,
-					MovementCircle);
+					MovementCircle,
+					_memoryComponent?.StudyDecision is { } studyDecision
+						? (studyDecision.HasStudyObservation && studyDecision.IsBiasThresholdMet
+							? studyDecision.SelectedBranch
+							: EnemyStudyBranch.None)
+						: EnemyStudyBranch.None);
 				Vector3 direction = DeterministicSteering.CalculateDesiredDirection(
 					GlobalPosition,
 					targetPosition,
@@ -721,11 +726,29 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		CombatPatternBranch branch,
 		bool feintPending,
 		bool movementCircle)
+		=> ResolveSteeringMode(branch, feintPending, movementCircle, EnemyStudyBranch.None);
+
+	// StudiedRoute consumption (deterministic, zero per-frame cost): once the
+	// MemoryComponent bias reaches >=60% over >=RequiredObservations samples,
+	// the studied branch's route steers the enemy — C: direct approach,
+	// D: flank, F: evasive feint (same shape as the combat-pattern branch).
+	// Unqualified study (None) falls back to the pattern/movement resolution.
+	internal static SteeringMode ResolveSteeringMode(
+		CombatPatternBranch branch,
+		bool feintPending,
+		bool movementCircle,
+		EnemyStudyBranch studiedBranch)
 	{
 		if (feintPending)
 			return SteeringMode.Evasive;
+		if (studiedBranch is EnemyStudyBranch.D or EnemyStudyBranch.F)
+			return studiedBranch == EnemyStudyBranch.D
+				? SteeringMode.Flank
+				: SteeringMode.Evasive;
 		if (branch == CombatPatternBranch.D)
 			return SteeringMode.Flank;
+		if (studiedBranch == EnemyStudyBranch.C)
+			return SteeringMode.Approach;
 		return movementCircle ? SteeringMode.Strafe : SteeringMode.Approach;
 	}
 

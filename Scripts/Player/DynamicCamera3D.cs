@@ -51,8 +51,15 @@ public partial class DynamicCamera3D : Node3D
 
     public override void _Process(double delta)
     {
-        if (_player is null || !GodotObject.IsInstanceValid(_player))
+        // Managed flag first: IsInstanceValid(_player) on a freed native
+        // instance throws ObjectDisposedException (Godot 4.7 C#). When the
+        // parent player exits the tree this camera's cached reference goes
+        // stale, so drop it instead of probing disposed native state.
+        if (_player is null ||
+            (_player is PlayerController pc && pc.IsTeardownStarted) ||
+            !GodotObject.IsInstanceValid(_player))
         {
+            _player = null;
             return;
         }
 
