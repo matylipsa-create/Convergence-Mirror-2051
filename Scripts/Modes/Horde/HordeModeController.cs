@@ -22,6 +22,14 @@ namespace Sinerys.Vision.Modes.Horde;
 
 public partial class HordeModeController : Node3D
 {
+    // Scope alignment (4-wave slice vs 20-wave design):
+    //   VerticalSliceWaveCap (4) is the shipped session length for the
+    //   vertical slice; DefaultTotalWaves (20) is the full-design target
+    //   the wave table (GetEnemyCountForWave/GetDifficultyForWave) and the
+    //   Colossus final-wave identity are authored against. Raising
+    //   TotalWaves to 20 is a one-line change once the slice leaves
+    //   tuning, and every system below (extraction, risk +5, boss identity
+    //   at wave 20, environment blocks) already keys off these constants.
     public const int MaximumWave = 1000;
     public const int VerticalSliceWaveCap = 4;
     public const int DefaultTotalWaves = 20;
@@ -213,6 +221,10 @@ public partial class HordeModeController : Node3D
     }
     public int SpawnedEnemyCount => _spawnedInWave;
     public int Difficulty => Mathf.Max(1, CurrentWave);
+    public bool IsRiskRunActive => _riskRunActive;
+    public bool IsAwaitingExtractionChoice => _awaitingExtractionChoice;
+    public bool IsRunEnded => _runEnded;
+    public int RiskFinalWave => _riskRunActive ? _riskFinalWave : TotalWaves;
     public int AttackFrontCount => AttackFronts.Length;
     public int DeployedDefenseCount => _defenses.Count;
     public bool IsWaveInProgress => CurrentWave > 0 &&
@@ -588,6 +600,10 @@ public partial class HordeModeController : Node3D
         UpdateHordeHud();
     }
 
+    // Public so tests/tools can drive the same extraction decision the HUD
+    // button drives; OnExtractFromHorde is the button callback.
+    public void ExtractFromHorde() => OnExtractFromHorde();
+
     private void OnExtractFromHorde()
     {
         if (!_awaitingExtractionChoice || _completionSavePending)
@@ -657,25 +673,68 @@ public partial class HordeModeController : Node3D
         ReturnToSSAlluvion();
     }
 
-    private void OnContinueRiskRun()
+    // Risk gate, shared by the HUD button and TryContinueRiskRun: the
+    // extraction decision must be open, no save in flight, run not already
+    // risky, the base run finished, within the supported wave ceiling, and
+    // no unbanked loot left behind (bank or extract first — the risk
+    // doubling only applies to points banked through the risk path).
+    // Substantive eligibility (everything except the open-panel flag),
+    // used both right after the final-wave save — before the panel opens —
+    // and by the gate below.
+    public bool IsRiskRunEligible => !_completionSavePending &&
+        !_runEnded &&
+        !_riskRunActive &&
+        CurrentWave >= TotalWaves &&
+        CurrentWave > 0 &&
+        TotalWaves <= MaximumWave - RiskBonusWaves &&
+        (_lootAndScoring?.UnbankedPoints ?? 0) <= 0 &&
+        _pendingScrapMaterial <= 0;
+
+    private bool CanContinueRiskRun(out string reason)
     {
-        if (!_awaitingExtractionChoice ||
-            _completionSavePending ||
-            _riskRunActive ||
-            CurrentWave >= VerticalSliceWaveCap)
-            return;
-        if (TotalWaves > MaximumWave - RiskBonusWaves)
+        if (!_awaitingExtractionChoice) { reason = "no extraction decision open"; return false; }
+        if (_completionSavePending) { reason = "reward save in flight"; return false; }
+        if (_runEnded) { reason = "run already ended"; return false; }
+        if (_riskRunActive) { reason = "risk run already active"; return false; }
+        if (CurrentWave < TotalWaves) { reason = "base run not finished"; return false; }
+        if (TotalWaves > MaximumWave - RiskBonusWaves) { reason = "risk waves exceed the supported maximum"; return false; }
+        if ((_lootAndScoring?.UnbankedPoints ?? 0) > 0 || _pendingScrapMaterial > 0)
         {
-            GD.PushError("[HordeMode] Five risk waves exceed the supported maximum wave.");
-            return;
+            reason = "unbanked loot pending (extract to bank it first)";
+            return false;
+        }
+        reason = string.Empty;
+        return true;
+    }
+
+    /// <summary>Risk continuation with an observable result (HUD button delegates here).</summary>
+    public bool TryContinueRiskRun()
+    {
+        if (!CanContinueRiskRun(out string reason))
+        {
+            GD.PushWarning($"[HordeMode] Risk run refused: {reason}.");
+            return false;
         }
 
         _awaitingExtractionChoice = false;
         _riskRunActive = true;
         _riskFinalWave = TotalWaves + RiskBonusWaves;
         UpdateHordeHud();
-        StartNextWave();
+        bool started = StartNextWave();
+        if (!started)
+        {
+            // Never strand the player: if the bonus wave could not start,
+            // revert to the extraction decision so they can still bank out.
+            _riskRunActive = false;
+            _riskFinalWave = 0;
+            _awaitingExtractionChoice = true;
+            UpdateHordeHud();
+            return false;
+        }
+        return true;
     }
+
+    private void OnContinueRiskRun() => TryContinueRiskRun();
 
     private async Task<bool> TryBankRiskRunRewardAsync()
     {
@@ -1295,18 +1354,23 @@ public partial class HordeModeController : Node3D
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);
         if (CurrentWave == TotalWaves && !_runEnded)
         {
-            if (rewardGranted && scrapSaved)
+            // The reward is already banked here. Extraction is a CHOICE,
+            // not a forced exit: offer extract vs risk-bonus waves, and
+            // only auto-return when the bonus is unavailable (ceiling or
+            // unsaved loot). See OpenExtractionDecision/TryContinueRiskRun.
+            if (rewardGranted && scrapSaved && !IsRiskRunEligible)
             {
                 ReturnToSSAlluvion();
                 return;
             }
-            else
-                OpenExtractionDecision();
+            OpenExtractionDecision();
         }
         else if (riskBonusWave && finalRiskWave)
         {
             if (rewardGranted)
             {
+                // Doubled reward is banked; extraction is the only sane
+                // exit left (a second risk run is never offered).
                 _riskRunActive = false;
                 _runEnded = true;
                 AIOrchestrator.Instance?.StateMachine?.StartExtraction();
@@ -1380,6 +1444,12 @@ public partial class HordeModeController : Node3D
         _completionSavePending = false;
         UpdateHordeHud();
 
+        // RETRY ON DEATH (focused): the surviving loot is banked above and
+        // the player routes to MainMenu; re-entering Horde there calls
+        // TransitionToHorde() and _Ready auto-starts a fresh wave 1. No
+        // in-place restart is offered mid-save by design — restarting
+        // before this flush completes could double-deposit the same
+        // unbanked points.
         GlobalManager.Instance.SetState(GameState.MainMenu);
         SceneTransitionManager.Instance.TransitionToMainMenu();
     }
@@ -2073,17 +2143,14 @@ public partial class HordeModeController : Node3D
                 ? "Risk run complete. Secure your doubled points and remaining scrap before returning to the Hub."
                 : baseLootPending
                     ? "The final wave reward is still unsaved. Extract to retry saving it before returning to SS Alluvion."
-                    : $"Vertical slice complete: {TotalWaves} waves. Return to SS Alluvion.";
+                    : $"Vertical slice complete: {TotalWaves} waves. Extract to SS Alluvion, or risk {RiskBonusWaves} more waves (x{RiskRewardMultiplier:0} points, defeat keeps only half).";
         }
         if (_riskButton is not null)
         {
-            _riskButton.Disabled = _riskRunActive ||
-                CurrentWave >= VerticalSliceWaveCap ||
-                TotalWaves > MaximumWave - RiskBonusWaves ||
-                (_lootAndScoring?.UnbankedPoints ?? 0) > 0 ||
-                _pendingScrapMaterial > 0 ||
-                _runEnded ||
-                _completionSavePending;
+            // Same gate as TryContinueRiskRun (CanContinueRiskRun) so the
+            // button state always matches what the handler would accept.
+            _riskButton.Disabled = !CanContinueRiskRun(out _);
+            _riskButton.Visible = !_riskRunActive && CurrentWave >= TotalWaves;
         }
     }
 
