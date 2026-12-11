@@ -78,12 +78,19 @@ public partial class GameModesIntegrationTestRunner : Node
 
             Assert(horde.TotalWaves == HordeModeController.VerticalSliceWaveCap,
                 "Horde vertical slice must be capped at four waves.");
+            int performanceLimit = horde.DynamicMaximumConcurrentEnemies;
             horde.SetDynamicSpawnMultiplier(1.5f);
             horde.SetDynamicMaximumConcurrentEnemies(150);
             Assert(Mathf.IsEqualApprox(horde.DynamicSpawnMultiplier, 1.5f),
                 "Horde manager did not apply the dynamic spawn multiplier.");
+            Assert(horde.DynamicMaximumConcurrentEnemies == Math.Min(150, performanceLimit),
+                "Horde manager did not preserve the effective performance-aware enemy limit.");
+            horde.SetPerformanceEnemyLimit(10);
+            Assert(horde.DynamicMaximumConcurrentEnemies == 10,
+                "Horde manager exceeded the low-FPS enemy limit.");
+            horde.SetPerformanceEnemyLimit(150);
             Assert(horde.DynamicMaximumConcurrentEnemies == 150,
-                "Horde manager did not apply the dynamic enemy limit.");
+                "Horde manager did not apply the director limit after the performance cap was raised.");
 
             Assert(horde.CurrentWave == 1, "Horde manager did not auto-start wave 1.");
             Assert(startedWave == 1, "Horde wave-start event was not forwarded.");

@@ -17,6 +17,7 @@ public partial class ProceduralEnemyVisualBinder : Node3D
 
     private string _archetype = "horde";
     private Color? _primaryColor;
+    private bool _rebuildQueued;
 
     [Export]
     public ShaderMaterial? ToonMaterial { get; set; }
@@ -29,11 +30,11 @@ public partial class ProceduralEnemyVisualBinder : Node3D
         {
             _archetype = value;
             if (IsInsideTree())
-                Rebuild();
+                ScheduleRebuild();
         }
     }
 
-    public override void _Ready() => Rebuild();
+    public override void _Ready() => ScheduleRebuild();
 
     public void Configure(EnemyData data)
     {
@@ -41,11 +42,21 @@ public partial class ProceduralEnemyVisualBinder : Node3D
         _archetype = ResolveArchetype(data);
         _primaryColor = TryParseHexColor(data.Blood, out Color color) ? color : null;
         if (IsInsideTree())
-            Rebuild();
+            ScheduleRebuild();
+    }
+
+    private void ScheduleRebuild()
+    {
+        if (_rebuildQueued)
+            return;
+
+        _rebuildQueued = true;
+        Callable.From(Rebuild).CallDeferred();
     }
 
     private void Rebuild()
     {
+        _rebuildQueued = false;
         if (ToonMaterial is null)
             throw new InvalidOperationException("Procedural enemy visuals require a Toon material.");
 

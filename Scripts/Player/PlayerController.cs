@@ -56,8 +56,8 @@ public partial class PlayerController :
     private const float ArmorPatchDamageMultiplier = 0.75f;
     private const float ArmorPatchDurationSeconds = 10.0f;
     private const float IronSkinArmorPatchDurationSeconds = 15.0f;
-    private const float AegisSyncDoubleTapWindowSeconds = 0.3f;
-    private const float NoPendingAegisSyncTap = -1.0f;
+    private const double AegisSyncDoubleTapWindowSeconds = 0.3;
+    private const double NoPendingAegisSyncTap = -1.0;
     public const int MaxMedkits = 3;
     public const int MaxArmorPatches = 2;
     private const string SmallMedkitItemId = "medkit_small";
@@ -241,7 +241,7 @@ public partial class PlayerController :
     private SymbiosisController? _symbiosisController;
     private Node3D? _symbiosisVisual;
     private AegisController? _aegisController;
-    private float _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
+    private double _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
     private bool _isFusedWithAegis;
     private EliteColossus? _mountedElite;
     private float _hitTriggerCharge;
@@ -2215,15 +2215,14 @@ public partial class PlayerController :
             return;
         }
 
-        float deltaSeconds = (float)delta;
-        if (deltaSeconds >= _aegisSyncTapTimeRemaining)
+        if (delta >= _aegisSyncTapTimeRemaining)
         {
             CancelPendingAegisSync();
             ExecuteAegisCallOrRegroup();
             return;
         }
 
-        _aegisSyncTapTimeRemaining -= deltaSeconds;
+        _aegisSyncTapTimeRemaining -= delta;
     }
 
     public void CancelPendingAegisSync()

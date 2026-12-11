@@ -565,37 +565,47 @@ public partial class TacticalMechanicsTestRunner : Node
         SimulateTransformPress(player);
         await ToSignal(GetTree().CreateTimer(symbiosis.FusionEffectSeconds), SceneTreeTimer.SignalName.Timeout);
 
-        SimulateAegisSyncPress(player);
-        Assert(player.HasPendingAegisSyncTap, "A single Z did not start its confirmation window.");
-        SimulateTransformPress(player);
-        Assert(symbiosis.CurrentState == FormState.AegisLight && player.HasPendingAegisSyncTap,
-            "T did not transform independently while a single Z was pending.");
-        player.AdvanceAegisSyncWindow(0.25);
-        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        AegisController aegis = GetTree().GetFirstNodeInGroup("Aegis") as AegisController
-            ?? throw new System.InvalidOperationException("A single Z did not deploy A.E.G.I.S.");
+        bool wasProcessing = player.IsProcessing();
+        player.SetProcess(false);
+        try
+        {
+            SimulateAegisSyncPress(player);
+            Assert(player.HasPendingAegisSyncTap, "A single Z did not start its confirmation window.");
+            SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == FormState.AegisLight && player.HasPendingAegisSyncTap,
+                "T did not transform independently while a single Z was pending.");
+            player.AdvanceAegisSyncWindow(0.3);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            AegisController aegis = GetTree().GetFirstNodeInGroup("Aegis") as AegisController
+                ?? throw new System.InvalidOperationException("A single Z did not deploy A.E.G.I.S.");
 
-        SimulateAegisSyncPress(player);
-        player.AdvanceAegisSyncWindow(0.1);
-        SimulateAegisSyncPress(player);
-        Assert(aegis.IsPiloted, "ZZ did not fuse while the player was transformed.");
-        SimulateTransformPress(player);
-        Assert(symbiosis.CurrentState == FormState.AegisMedium,
-            "T cycled the A.E.G.I.S. preset while its pilot was fused.");
+            SimulateAegisSyncPress(player);
+            player.AdvanceAegisSyncWindow(0.1);
+            SimulateAegisSyncPress(player);
+            Assert(aegis.IsPiloted, "ZZ did not fuse while the player was transformed.");
+            SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == FormState.AegisMedium,
+                "T cycled the A.E.G.I.S. preset while its pilot was fused.");
 
-        SimulateAegisSyncPress(player);
-        player.AdvanceAegisSyncWindow(0.1);
-        SimulateAegisSyncPress(player);
-        Assert(!aegis.IsPiloted, "ZZ did not unfuse the transformed pilot.");
-        Assert(symbiosis.CurrentState == FormState.AegisMedium && !collision.Disabled,
-            "Unfusion did not restore the transformed pilot and its collision.");
+            SimulateAegisSyncPress(player);
+            player.AdvanceAegisSyncWindow(0.1);
+            SimulateAegisSyncPress(player);
+            Assert(!aegis.IsPiloted, "ZZ did not unfuse the transformed pilot.");
+            Assert(symbiosis.CurrentState == FormState.AegisMedium && !collision.Disabled,
+                "Unfusion did not restore the transformed pilot and its collision.");
 
-        SimulateTransformPress(player);
-        Assert(symbiosis.CurrentState == FormState.AegisHeavy,
-            "T did not resume form cycling after unfusion.");
-        SimulateTransformPress(player);
-        SimulateTransformPress(player);
-        aegis.QueueFree();
+            SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == FormState.AegisHeavy,
+                "T did not resume form cycling after unfusion.");
+            SimulateTransformPress(player);
+            SimulateTransformPress(player);
+            aegis.QueueFree();
+        }
+        finally
+        {
+            player.SetProcess(wasProcessing);
+        }
+
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         await ToSignal(GetTree().CreateTimer(symbiosis.FusionEffectSeconds), SceneTreeTimer.SignalName.Timeout);
     }
@@ -711,6 +721,7 @@ public partial class TacticalMechanicsTestRunner : Node
         PlayerController player = playerScene.Instantiate<PlayerController>();
         AddChild(player);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        player.SetProcess(false);
 
         int aegisCount = GetTree().GetNodesInGroup("Aegis").Count;
         SimulateAegisSyncPress(player);
@@ -727,7 +738,7 @@ public partial class TacticalMechanicsTestRunner : Node
             "ZZ without a deployed frame caused an accidental deployment.");
 
         SimulateAegisSyncPress(player);
-        player.AdvanceAegisSyncWindow(0.2);
+        player.AdvanceAegisSyncWindow(0.3);
         Assert(!player.HasPendingAegisSyncTap, "The single-tap window did not expire.");
         Assert(
             GetTree().GetNodesInGroup("Aegis").Count == aegisCount + 1,
@@ -753,7 +764,7 @@ public partial class TacticalMechanicsTestRunner : Node
         aegis.GlobalPosition = nearbyAegisPosition;
 
         SimulateAegisSyncPress(player);
-        player.AdvanceAegisSyncWindow(0.2);
+        player.AdvanceAegisSyncWindow(0.3);
         Assert(!aegis.IsPiloted, "A single Z fused instead of calling or regrouping A.E.G.I.S.");
         Assert(
             aegis.CurrentCoreGambit == GambitAction.AegisRegroup,
