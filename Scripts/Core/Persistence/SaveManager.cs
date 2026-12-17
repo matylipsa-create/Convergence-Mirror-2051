@@ -310,6 +310,7 @@ public partial class SaveManager : Node
 			ModeProgress = null,
 			WorldEvent = source.WorldEvent.Clone(),
 			AegisLoadout = source.AegisLoadout.Clone(),
+			Alluvion = source.Alluvion.Clone(),
 			MasterVolume = source.MasterVolume,
 			MantisVisionEnabled = source.MantisVisionEnabled,
 			ReduceMotion = source.ReduceMotion,
@@ -351,6 +352,7 @@ public partial class SaveManager : Node
 			data.ModeMilestones is null ||
 			data.WorldEvent is null ||
 			data.AegisLoadout is null ||
+			data.Alluvion is null ||
 			!float.IsFinite(data.MasterVolume) || data.MasterVolume < 0.0f || data.MasterVolume > 1.0f ||
 			data.CompletedMissions < 0 || data.TotalCurrency < 0)
 		{

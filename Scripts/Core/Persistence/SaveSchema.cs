@@ -6,7 +6,7 @@ namespace Sinerys.Core.Persistence;
 
 public static class SaveSchema
 {
-	public const string Current = "1.3.0";
+	public const string Current = "1.4.0";
 
 	private static readonly Dictionary<string, Func<GameSaveData, GameSaveData>> Migrations =
 		new(StringComparer.Ordinal)
@@ -14,7 +14,8 @@ public static class SaveSchema
 			["1.0"] = MigrateLegacyOneZero,
 			["1.0.0"] = MigrateOneZeroZero,
 			["1.1.0"] = MigrateOneOneZero,
-			["1.2.0"] = MigrateOneTwoZero
+			["1.2.0"] = MigrateOneTwoZero,
+			["1.3.0"] = MigrateOneThreeZero
 		};
 
 	public static bool IsCompatible(string? version)
@@ -103,6 +104,13 @@ public static class SaveSchema
 		data.ModeMilestones ??= new Dictionary<string, ModeMilestoneSaveData>();
 		data.WorldEvent ??= new WorldEventSaveData();
 		data.AegisLoadout ??= new AegisLoadoutSaveData();
+		data.SchemaVersion = "1.3.0";
+		return data;
+	}
+
+	private static GameSaveData MigrateOneThreeZero(GameSaveData data)
+	{
+		data.Alluvion ??= new AlluvionSaveData();
 		data.SchemaVersion = Current;
 		return data;
 	}

@@ -74,13 +74,34 @@ public partial class PlayerCenteredTerrainVisual : Node3D
         {
             Name = "PlayerCenteredTerrainVisual",
             _player = player ?? parent as Node3D,
-            _discoverPlayerFromGroup = player is null
+            _discoverPlayerFromGroup = player is null && parent is not Node3D
         };
         visual._floorBindings = CreateFloorBindings(sourceFloors, gridStrength);
         visual.SetAsTopLevel(true);
         parent.AddChild(visual);
         visual.UpdateCenter();
         return visual;
+    }
+
+    public override void _Ready()
+    {
+        if (_discoverPlayerFromGroup)
+        {
+            Node? candidate = GetTree().GetFirstNodeInGroup("Player");
+            if (candidate is not Node3D player ||
+                !GodotObject.IsInstanceValid(player) ||
+                GetParent() is not Node3D parent ||
+                !parent.IsAncestorOf(player))
+            {
+                throw new InvalidOperationException(
+                    "Player-centered terrain requires a player in the parent scene or the Player group.");
+            }
+
+            _player = player;
+            _discoverPlayerFromGroup = false;
+        }
+
+        UpdateCenter();
     }
 
     public override void _Process(double delta) => UpdateCenter();
@@ -145,9 +166,21 @@ public partial class PlayerCenteredTerrainVisual : Node3D
 
         Material? sourceMaterial = sourceFloor.MaterialOverride;
         if (sourceMaterial is ShaderMaterial)
-            return fallback
-                ?? throw new InvalidOperationException(
-                    $"Floor '{sourceFloor.Name}' has a shader material without a fallback.");
+        {
+            if (fallback is not null)
+                return fallback;
+
+            sourceMaterial = sourceFloor.GetSurfaceOverrideMaterial(0)
+                ?? sourceMesh.SurfaceGetMaterial(0);
+            if (sourceMaterial is ShaderMaterial)
+                sourceMaterial = null;
+            if (sourceMaterial is null)
+            {
+                GD.PushWarning(
+                    $"Floor '{sourceFloor.Name}' has no StandardMaterial3D fallback; using neutral terrain material.");
+                return new StandardMaterial3D { AlbedoColor = Colors.White, Roughness = 1.0f };
+            }
+        }
 
         sourceMaterial ??= sourceFloor.GetSurfaceOverrideMaterial(0)
             ?? sourceMesh.SurfaceGetMaterial(0);
@@ -178,21 +211,6 @@ public partial class PlayerCenteredTerrainVisual : Node3D
 
     private void UpdateCenter()
     {
-        if (_discoverPlayerFromGroup && IsInsideTree())
-        {
-            foreach (Node candidate in GetTree().GetNodesInGroup("Player"))
-            {
-                if (candidate is Node3D player &&
-                    GodotObject.IsInstanceValid(player) &&
-                    (GetParent() as Node3D)?.IsAncestorOf(player) == true)
-                {
-                    _player = player;
-                    _discoverPlayerFromGroup = false;
-                    break;
-                }
-            }
-        }
-
         if (_player is null || !GodotObject.IsInstanceValid(_player))
             return;
 

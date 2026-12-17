@@ -36,7 +36,29 @@ public static class SaveChecksum
 			return ComputePayloadHash(legacyPayload);
 		}
 
-		ChecksumPayload payload = new()
+		if (!string.Equals(data.SchemaVersion, SaveSchema.Current, StringComparison.Ordinal))
+		{
+			ChecksumPayload legacyPayload = new()
+			{
+				SchemaVersion = data.SchemaVersion,
+				LastSavedTimestamp = data.LastSavedTimestamp,
+				PlayerName = data.PlayerName,
+				AegisColor = data.AegisColor,
+				PilotStyle = data.PilotStyle,
+				CompletedMissions = data.CompletedMissions,
+				UnlockedBiomes = data.UnlockedBiomes,
+				MissionScores = data.MissionScores,
+				TotalCurrency = data.TotalCurrency,
+				PowerUpsInventory = data.PowerUpsInventory,
+				MasterVolume = data.MasterVolume,
+				MantisVisionEnabled = data.MantisVisionEnabled,
+				ReduceMotion = data.ReduceMotion,
+				HapticFeedback = data.HapticFeedback
+			};
+			return ComputePayloadHash(legacyPayload);
+		}
+
+		CurrentChecksumPayload payload = new()
 		{
 			SchemaVersion = data.SchemaVersion,
 			LastSavedTimestamp = data.LastSavedTimestamp,
@@ -48,6 +70,7 @@ public static class SaveChecksum
 			MissionScores = data.MissionScores,
 			TotalCurrency = data.TotalCurrency,
 			PowerUpsInventory = data.PowerUpsInventory,
+			Alluvion = data.Alluvion,
 			MasterVolume = data.MasterVolume,
 			MantisVisionEnabled = data.MantisVisionEnabled,
 			ReduceMotion = data.ReduceMotion,
@@ -95,6 +118,25 @@ public static class SaveChecksum
 		public System.Collections.Generic.Dictionary<string, int> MissionScores { get; init; } = new();
 		public int TotalCurrency { get; init; }
 		public System.Collections.Generic.Dictionary<string, int> PowerUpsInventory { get; init; } = new();
+		public float MasterVolume { get; init; }
+		public bool MantisVisionEnabled { get; init; }
+		public bool ReduceMotion { get; init; }
+		public bool HapticFeedback { get; init; }
+	}
+
+	private sealed class CurrentChecksumPayload
+	{
+		public string SchemaVersion { get; init; } = string.Empty;
+		public long LastSavedTimestamp { get; init; }
+		public string PlayerName { get; init; } = string.Empty;
+		public string AegisColor { get; init; } = string.Empty;
+		public string PilotStyle { get; init; } = string.Empty;
+		public int CompletedMissions { get; init; }
+		public System.Collections.Generic.List<string> UnlockedBiomes { get; init; } = new();
+		public System.Collections.Generic.Dictionary<string, int> MissionScores { get; init; } = new();
+		public int TotalCurrency { get; init; }
+		public System.Collections.Generic.Dictionary<string, int> PowerUpsInventory { get; init; } = new();
+		public AlluvionSaveData? Alluvion { get; init; }
 		public float MasterVolume { get; init; }
 		public bool MantisVisionEnabled { get; init; }
 		public bool ReduceMotion { get; init; }

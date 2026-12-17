@@ -14,11 +14,11 @@ public partial class DynamicCameraTestRunner : Node
         RunTest("Player scene includes a configured third-person camera", TestCameraSetup);
         RunTest("FPS camera is active by default", TestFirstPersonDefault);
         RunTest("Forward input moves toward negative Z", TestForwardMovementDirection);
-        RunTest("V switches from FPS to shoulder camera", TestSwitchToShoulderCamera);
-        RunTest("V switches from shoulder to isometric camera", TestSwitchToIsometricCamera);
-        RunTest("V cycles from isometric back to FPS", TestCycleBackToFirstPerson);
-        RunTest("C activates the tactical camera", TestSwitchToTacticalCamera);
-        RunTest("C switches back to the FPS camera", TestSwitchBackFromTacticalCamera);
+        RunTest("C switches from FPS to shoulder camera", TestSwitchToShoulderCamera);
+        RunTest("C switches from shoulder to isometric camera", TestSwitchToIsometricCamera);
+        RunTest("C cycles from isometric back to FPS", TestCycleBackToFirstPerson);
+        RunTest("U activates the tactical camera", TestSwitchToTacticalCamera);
+        RunTest("U switches back to the FPS camera", TestSwitchBackFromTacticalCamera);
         RunTest("A.E.G.I.S. fusion restores every selected player camera", TestAegisFusionCameraRoundTrip);
         RunTest("Rejected A.E.G.I.S. fusion leaves the player camera active", TestRejectedAegisFusionCamera);
         RunTest("A.E.G.I.S. defeat restores the player camera", TestAegisDefeatRestoresCamera);
@@ -67,7 +67,7 @@ public partial class DynamicCameraTestRunner : Node
         Camera3D thirdPersonCamera = player
             .GetNode<DynamicCamera3D>("DynamicCamera3D")
             .Camera ?? throw new InvalidOperationException("Third-person camera is missing.");
-        Assert(thirdPersonCamera.Current, "First V press did not activate the shoulder camera.");
+        Assert(thirdPersonCamera.Current, "First C press did not activate the shoulder camera.");
     }
 
     private void TestSwitchToIsometricCamera()
@@ -75,7 +75,7 @@ public partial class DynamicCameraTestRunner : Node
         PlayerController player = GetOrCreatePlayer();
         player._UnhandledInput(CreateToggleKeyEvent());
         TacticalCamera tacticalCamera = player.GetNode<TacticalCamera>("TacticalCamera3D");
-        Assert(tacticalCamera.Current, "Second V press did not activate the isometric camera.");
+        Assert(tacticalCamera.Current, "Second C press did not activate the isometric camera.");
     }
 
     private void TestCycleBackToFirstPerson()
@@ -83,23 +83,23 @@ public partial class DynamicCameraTestRunner : Node
         PlayerController player = GetOrCreatePlayer();
         player._UnhandledInput(CreateToggleKeyEvent());
         Camera3D firstPersonCamera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
-        Assert(firstPersonCamera.Current, "Third V press did not restore the FPS camera.");
+        Assert(firstPersonCamera.Current, "Third C press did not restore the FPS camera.");
     }
 
     private void TestSwitchToTacticalCamera()
     {
         PlayerController player = GetOrCreatePlayer();
-        player._UnhandledInput(CreateToggleKeyEvent(Key.C));
+        player._UnhandledInput(CreateToggleKeyEvent(Key.U));
         TacticalCamera tacticalCamera = player.GetNode<TacticalCamera>("TacticalCamera3D");
-        Assert(tacticalCamera.Current, "C did not activate the tactical camera.");
+        Assert(tacticalCamera.Current, "U did not activate the tactical camera.");
     }
 
     private void TestSwitchBackFromTacticalCamera()
     {
         PlayerController player = GetOrCreatePlayer();
-        player._UnhandledInput(CreateToggleKeyEvent(Key.C));
+        player._UnhandledInput(CreateToggleKeyEvent(Key.U));
         Camera3D firstPersonCamera = player.GetNode<Camera3D>("CameraPivot/Camera3D");
-        Assert(firstPersonCamera.Current, "Second C press did not restore the FPS camera.");
+        Assert(firstPersonCamera.Current, "Second U press did not restore the FPS camera.");
     }
 
     private void TestAegisFusionCameraRoundTrip()
@@ -275,7 +275,7 @@ public partial class DynamicCameraTestRunner : Node
         for (int attempt = 0; attempt < 3 && !camera.Current; attempt++)
             player._UnhandledInput(CreateToggleKeyEvent());
 
-        Assert(camera.Current, "V did not select the requested player camera.");
+        Assert(camera.Current, "C did not select the requested player camera.");
     }
 
     private PlayerController GetOrCreatePlayer()
@@ -297,7 +297,7 @@ public partial class DynamicCameraTestRunner : Node
         return player;
     }
 
-    private static InputEventKey CreateToggleKeyEvent(Key keycode = Key.V)
+    private static InputEventKey CreateToggleKeyEvent(Key keycode = Key.C)
     {
         return new InputEventKey
         {

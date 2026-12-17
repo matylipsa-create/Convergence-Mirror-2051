@@ -14,6 +14,7 @@ public partial class OptionsController : Control
         ("Move right", "move_right"),
         ("Jump", "jump"),
         ("Parry", "parry"),
+        ("Melee", "melee"),
         ("Crouch", "crouch"),
         ("Transform AEGIS", "transform"),
         ("Deploy / fuse AEGIS", "aegis_sync"),

@@ -26,6 +26,7 @@ public sealed class GameSaveData
 	public Dictionary<string, LegacyModeProgressSaveData>? ModeProgress { get; set; }
 	public WorldEventSaveData WorldEvent { get; set; } = new();
 	public AegisLoadoutSaveData AegisLoadout { get; set; } = new();
+	public AlluvionSaveData Alluvion { get; set; } = new();
 
 	public float MasterVolume { get; set; } = 1.0f;
 	public bool MantisVisionEnabled { get; set; }

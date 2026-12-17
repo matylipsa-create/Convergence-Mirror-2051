@@ -15,6 +15,8 @@ using Convergence.Modes.Horde;
 using Sinerys.Core.Persistence;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Visuals.PointLineSystem;
+using Sinerys.Vision.World;
+using IOFile = System.IO.File;
 
 namespace Sinerys.Tests;
 
@@ -26,9 +28,20 @@ public partial class SaveDataTestRunner : Node
 		PropertyNamingPolicy = JsonNamingPolicy.CamelCase
 	};
 
+	private static readonly JsonSerializerOptions SaveJsonOptions = new()
+	{
+		WriteIndented = true,
+		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+		PropertyNameCaseInsensitive = true
+	};
+
 	private SaveManager _save = null!;
 	private int _failures;
 	private int _tests;
+	private byte[]? _slotOneContents;
+	private byte[]? _slotOneBackupContents;
+	private bool _slotOneExisted;
+	private bool _slotOneBackupExisted;
 
 	public override void _Ready()
 	{
@@ -51,33 +64,76 @@ public partial class SaveDataTestRunner : Node
 
 	private async Task RunTestsAsync()
 	{
-		_save = GetNode<SaveManager>("/root/SaveManager");
-		GD.Print("=== FASE 9 - SAVE DATA TESTS ===");
-		GD.Print($"user:// data directory: {OS.GetUserDataDir()}");
-		await RunTest("Round-trip save/load", TestRoundTrip);
-		await YieldOneFrame();
-		await RunTest("Character creator and shop UI load", TestCharacterAndShopUi);
-		await YieldOneFrame();
-		await RunTest("Shop purchase transaction", TestShopPurchase);
-		await YieldOneFrame();
-		await RunTest("Shop consumables are capped, persisted, and applied in gameplay", TestShopConsumables);
-		await YieldOneFrame();
-		await RunTest("JSON Synapse asynchronous save", TestJsonSynapseSave);
-		await YieldOneFrame();
-		await RunTest("Legacy migration and unsupported schema backup", TestSchemaMigrationAndBackup);
-		await YieldOneFrame();
-		await RunTest("Checksum mismatch is backed up", TestChecksumBackup);
-		await YieldOneFrame();
-		await RunTest("Bonus stage progress persists", TestBonusStagePersistence);
-		await YieldOneFrame();
-		await RunTest("Slot locks are isolated by slot", TestSlotLocks);
-		await YieldOneFrame();
-		await RunTest("Overwrite keeps the previous save backup", TestAutomaticBackup);
-		await YieldOneFrame();
-		await RunTest("Delete removes the slot", TestDeleteSlot);
+		CaptureSlotOneFiles();
+		try
+		{
+			_save = GetNode<SaveManager>("/root/SaveManager");
+			GD.Print("=== FASE 9 - SAVE DATA TESTS ===");
+			GD.Print($"user:// data directory: {OS.GetUserDataDir()}");
+			await RunTest("Round-trip save/load", TestRoundTrip);
+			await YieldOneFrame();
+			await RunTest("Character creator and shop UI load", TestCharacterAndShopUi);
+			await YieldOneFrame();
+			await RunTest("Shop purchase transaction", TestShopPurchase);
+			await YieldOneFrame();
+			await RunTest("Shop consumables are capped, persisted, and applied in gameplay", TestShopConsumables);
+			await YieldOneFrame();
+			await RunTest("JSON Synapse asynchronous save", TestJsonSynapseSave);
+			await YieldOneFrame();
+			await RunTest("Legacy migration and unsupported schema backup", TestSchemaMigrationAndBackup);
+			await YieldOneFrame();
+			await RunTest("Checksum mismatch is backed up", TestChecksumBackup);
+			await YieldOneFrame();
+			await RunTest("Bonus stage progress persists", TestBonusStagePersistence);
+			await YieldOneFrame();
+			await RunTest("Slot locks are isolated by slot", TestSlotLocks);
+			await YieldOneFrame();
+			await RunTest("Overwrite keeps the previous save backup", TestAutomaticBackup);
+			await YieldOneFrame();
+			await RunTest("Delete removes the slot", TestDeleteSlot);
+			await YieldOneFrame();
+			await RunTest("AlluvionSnapshot sanitization", TestAlluvionSnapshotSanitize);
+			await YieldOneFrame();
+			await RunTest("AlluvionSaveData persistence and legacy fallback", TestAlluvionSaveData);
+		}
+		finally
+		{
+			RestoreSlotOneFiles();
+		}
 
 		GD.Print($"Save data tests: {_tests - _failures}/{_tests} passed.");
 		GetTree().Quit(_failures == 0 ? 0 : 1);
+	}
+
+	private void CaptureSlotOneFiles()
+	{
+		string slotPath = ProjectSettings.GlobalizePath("user://savegame_slot_1.json");
+		string backupPath = $"{slotPath}.bak";
+		_slotOneExisted = IOFile.Exists(slotPath);
+		_slotOneBackupExisted = IOFile.Exists(backupPath);
+		_slotOneContents = _slotOneExisted ? IOFile.ReadAllBytes(slotPath) : null;
+		_slotOneBackupContents = _slotOneBackupExisted ? IOFile.ReadAllBytes(backupPath) : null;
+	}
+
+	private void RestoreSlotOneFiles()
+	{
+		RestoreFile("user://savegame_slot_1.json", _slotOneExisted, _slotOneContents);
+		RestoreFile("user://savegame_slot_1.json.bak", _slotOneBackupExisted, _slotOneBackupContents);
+	}
+
+	private static void RestoreFile(string userPath, bool existed, byte[]? contents)
+	{
+		string path = ProjectSettings.GlobalizePath(userPath);
+		if (existed)
+		{
+			IOFile.WriteAllBytes(
+				path,
+				contents ?? throw new InvalidOperationException($"Missing captured contents for '{userPath}'."));
+		}
+		else if (IOFile.Exists(path))
+		{
+			IOFile.Delete(path);
+		}
 	}
 
 	private async Task YieldOneFrame()
@@ -95,6 +151,13 @@ public partial class SaveDataTestRunner : Node
 		_save.CurrentData.PilotStyle = "recon";
 		_save.CurrentData.TotalCurrency = 500;
 		_save.CurrentData.UnlockedBiomes.Add("Brazil_Coast");
+		_save.CurrentData.Alluvion = new AlluvionSaveData
+		{
+			Intensity = 0.8f,
+			DirX = 0.6f,
+			DirY = 0.8f,
+			Decay = 0.25f
+		};
 		Assert(await _save.SaveGameAsync(slot), "Save failed.");
 
 		_save.ResetInMemory();
@@ -104,6 +167,9 @@ public partial class SaveDataTestRunner : Node
 		Assert(_save.CurrentData.AegisColor == "tech_cyan", "AEGIS color did not round-trip.");
 		Assert(_save.CurrentData.PilotStyle == "recon", "Pilot style did not round-trip.");
 		Assert(_save.CurrentData.UnlockedBiomes.Contains("Brazil_Coast"), "Biome did not round-trip.");
+		Assert(_save.CurrentData.Alluvion.Intensity == 0.8f, "Alluvion intensity did not round-trip.");
+		Assert(_save.CurrentData.Alluvion.DirX == 0.6f && _save.CurrentData.Alluvion.DirY == 0.8f,
+			"Alluvion direction did not round-trip.");
 		_save.DeleteSlot(slot);
 	}
 
@@ -182,6 +248,7 @@ public partial class SaveDataTestRunner : Node
 
 	private async Task TestShopConsumables()
 	{
+		int slot = Slot(13);
 		GameSaveData previousData = CloneData(_save.CurrentData);
 		PlayerController? player = null;
 		PlayerController? unarmoredPlayer = null;
@@ -192,31 +259,31 @@ public partial class SaveDataTestRunner : Node
 			_save.CurrentData.PlayerName = "Consumable Test";
 			_save.CurrentData.TotalCurrency = 1_200;
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_small", 50, 8) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_small", 50, 8, slot) ==
 				ShopPurchaseResult.Purchased,
 				"Small medkit purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2, slot) ==
 				ShopPurchaseResult.Purchased,
 				"First armor patch purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("armor_patch", 100, 2, slot) ==
 				ShopPurchaseResult.Purchased,
 				"Second armor patch purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_large", 150, 4) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("medkit_large", 150, 4, slot) ==
 				ShopPurchaseResult.Purchased,
 				"Large medkit purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_basic", 150, 1) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_basic", 150, 1, slot) ==
 				ShopPurchaseResult.Purchased,
 				"Basic damage upgrade purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_rifle", 300, 1) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_damage_rifle", 300, 1, slot) ==
 				ShopPurchaseResult.Purchased,
 				"Rifle damage upgrade purchase failed.");
 			Assert(
-				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_lidar_range", 200, 1) ==
+				await LootRewardManager.Instance.TryPurchaseShopItemAsync("upgrade_lidar_range", 200, 1, slot) ==
 				ShopPurchaseResult.Purchased,
 				"LIDAR range upgrade purchase failed.");
 
@@ -307,9 +374,9 @@ public partial class SaveDataTestRunner : Node
 			if (lootRoot is not null && GodotObject.IsInstanceValid(lootRoot))
 				lootRoot.QueueFree();
 			await YieldOneFrame();
+			_save.DeleteSlot(slot);
 			_save.ResetInMemory();
 			CopyData(_save.CurrentData, previousData);
-			Assert(await _save.SaveGameAsync(), "Could not restore the original save after consumable tests.");
 		}
 	}
 
@@ -510,6 +577,17 @@ public partial class SaveDataTestRunner : Node
 		Assert(oldestMigrated.SchemaVersion == SaveSchema.Current,
 			"Version 1.0 save did not reach the current schema.");
 
+		GameSaveData previousCurrent = new() { SchemaVersion = "1.3.0", Alluvion = null! };
+		previousCurrent.Checksum = SaveChecksum.Compute(previousCurrent);
+		Assert(SaveChecksum.Verify(previousCurrent), "Version 1.3 save checksum did not verify.");
+		Assert(SaveSchema.TryMigrate(previousCurrent, out GameSaveData previousCurrentMigrated),
+			"Version 1.3 save did not migrate.");
+		Assert(previousCurrentMigrated.SchemaVersion == SaveSchema.Current,
+			"Version 1.3 save did not reach the current schema.");
+		Assert(previousCurrentMigrated.Alluvion is not null &&
+			previousCurrentMigrated.Alluvion.Intensity == 0.0f,
+			"Version 1.3 save did not receive neutral Alluvion defaults.");
+
 		GameSaveData legacy = new() { SchemaVersion = "1.0.0" };
 		legacy.Checksum = SaveChecksum.Compute(legacy);
 		Assert(SaveChecksum.Verify(legacy), "Legacy save checksum did not verify.");
@@ -654,6 +732,7 @@ public partial class SaveDataTestRunner : Node
 			MissionScores = new Dictionary<string, int>(source.MissionScores),
 			TotalCurrency = source.TotalCurrency,
 			PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory),
+			Alluvion = source.Alluvion.Clone(),
 			MasterVolume = source.MasterVolume,
 			MantisVisionEnabled = source.MantisVisionEnabled,
 			ReduceMotion = source.ReduceMotion,
@@ -674,6 +753,7 @@ public partial class SaveDataTestRunner : Node
 		destination.MissionScores = new Dictionary<string, int>(source.MissionScores);
 		destination.TotalCurrency = source.TotalCurrency;
 		destination.PowerUpsInventory = new Dictionary<string, int>(source.PowerUpsInventory);
+		destination.Alluvion = source.Alluvion.Clone();
 		destination.MasterVolume = source.MasterVolume;
 		destination.MantisVisionEnabled = source.MantisVisionEnabled;
 		destination.ReduceMotion = source.ReduceMotion;
@@ -732,6 +812,102 @@ public partial class SaveDataTestRunner : Node
 			GD.PushError($"FAIL: {name}: {exception}");
 			GD.Print($"=== TEST {_tests} FALLIDO ===");
 		}
+	}
+
+	private async Task TestAlluvionSnapshotSanitize()
+	{
+		AlluvionSnapshot raw = new AlluvionSnapshot(float.NaN, 1.0f, 0.0f, 1.0f);
+		AlluvionSnapshot clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.Intensity == 0.0f, "NaN intensity must sanitize to 0.");
+		Assert(clean.Decay == 1.0f, "finite decay preserved.");
+
+		raw = new AlluvionSnapshot(5.0f, 1.0f, 0.0f, 1.0f);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.Intensity == 1.0f, "intensity clamped to 1.");
+		Assert(clean.DirX == 1.0f && clean.DirY == 0.0f, "direction normalized.");
+
+		raw = new AlluvionSnapshot(0.5f, 1.0f, 0.0f, float.NaN);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.Decay == 0.0f, "NaN decay -> 0.");
+		raw = new AlluvionSnapshot(0.5f, 1.0f, 0.0f, -3.0f);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.Decay == 0.0f, "negative decay -> 0.");
+
+		raw = new AlluvionSnapshot(0.5f, float.NaN, 0.0f, 1.0f);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.DirX == 0.0f && clean.DirY == 0.0f, "NaN dir -> (0,0).");
+		Assert(clean.Intensity == 0.0f, "NaN dir forces intensity 0.");
+
+		raw = new AlluvionSnapshot(0.5f, 0.0f, 0.0f, 1.0f);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(clean.Intensity == 0.0f, "zero direction with intensity>0 forces intensity 0.");
+
+		raw = new AlluvionSnapshot(0.5f, 3.0f, 4.0f, 1.0f);
+		clean = AlluvionSnapshot.Sanitize(in raw);
+		Assert(Mathf.IsEqualApprox(clean.DirX, 0.6f) && Mathf.IsEqualApprox(clean.DirY, 0.8f), "direction normalized (3,4).");
+
+		AlluvionDeformationBinder binder = new();
+		try
+		{
+			binder.SetBaseIntensity(0.5f);
+			binder.SetDirection(3.0f, 4.0f);
+			binder.SetDecay(0.25f);
+			binder.PublishSnapshot();
+			Assert(Mathf.IsEqualApprox(binder.CurrentSnapshot.Intensity, 0.5f),
+				"Binder did not publish its configured intensity.");
+			Assert(Mathf.IsEqualApprox(binder.CurrentSnapshot.DirX, 0.6f) &&
+				Mathf.IsEqualApprox(binder.CurrentSnapshot.DirY, 0.8f),
+				"Binder did not publish a sanitized direction.");
+			Assert(Mathf.IsEqualApprox(binder.CurrentSnapshot.Decay, 0.25f),
+				"Binder did not publish its configured decay value.");
+		}
+		finally
+		{
+			binder.Free();
+		}
+	}
+
+	private async Task TestAlluvionSaveData()
+	{
+		string legacyJson = "{\"playerName\":\"Legacy\"}";
+		GameSaveData legacy = JsonSerializer.Deserialize<GameSaveData>(legacyJson, SaveJsonOptions)
+			?? throw new InvalidOperationException("legacy deserialize failed.");
+		Assert(legacy.Alluvion is not null, "Alluvion must default to nominal when missing in old saves.");
+		Assert(legacy.Alluvion!.Intensity == 0.0f, "missing Alluvion state must default to neutral intensity.");
+		Assert(legacy.Alluvion.DirX == 0.0f && legacy.Alluvion.DirY == 0.0f, "missing Alluvion direction must be neutral.");
+
+		AlluvionSaveData data = new()
+		{
+			Intensity = 0.8f,
+			DirX = 3.0f,
+			DirY = 4.0f,
+			Decay = 2.0f
+		};
+		data.Sanitize();
+		Assert(Mathf.IsEqualApprox(data.DirX, 0.6f) && Mathf.IsEqualApprox(data.DirY, 0.8f), "save dir normalized.");
+
+		string json = JsonSerializer.Serialize(data, SaveJsonOptions);
+		AlluvionSaveData loaded = JsonSerializer.Deserialize<AlluvionSaveData>(json, SaveJsonOptions)
+			?? throw new InvalidOperationException("alluvion deserialize failed.");
+		Assert(loaded.Intensity == 0.8f, "round-trip intensity.");
+
+		AlluvionSaveData bad = new()
+		{
+			Intensity = float.NaN,
+			DirX = float.NaN,
+			Decay = float.NegativeInfinity
+		};
+		bad.Sanitize();
+		Assert(bad.Intensity == 0.0f, "NaN intensity -> 0.");
+		Assert(bad.Decay == 0.0f, "infinite decay -> 0.");
+		Assert(bad.DirX == 0.0f && bad.DirY == 0.0f, "NaN dir -> 0.");
+
+		GameSaveData checksummed = new();
+		checksummed.Alluvion.Intensity = 0.2f;
+		checksummed.Checksum = SaveChecksum.Compute(checksummed);
+		Assert(SaveChecksum.Verify(checksummed), "Alluvion checksum did not verify.");
+		checksummed.Alluvion.Intensity = 0.3f;
+		Assert(!SaveChecksum.Verify(checksummed), "Changing Alluvion data did not invalidate its checksum.");
 	}
 
 	private static void Assert(bool condition, string message)
