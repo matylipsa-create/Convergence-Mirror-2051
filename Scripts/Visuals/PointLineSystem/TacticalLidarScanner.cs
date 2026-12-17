@@ -9,7 +9,8 @@ public partial class TacticalLidarScanner : Node3D
 {
     private static readonly StringName LidarGroup = new("TacticalLidarScanners");
     private PointCloudRenderer? _pointRenderer;
-    private CollisionObject3D? _excludedCollisionObject;
+    private RayCast3D? _sweepRay;
+    private readonly List<PointInstanceData> _samples = new();
     private float _scanElapsed;
     private float _scanPhase;
 
@@ -46,6 +47,20 @@ public partial class TacticalLidarScanner : Node3D
             MaximumInstances = SamplesPerSweep
         };
         AddChild(_pointRenderer);
+        _pointRenderer.ReservePointCapacity(SamplesPerSweep);
+        _samples.Capacity = SamplesPerSweep;
+
+        _sweepRay = new RayCast3D
+        {
+            Name = "SweepRay",
+            Enabled = true,
+            CollisionMask = uint.MaxValue,
+            CollideWithAreas = false,
+            CollideWithBodies = true,
+            HitFromInside = false
+        };
+        AddChild(_sweepRay);
+
         AddToGroup(LidarGroup);
         if (ScanningEnabled)
             Scan();
@@ -66,31 +81,30 @@ public partial class TacticalLidarScanner : Node3D
         if (_pointRenderer is null || !GodotObject.IsInstanceValid(_pointRenderer))
             throw new InvalidOperationException("Tactical LIDAR renderer is not initialized.");
 
-        var samples = new List<PointInstanceData>(SamplesPerSweep);
+        PointCloudRenderer pointRenderer = _pointRenderer
+            ?? throw new InvalidOperationException("Tactical LIDAR renderer is not initialized.");
+        RayCast3D sweepRay = _sweepRay
+            ?? throw new InvalidOperationException("Tactical LIDAR sweep ray is not initialized.");
+        _samples.Clear();
         Vector3 origin = GlobalPosition;
         float angularStep = Mathf.Tau / SamplesPerSweep;
         for (int index = 0; index < SamplesPerSweep; index++)
         {
             float angle = _scanPhase + angularStep * index;
             Vector3 direction = new(Mathf.Cos(angle), 0.0f, Mathf.Sin(angle));
-            Vector3 endpoint = origin + direction * ScanRange;
-            var query = PhysicsRayQueryParameters3D.Create(origin, endpoint);
-            query.CollisionMask = uint.MaxValue;
-            query.CollideWithAreas = false;
-            query.CollideWithBodies = true;
-            if (_excludedCollisionObject is { } excluded &&
-                GodotObject.IsInstanceValid(excluded))
-                query.Exclude = new Godot.Collections.Array<Rid> { excluded.GetRid() };
-            Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-            if (hit.Count == 0 || hit["position"].VariantType != Variant.Type.Vector3)
+            sweepRay.GlobalPosition = origin;
+            sweepRay.GlobalBasis = Basis.Identity;
+            sweepRay.TargetPosition = direction * ScanRange;
+            sweepRay.ForceRaycastUpdate();
+            if (!sweepRay.IsColliding())
                 continue;
 
-            Vector3 hitPosition = hit["position"].AsVector3();
+            Vector3 hitPosition = sweepRay.GetCollisionPoint();
             Vector3 localHitPosition = ToLocal(hitPosition);
-            samples.Add(new PointInstanceData(localHitPosition, Colors.Cyan, PointSize));
+            _samples.Add(new PointInstanceData(localHitPosition, Colors.Cyan, PointSize));
         }
 
-        _pointRenderer.SetPoints(samples);
+        pointRenderer.SetPoints(_samples);
         _scanPhase = Mathf.Wrap(_scanPhase + 0.37f, 0.0f, Mathf.Tau);
     }
 
@@ -99,6 +113,7 @@ public partial class TacticalLidarScanner : Node3D
         ArgumentNullException.ThrowIfNull(collisionObject);
         if (!GodotObject.IsInstanceValid(collisionObject))
             throw new ArgumentException("LIDAR excluded object must be valid.", nameof(collisionObject));
-        _excludedCollisionObject = collisionObject;
+        _sweepRay?.ClearExceptions();
+        _sweepRay?.AddExceptionRid(collisionObject.GetRid());
     }
 }

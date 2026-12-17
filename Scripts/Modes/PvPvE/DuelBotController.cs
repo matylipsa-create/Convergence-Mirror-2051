@@ -8,6 +8,8 @@ namespace Sinerys.Vision.Modes.PvPvE;
 public partial class DuelBotController : EnemyController, IDamageReceiver
 {
     private HitscanWeaponController? _weapon;
+    private Node3D? _targetPlayer;
+    private float _playerLookupRemaining;
     private float _fireCooldown = 0.75f;
     private float _parryCooldown = 2.0f;
     private float _parryWindow;
@@ -37,7 +39,19 @@ public partial class DuelBotController : EnemyController, IDamageReceiver
         _dodgeCooldown -= (float)delta;
         _parryWindow = Mathf.Max(0.0f, _parryWindow - (float)delta);
 
-        Node3D? player = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+        if (_targetPlayer is null ||
+            !GodotObject.IsInstanceValid(_targetPlayer) ||
+            !_targetPlayer.IsInsideTree())
+        {
+            _playerLookupRemaining -= (float)delta;
+            if (_playerLookupRemaining <= 0.0f)
+            {
+                _targetPlayer = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+                _playerLookupRemaining = 0.1f;
+            }
+        }
+
+        Node3D? player = _targetPlayer;
         if (player is null)
             return;
 

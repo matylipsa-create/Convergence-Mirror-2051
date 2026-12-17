@@ -213,6 +213,12 @@ public partial class PlayerCenteredTerrainVisual : Node3D
     {
         if (_player is null || !GodotObject.IsInstanceValid(_player))
             return;
+        if (!IsInsideTree())
+        {
+            // The node is not in the tree yet; defer the transform read to
+            // avoid the "!is_inside_tree()" runtime error.
+            return;
+        }
 
         Vector3 playerPosition = _player.GlobalPosition;
         GlobalPosition = new Vector3(playerPosition.X, GlobalPosition.Y, playerPosition.Z);

@@ -13,6 +13,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     private MultiMesh? _pointInstances;
     private ShaderMaterial? _pointMaterial;
     private PointInstanceData[] _points = Array.Empty<PointInstanceData>();
+    private int _pointCount;
     private float _fluidDensity = 1.0f;
     private int _minimumFluidInstances;
     private int _maximumFluidInstances = int.MaxValue;
@@ -38,7 +39,7 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
     [Export]
     public Color InkColor { get; set; } = new(0.05f, 0.05f, 0.08f);
 
-    public int PointCount => _points.Length;
+    public int PointCount => _pointCount;
 
     public override void _Ready()
     {
@@ -70,18 +71,31 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         if (points.Count > MaximumInstances)
             throw new ArgumentOutOfRangeException(nameof(points), $"Point count exceeds {MaximumInstances}.");
 
-        var validated = new PointInstanceData[points.Count];
         for (int index = 0; index < points.Count; index++)
         {
             PointInstanceData point = points[index];
             if (!IsFinite(point.Position) || !float.IsFinite(point.Size) || point.Size <= 0.0f)
                 throw new ArgumentException($"Point {index} has invalid position or size.", nameof(points));
-            validated[index] = point;
         }
 
-        _points = validated;
+        ReservePointCapacity(points.Count);
+        for (int index = 0; index < points.Count; index++)
+        {
+            PointInstanceData point = points[index];
+            _points[index] = point;
+        }
+
+        _pointCount = points.Count;
         if (_pointInstances is not null)
             ApplyPoints();
+    }
+
+    public void ReservePointCapacity(int capacity)
+    {
+        if (capacity < 0 || capacity > MaximumInstances)
+            throw new ArgumentOutOfRangeException(nameof(capacity));
+        if (_points.Length < capacity)
+            Array.Resize(ref _points, capacity);
     }
 
     public void SetStyleMode(int styleMode)
@@ -159,9 +173,9 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
         if (_pointInstances is null)
             return;
 
-        _pointInstances.InstanceCount = _points.Length;
+        _pointInstances.InstanceCount = _pointCount;
         _pointInstances.VisibleInstanceCount = GetVisibleInstanceCount();
-        for (int index = 0; index < _points.Length; index++)
+        for (int index = 0; index < _pointCount; index++)
         {
             PointInstanceData point = _points[index];
             var basis = Basis.Identity.Scaled(Vector3.One * point.Size);
@@ -256,9 +270,9 @@ public partial class PointCloudRenderer : MultiMeshInstance3D
 
     private int GetVisibleInstanceCount() =>
         Mathf.Clamp(
-            Mathf.RoundToInt(_points.Length * _fluidDensity),
-            Mathf.Min(_minimumFluidInstances, _points.Length),
-            Mathf.Min(_maximumFluidInstances, _points.Length));
+            Mathf.RoundToInt(_pointCount * _fluidDensity),
+            Mathf.Min(_minimumFluidInstances, _pointCount),
+            Mathf.Min(_maximumFluidInstances, _pointCount));
 
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);

@@ -77,6 +77,8 @@ namespace Sinerys.Vision.Combat
         private float _spawnTimer = 0f;
         private List<EnemyEntity> _activeEnemies = new();
         private readonly CircuitBreaker _spawnCircuitBreaker = new("combat-enemy-spawn");
+        private Action? _spawnPendingEnemyAction;
+        private string _pendingEnemyType = string.Empty;
         private bool _spawnCircuitOpenReported;
         private int _missionStartingScore;
         private bool _missionResultHandled;
@@ -100,6 +102,7 @@ namespace Sinerys.Vision.Combat
             if (_instance != this)
                 return;
 
+            _spawnPendingEnemyAction = SpawnPendingEnemy;
             _globalManager = GetNode<GlobalManager>("/root/GlobalManager");
             _globalManager.StateChanged += OnStateChanged;
             if (_globalManager.CurrentState == GameState.Combat)
@@ -218,7 +221,10 @@ namespace Sinerys.Vision.Combat
                             {
                                 enemyType = wave.EnemyTypes[GD.RandRange(0, wave.EnemyTypes.Count - 1)];
                             }
-                            if (_spawnCircuitBreaker.TryExecute(() => SpawnEnemy(enemyType), out Exception? failure))
+                            _pendingEnemyType = enemyType;
+                            Action spawnPendingEnemy = _spawnPendingEnemyAction
+                                ?? throw new InvalidOperationException("Enemy spawn action is not initialized.");
+                            if (_spawnCircuitBreaker.TryExecute(spawnPendingEnemy, out Exception? failure))
                             {
                                 _spawnTimer = 0f;
                                 _spawnCircuitOpenReported = false;
@@ -294,6 +300,8 @@ namespace Sinerys.Vision.Combat
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             GD.Print($"[CombatManager] Spawned {enemyType} — active: {_activeEnemies.Count}");
         }
+
+        private void SpawnPendingEnemy() => SpawnEnemy(_pendingEnemyType);
 
         private void SpawnCampaignBoss(string bossId)
         {

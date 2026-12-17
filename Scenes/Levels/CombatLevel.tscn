@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3 uid="uid://combat_level_scene"]
+[gd_scene load_steps=13 format=3 uid="uid://combat_level_scene"]
 
 [ext_resource type="Script" path="res://Scripts/Combat/CombatLevelController.cs" id="1"]
 
@@ -18,6 +18,30 @@ size = Vector2(160, 160)
 
 [sub_resource type="BoxShape3D" id="FloorCollision"]
 size = Vector3(160, 1, 160)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wallN"]
+size = Vector3(160, 2, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wallS"]
+size = Vector3(160, 2, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wallE"]
+size = Vector3(1, 2, 160)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wallW"]
+size = Vector3(1, 2, 160)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wallN"]
+size = Vector3(160, 2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wallS"]
+size = Vector3(160, 2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wallE"]
+size = Vector3(1, 2, 160)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wallW"]
+size = Vector3(1, 2, 160)
 
 [node name="CombatLevel" type="Node3D"]
 script = ExtResource("1")
@@ -40,3 +64,43 @@ shape = SubResource("FloorCollision")
 position = Vector3(0, -0.5, 0)
 mesh = SubResource("FloorMesh")
 material_override = SubResource("FloorMaterial")
+
+[node name="WallNorth" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.5, 80.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WallNorth"]
+shape = SubResource("BoxShape3D_wallN")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WallNorth"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("BoxMesh_wallN")
+
+[node name="WallSouth" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.5, -80.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WallSouth"]
+shape = SubResource("BoxShape3D_wallS")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WallSouth"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("BoxMesh_wallS")
+
+[node name="WallEast" type="StaticBody3D" parent="."]
+position = Vector3(80.5, 0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WallEast"]
+shape = SubResource("BoxShape3D_wallE")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WallEast"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("BoxMesh_wallE")
+
+[node name="WallWest" type="StaticBody3D" parent="."]
+position = Vector3(-80.5, 0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WallWest"]
+shape = SubResource("BoxShape3D_wallW")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WallWest"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("BoxMesh_wallW")

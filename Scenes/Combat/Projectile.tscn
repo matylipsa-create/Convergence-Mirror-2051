@@ -9,5 +9,8 @@ height = 0.24
 [node name="Projectile" type="Node3D"]
 script = ExtResource("1")
 
+[node name="SweepRay" type="RayCast3D" parent="."]
+enabled = true
+
 [node name="Visual" type="MeshInstance3D" parent="."]
 mesh = SubResource("SphereMesh_projectile")

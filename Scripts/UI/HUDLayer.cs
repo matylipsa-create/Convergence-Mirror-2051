@@ -64,6 +64,7 @@ public partial class HUDLayer : CanvasLayer
     private Orchestrator? _orchestrator;
     private ShelterManagementPanel? _shelterPanel;
     private bool _restoreCapturedMouse;
+    private PlayerController? _hudPlayer;
 
     public override void _Ready()
     {
@@ -128,6 +129,14 @@ public partial class HUDLayer : CanvasLayer
                 player.CurrentArmorPatches,
                 Mathf.CeilToInt(player.MedkitUseTimeRemaining),
                 Mathf.CeilToInt(player.ArmorPatchTimeRemaining));
+            SetSquadHealth(player.Health);
+            WeaponController? weapon = player.CurrentWeapon;
+            if (weapon is not null)
+            {
+                SetAmmo(weapon.CurrentAmmo, weapon.ReserveAmmo);
+            }
+            player.DamageTaken += OnPlayerDamageTaken;
+            _hudPlayer = player;
         }
     }
 
@@ -163,6 +172,11 @@ public partial class HUDLayer : CanvasLayer
             _shelterPanel.Closed -= OnShelterClosed;
         }
 
+        if (_hudPlayer is not null && GodotObject.IsInstanceValid(_hudPlayer))
+        {
+            _hudPlayer.DamageTaken -= OnPlayerDamageTaken;
+        }
+
         if (_orchestrator is null || !GodotObject.IsInstanceValid(_orchestrator))
         {
             return;
@@ -196,6 +210,26 @@ public partial class HUDLayer : CanvasLayer
         {
             _fatigueLabel.Text = $"FATIGUE  {fatigue:0}%";
         }
+    }
+
+    public void SetSquadHealth(float healthPercent)
+    {
+        float health = Mathf.Clamp(healthPercent, 0.0f, 100.0f);
+
+        if (_healthBar is not null)
+        {
+            _healthBar.Value = health;
+        }
+
+        if (_healthLabel is not null)
+        {
+            _healthLabel.Text = $"HEALTH  {health:0}%";
+        }
+    }
+
+    private void OnPlayerDamageTaken(float amount, float health)
+    {
+        SetSquadHealth(health);
     }
 
     public void SetAmmo(int currentAmmo, int reserveAmmo)

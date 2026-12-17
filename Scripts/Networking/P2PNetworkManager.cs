@@ -62,7 +62,12 @@ public partial class P2PNetworkManager : Node
 	private Node3D? _localPlayer;
 	private Node3D? _remotePlayersParent;
 	private float _snapshotTimer;
+	private float _localPlayerLookupRemaining;
 	private uint _localSequence;
+	private Vector3 _pendingPlayerSnapshotPosition;
+	private float _pendingPlayerSnapshotYaw;
+	private uint _pendingPlayerSnapshotSequence;
+	private Action? _pendingPlayerSnapshotSend;
 	private bool _localAuthorityAssigned;
 	private bool _connectedToServer;
 	private readonly Dictionary<long, RemotePlayerAvatar> _remotePlayers = new();
@@ -91,6 +96,7 @@ public partial class P2PNetworkManager : Node
 	public override void _Ready()
 	{
 		_remotePlayersParent = GetNodeOrNull<Node3D>(RemotePlayersPath);
+		_pendingPlayerSnapshotSend = SendPendingPlayerSnapshot;
 		Multiplayer.PeerConnected += OnPeerConnected;
 		Multiplayer.PeerDisconnected += OnPeerDisconnected;
 		Multiplayer.ConnectedToServer += OnConnectedToServer;
@@ -208,7 +214,12 @@ public partial class P2PNetworkManager : Node
 
 		if (_localPlayer is null || !GodotObject.IsInstanceValid(_localPlayer))
 		{
-			_localPlayer = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+			_localPlayerLookupRemaining -= (float)delta;
+			if (_localPlayerLookupRemaining <= 0.0f)
+			{
+				_localPlayer = GetTree().GetFirstNodeInGroup("Player") as Node3D;
+				_localPlayerLookupRemaining = 0.1f;
+			}
 		}
 
 		if (_localPlayer is null)
@@ -243,11 +254,23 @@ public partial class P2PNetworkManager : Node
 		}
 		else
 		{
-			TrySendRpc(
-				() => RpcId(1, MethodName.SubmitPlayerStateRpc, Multiplayer.GetUniqueId(), position, yaw, sequence),
-				"player snapshot");
+			_pendingPlayerSnapshotPosition = position;
+			_pendingPlayerSnapshotYaw = yaw;
+			_pendingPlayerSnapshotSequence = sequence;
+			Action send = _pendingPlayerSnapshotSend
+				?? throw new InvalidOperationException("Player snapshot sender is not initialized.");
+			TrySendRpc(send, "player snapshot");
 		}
 	}
+
+	private void SendPendingPlayerSnapshot() =>
+		RpcId(
+			1,
+			MethodName.SubmitPlayerStateRpc,
+			Multiplayer.GetUniqueId(),
+			_pendingPlayerSnapshotPosition,
+			_pendingPlayerSnapshotYaw,
+			_pendingPlayerSnapshotSequence);
 
 	[Rpc(
 		MultiplayerApi.RpcMode.AnyPeer,

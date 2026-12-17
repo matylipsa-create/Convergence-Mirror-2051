@@ -34,11 +34,23 @@ public partial class ProjectileController : Node3D
     private float _lifeTimer;
     private Rid _ownerRid;
     private Node3D? _ownerNode;
+    private RayCast3D? _sweepRay;
 
     internal Action<ProjectileController>? PoolReturnHandler { get; set; }
 
     public override void _Ready()
     {
+        RayCast3D sweepRay = GetNodeOrNull<RayCast3D>("SweepRay")
+            ?? new RayCast3D { Name = "SweepRay" };
+        if (sweepRay.GetParent() is null)
+            AddChild(sweepRay);
+        _sweepRay = sweepRay;
+        sweepRay.CollisionMask = CollisionMask;
+        sweepRay.CollideWithAreas = true;
+        sweepRay.CollideWithBodies = true;
+        sweepRay.HitFromInside = false;
+        UpdateSweepRayOwnerException();
+
         if (!float.IsFinite(GravityScale) || GravityScale < 0.0f ||
             !float.IsFinite(ImpactImpulse) || ImpactImpulse < 0.0f)
         {
@@ -77,6 +89,7 @@ public partial class ProjectileController : Node3D
     public void SetOwnerRid(Rid ownerRid)
     {
         _ownerRid = ownerRid;
+        UpdateSweepRayOwnerException();
     }
 
     public void SetOwnerNode(Node3D ownerNode)
@@ -93,6 +106,7 @@ public partial class ProjectileController : Node3D
         _lifeTimer = Mathf.Max(0.1f, Lifetime);
         _ownerRid = default;
         _ownerNode = null;
+        _sweepRay?.ClearExceptions();
     }
 
     internal void SetPoolActive(bool active)
@@ -119,17 +133,13 @@ public partial class ProjectileController : Node3D
 
         _velocity = _direction * _velocity.Length() + _gravity * GravityScale * (float)delta;
         Vector3 nextPosition = GlobalPosition + _velocity * (float)delta;
-        PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(
-            _previousPosition, nextPosition, CollisionMask);
-        if (_ownerRid.IsValid)
-        {
-            query.Exclude = new Godot.Collections.Array<Rid> { _ownerRid };
-        }
-
-        query.CollideWithAreas = true;
-        if (GetWorld3D().DirectSpaceState.IntersectRay(query).TryGetValue(
-                "collider", out Variant colliderVariant) &&
-            colliderVariant.AsGodotObject() is Node collider)
+        RayCast3D sweepRay = _sweepRay
+            ?? throw new InvalidOperationException("Projectile sweep ray is not initialized.");
+        sweepRay.GlobalPosition = _previousPosition;
+        sweepRay.GlobalBasis = Basis.Identity;
+        sweepRay.TargetPosition = nextPosition - _previousPosition;
+        sweepRay.ForceRaycastUpdate();
+        if (sweepRay.IsColliding() && sweepRay.GetCollider() is Node collider)
         {
             DamageTarget(collider);
             ReturnToPoolOrFree();
@@ -138,6 +148,16 @@ public partial class ProjectileController : Node3D
 
         GlobalPosition = nextPosition;
         _previousPosition = nextPosition;
+    }
+
+    private void UpdateSweepRayOwnerException()
+    {
+        if (_sweepRay is null)
+            return;
+
+        _sweepRay.ClearExceptions();
+        if (_ownerRid.IsValid)
+            _sweepRay.AddExceptionRid(_ownerRid);
     }
 
     private void DamageTarget(Node collider)

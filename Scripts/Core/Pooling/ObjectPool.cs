@@ -9,8 +9,8 @@ public sealed class ObjectPool<T> where T : Node
     private readonly Func<T> _factory;
     private readonly Action<T> _onAcquire;
     private readonly Action<T> _onRelease;
-    private readonly Stack<T> _available = new();
-    private readonly HashSet<T> _leased = new();
+    private readonly Stack<T> _available;
+    private readonly HashSet<T> _leased;
     private readonly int _maxRetained;
 
     public ObjectPool(
@@ -30,6 +30,8 @@ public sealed class ObjectPool<T> where T : Node
         _onAcquire = onAcquire;
         _onRelease = onRelease;
         _maxRetained = maxRetained;
+        _available = new Stack<T>(maxRetained);
+        _leased = new HashSet<T>(maxRetained);
 
         for (int i = 0; i < initialCapacity; i++)
         {

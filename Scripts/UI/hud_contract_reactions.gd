@@ -120,7 +120,7 @@ func _show_feedback(message: String, color: Color) -> void:
 	_talkback_tween.tween_interval(2.2)
 	_talkback_tween.tween_property(_talkback_label, "modulate:a", 0.0, 0.6)
 
-func _on_talkback(category: String, message: String, gambit_id: String) -> void:
+func _on_talkback(_category: String, message: String, _gambit_id: String) -> void:
 	_show_feedback("AEGIS // " + message, Color(1.0, 0.78, 0.31))
 
 func _on_horde_plan(wave: int, enemies: int, arena_id: String, world_boss: bool, senda_index: int) -> void:
@@ -131,7 +131,7 @@ func _on_horde_plan(wave: int, enemies: int, arena_id: String, world_boss: bool,
 		wave, senda_index, enemies, arena_id.to_upper(), boss_text
 	]
 
-func _on_world_event(active: bool, boss_id: String, next_unix_seconds: int) -> void:
+func _on_world_event(active: bool, boss_id: String, _next_unix_seconds: int) -> void:
 	if _status_label == null:
 		return
 	if active:

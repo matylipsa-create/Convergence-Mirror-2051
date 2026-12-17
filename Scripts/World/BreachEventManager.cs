@@ -168,7 +168,36 @@ public partial class BreachEventManager : Node
                 Roughness = 1.0f
             }
         });
+        AddBreachPerimeterWalls(floor);
         return floor;
+    }
+
+    private static void AddBreachPerimeterWalls(StaticBody3D floor)
+    {
+        float halfSize = 40.0f;
+        float wallCenterOffset = halfSize - 0.5f;
+        AddBreachWall(floor, "BreachWallNorth", new Vector3(0.0f, 0.5f, wallCenterOffset),
+            new Vector3(80.0f, 2.0f, 1.0f));
+        AddBreachWall(floor, "BreachWallSouth", new Vector3(0.0f, 0.5f, -wallCenterOffset),
+            new Vector3(80.0f, 2.0f, 1.0f));
+        AddBreachWall(floor, "BreachWallEast", new Vector3(wallCenterOffset, 0.5f, 0.0f),
+            new Vector3(1.0f, 2.0f, 80.0f));
+        AddBreachWall(floor, "BreachWallWest", new Vector3(-wallCenterOffset, 0.5f, 0.0f),
+            new Vector3(1.0f, 2.0f, 80.0f));
+    }
+
+    private static void AddBreachWall(StaticBody3D parent, string name, Vector3 position, Vector3 size)
+    {
+        var body = new StaticBody3D { Name = name, Position = position };
+        body.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = size }
+        });
+        body.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = size }
+        });
+        parent.AddChild(body);
     }
 
     private void OnBossDefeated()

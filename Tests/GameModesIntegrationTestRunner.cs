@@ -78,6 +78,7 @@ public partial class GameModesIntegrationTestRunner : Node
 
             Assert(horde.TotalWaves == HordeModeController.VerticalSliceWaveCap,
                 "Horde vertical slice must be capped at four waves.");
+            TestHordePhysicalLayout(horde);
             int performanceLimit = horde.DynamicMaximumConcurrentEnemies;
             horde.SetDynamicSpawnMultiplier(1.5f);
             horde.SetDynamicMaximumConcurrentEnemies(150);
@@ -245,6 +246,102 @@ public partial class GameModesIntegrationTestRunner : Node
         EnvironmentDecision tenthWave = binder.ProcessWaveCompleted(10);
         Assert(tenthWave.ShouldApply && binder.AppliedTransitionCount == 2,
             "Wave 10 did not apply the second environment transition.");
+    }
+
+    private static void TestHordePhysicalLayout(HordeModeController horde)
+    {
+        StaticBody3D perimeterNorth = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/PerimeterNorth");
+        BoxShape3D perimeterShape = GetBoxShape(perimeterNorth);
+        Assert(perimeterShape.Size == new Vector3(120.0f, 4.0f, 1.5f),
+            "North perimeter does not match the contained 120m Horde map.");
+        Assert(GetBoxShape(horde.GetNode<StaticBody3D>(
+                "CampMapGeometry/PerimeterEast")).Size == new Vector3(1.5f, 4.0f, 120.0f),
+            "East perimeter collision is missing or has the wrong dimensions.");
+
+        StaticBody3D vipLeft = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/VIPRescueDefenseBuilding/VIPEastEntranceLeft");
+        StaticBody3D vipRight = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/VIPRescueDefenseBuilding/VIPEastEntranceRight");
+        StaticBody3D vipLintel = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/VIPRescueDefenseBuilding/VIPEastEntranceLintel");
+        float vipDoorWidth = CampBuildingDoorWidth(
+            GetBoxShape(vipLeft),
+            GetBoxShape(vipRight),
+            alongX: false,
+            wallLength: 18.0f);
+        float vipDoorHeight = 5.0f - GetBoxShape(vipLintel).Size.Y;
+        Assert(Mathf.IsEqualApprox(vipDoorWidth, 4.5f) &&
+               Mathf.IsEqualApprox(vipDoorHeight, 4.2f),
+            "VIP building entrance is not 4.5m wide with 4.2m clear height.");
+
+        StaticBody3D resourceWestLeft = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/ResourceRiskBuilding/ResourceWestEntranceLeft");
+        StaticBody3D resourceWestRight = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/ResourceRiskBuilding/ResourceWestEntranceRight");
+        StaticBody3D resourceSouthLeft = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/ResourceRiskBuilding/ResourceSouthEntranceLeft");
+        StaticBody3D resourceSouthRight = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/ResourceRiskBuilding/ResourceSouthEntranceRight");
+        Assert(Mathf.IsEqualApprox(
+                CampBuildingDoorWidth(GetBoxShape(resourceWestLeft), GetBoxShape(resourceWestRight), false, 18.0f),
+                4.5f) &&
+               Mathf.IsEqualApprox(
+                CampBuildingDoorWidth(GetBoxShape(resourceSouthLeft), GetBoxShape(resourceSouthRight), true, 18.0f),
+                4.5f),
+            "Resource/risk building must retain two 4.5m exits.");
+
+        StaticBody3D vipCorridorNorth = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/VIPPlazaCorridorNorth");
+        StaticBody3D vipCorridorSouth = horde.GetNode<StaticBody3D>(
+            "CampMapGeometry/VIPPlazaCorridorSouth");
+        float corridorClearWidth =
+            Mathf.Abs(vipCorridorNorth.Position.Z - vipCorridorSouth.Position.Z) -
+            GetBoxShape(vipCorridorNorth).Size.Z;
+        Assert(Mathf.IsEqualApprox(corridorClearWidth, 4.5f),
+            "VIP plaza corridor clear width is not 4.5m.");
+        Assert(horde.GetNodeOrNull<Node3D>("FortifiedCamp") is null,
+            "A solid central structure blocks the open boss plaza.");
+
+        PackedScene aegisScene = ResourceLoader.Load<PackedScene>("res://Scenes/Entities/Aegis.tscn")
+            ?? throw new InvalidOperationException("A.E.G.I.S. scene could not be loaded.");
+        Node aegis = aegisScene.Instantiate();
+        try
+        {
+            CapsuleShape3D? aegisShape =
+                aegis.GetNode<CollisionShape3D>("CollisionShape3D").Shape as CapsuleShape3D;
+            Assert(aegisShape is not null &&
+                   vipDoorWidth > aegisShape.Radius * 2.0f &&
+                   vipDoorHeight > aegisShape.Height,
+                "Building entrance clearance is insufficient for the A.E.G.I.S. collision capsule.");
+        }
+        finally
+        {
+            aegis.Free();
+        }
+    }
+
+    private static float CampBuildingDoorWidth(
+        BoxShape3D left,
+        BoxShape3D right,
+        bool alongX,
+        float wallLength)
+    {
+        float occupiedLength = alongX
+            ? left.Size.X + right.Size.X
+            : left.Size.Z + right.Size.Z;
+        return wallLength - occupiedLength;
+    }
+
+    private static BoxShape3D GetBoxShape(StaticBody3D body)
+    {
+        for (int childIndex = 0; childIndex < body.GetChildCount(); childIndex++)
+        {
+            if (body.GetChild(childIndex) is CollisionShape3D { Shape: BoxShape3D boxShape })
+                return boxShape;
+        }
+
+        throw new InvalidOperationException($"'{body.Name}' is missing its box collision.");
     }
 
     private void TestPvPvEEvents()

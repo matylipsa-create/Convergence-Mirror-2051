@@ -221,6 +221,7 @@ public partial class PlayerController :
     private UserSettingsManager? _userSettings;
     private DynamicCamera3D? _dynamicCamera;
     private TacticalCamera? _tacticalCamera;
+    private InkParticleSystem? _inkParticleSystem;
     private MutagenMutationVisual? _mutationVisual;
     private Node3D? _cameraPivot;
     private CollisionShape3D? _collisionShape;
@@ -341,6 +342,7 @@ public partial class PlayerController :
     public delegate void MentalStabilityChangedEventHandler(float stability);
 
     public float Health => _health;
+    public WeaponController? CurrentWeapon => _weapon;
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
     public float MentalStability => _mentalStability;
@@ -574,6 +576,7 @@ public partial class PlayerController :
         _dynamicCamera = GetNodeOrNull<DynamicCamera3D>("DynamicCamera3D");
         _thirdPersonCamera = GetNodeOrNull<Camera3D>("DynamicCamera3D/SpringArm3D/Camera3D");
         _tacticalCamera = GetNodeOrNull<TacticalCamera>(TacticalCameraPath);
+        _inkParticleSystem = GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem");
         _mutationVisual = GetNodeOrNull<MutagenMutationVisual>("MutagenMutationVisual");
         _playerVisual = GetNodeOrNull<Node3D>("PlayerVisual");
         _fireSfx = GetNodeOrNull<AudioVariantPlayer3D>("FireSfx");
@@ -1702,6 +1705,10 @@ public partial class PlayerController :
                 // is handled elsewhere (see below) and preset cycling is disabled.
                 if (_isFusedWithAegis)
                     _symbiosisController?.CycleAegisPreset();
+                // While fused, the A.E.G.I.S. model must stay hidden so the
+                // first-person view keeps showing the map and clean HUD.
+                if (_symbiosisVisual is not null)
+                    _symbiosisVisual.Visible = false;
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -2130,7 +2137,7 @@ public partial class PlayerController :
         if (!onFloor && IsOnFloor() && landingImpactSpeed < -1.0f)
         {
             AddCameraShake(Mathf.Clamp(-landingImpactSpeed * 0.025f, 0.04f, 0.16f), 0.22f);
-            GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(
+            _inkParticleSystem?.Emit(
                 GlobalPosition,
                 Vector3.Up,
                 10);
@@ -2388,6 +2395,12 @@ public partial class PlayerController :
         _mutationVisual?.SetThirdPersonVisible(mode != CameraMode.FirstPerson);
         if (_playerVisual is not null)
             _playerVisual.Visible = mode != CameraMode.FirstPerson;
+        if (_symbiosisVisual is not null)
+        {
+            bool formActive = _symbiosisController is not null &&
+                _symbiosisController.CurrentState != FormState.PilotHuman;
+            _symbiosisVisual.Visible = mode != CameraMode.FirstPerson && formActive;
+        }
     }
 
     private void UpdateFootstepAudio(Vector2 input, float deltaSeconds)

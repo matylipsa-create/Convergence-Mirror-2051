@@ -45,6 +45,15 @@ public partial class HordeModeController : Node3D
     private const float NearbyHordeRadiusSquared = NearbyHordeRadius * NearbyHordeRadius;
     private const float DefaultSpawnDistance = 42.0f;
     private const float ClaustrophobicSpawnDistance = 18.0f;
+    private const float CampMapSize = 120.0f;
+    private const float CampPerimeterHeight = 4.0f;
+    private const float CampPerimeterThickness = 1.5f;
+    private const float CampBuildingSize = 18.0f;
+    private const float CampBuildingHeight = 5.0f;
+    private const float CampDoorWidth = 4.5f;
+    private const float CampDoorClearHeight = 4.2f;
+    private const float CampCorridorWidth = 4.5f;
+    private const float CampPlazaSize = 44.0f;
     private const int MaximumRetainedEnemiesPerType = 12;
     private const int MaximumWaveEnemyCount = 3000;
     private const float MaximumSpawnMultiplier = 2.5f;
@@ -841,13 +850,67 @@ public partial class HordeModeController : Node3D
 
     private void BuildCampGeometry()
     {
+        Node3D geometry = new() { Name = "CampMapGeometry" };
+        AddChild(geometry);
+        BoxMesh sharedBoxMesh = new() { Size = Vector3.One };
+
+        StandardMaterial3D perimeterMaterial = new()
+        {
+            AlbedoColor = new Color(0.16f, 0.22f, 0.24f),
+            Roughness = 1.0f
+        };
+        StandardMaterial3D rescueMaterial = new()
+        {
+            AlbedoColor = new Color(0.32f, 0.35f, 0.29f),
+            Roughness = 1.0f
+        };
+        StandardMaterial3D resourceMaterial = new()
+        {
+            AlbedoColor = new Color(0.34f, 0.27f, 0.18f),
+            Roughness = 1.0f
+        };
+
         var ground = new StaticBody3D { Name = "CampGround" };
         ground.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(120.0f, 1.0f, 120.0f) },
+            Shape = new BoxShape3D { Size = new Vector3(CampMapSize, 1.0f, CampMapSize) },
             Position = new Vector3(0.0f, -0.5f, 0.0f)
         });
         AddChild(ground);
+
+        float mapHalfSize = CampMapSize * 0.5f;
+        float perimeterCenter = mapHalfSize - CampPerimeterThickness * 0.5f;
+        AddCampBox(
+            geometry,
+            "PerimeterNorth",
+            new Vector3(0.0f, CampPerimeterHeight * 0.5f, -perimeterCenter),
+            new Vector3(CampMapSize, CampPerimeterHeight, CampPerimeterThickness),
+            perimeterMaterial,
+            sharedBoxMesh);
+        AddCampBox(
+            geometry,
+            "PerimeterSouth",
+            new Vector3(0.0f, CampPerimeterHeight * 0.5f, perimeterCenter),
+            new Vector3(CampMapSize, CampPerimeterHeight, CampPerimeterThickness),
+            perimeterMaterial,
+            sharedBoxMesh);
+        AddCampBox(
+            geometry,
+            "PerimeterWest",
+            new Vector3(-perimeterCenter, CampPerimeterHeight * 0.5f, 0.0f),
+            new Vector3(CampPerimeterThickness, CampPerimeterHeight, CampMapSize),
+            perimeterMaterial,
+            sharedBoxMesh);
+        AddCampBox(
+            geometry,
+            "PerimeterEast",
+            new Vector3(perimeterCenter, CampPerimeterHeight * 0.5f, 0.0f),
+            new Vector3(CampPerimeterThickness, CampPerimeterHeight, CampMapSize),
+            perimeterMaterial,
+            sharedBoxMesh);
+
+        BuildVipRescueBuilding(geometry, sharedBoxMesh, rescueMaterial);
+        BuildResourceRiskBuilding(geometry, sharedBoxMesh, resourceMaterial);
 
         // HordeCamp ships with no DirectionalLight3D and an empty (default
         // black) WorldEnvironment, so the shaded floor rendered pitch black.
@@ -869,14 +932,293 @@ public partial class HordeModeController : Node3D
         };
         AddChild(_campFloorVisualSource);
 
-        AddBox("FortifiedCamp", new Vector3(0.0f, 1.0f, 0.0f),
-            new Vector3(18.0f, 2.0f, 18.0f), new Color(0.26f, 0.32f, 0.34f), true);
+        // Keep the 44m square boss plaza open; the extraction marker is visual only.
         AddBox("ExtractionPoint", new Vector3(0.0f, 0.1f, 10.0f),
             new Vector3(6.0f, 0.2f, 4.0f), Colors.Cyan, false);
         AddPerimeterTurrets();
         BuildAttackFrontGeometry();
         BuildEscapeZiplineGeometry();
         BuildCampPointLineGeometry();
+    }
+
+    private static void BuildVipRescueBuilding(
+        Node3D parent,
+        BoxMesh sharedBoxMesh,
+        StandardMaterial3D material)
+    {
+        const float centerX = -39.0f;
+        const float centerZ = 14.0f;
+        float halfBuilding = CampBuildingSize * 0.5f;
+        float wallCenterOffset = halfBuilding - 0.3f;
+
+        Node3D building = new() { Name = "VIPRescueDefenseBuilding" };
+        parent.AddChild(building);
+
+        AddCampBox(
+            building,
+            "VIPWestWall",
+            new Vector3(centerX - wallCenterOffset, CampBuildingHeight * 0.5f, centerZ),
+            new Vector3(0.6f, CampBuildingHeight, CampBuildingSize),
+            material,
+            sharedBoxMesh);
+        AddCampBox(
+            building,
+            "VIPNorthWall",
+            new Vector3(centerX, CampBuildingHeight * 0.5f, centerZ + wallCenterOffset),
+            new Vector3(CampBuildingSize, CampBuildingHeight, 0.6f),
+            material,
+            sharedBoxMesh);
+        AddCampBox(
+            building,
+            "VIPSouthWall",
+            new Vector3(centerX, CampBuildingHeight * 0.5f, centerZ - wallCenterOffset),
+            new Vector3(CampBuildingSize, CampBuildingHeight, 0.6f),
+            material,
+            sharedBoxMesh);
+        AddDoorWall(
+            building,
+            "VIPEastEntrance",
+            new Vector3(centerX + wallCenterOffset, 0.0f, centerZ),
+            alongX: false,
+            CampBuildingSize,
+            CampBuildingHeight,
+            0.6f,
+            CampDoorWidth,
+            CampDoorClearHeight,
+            material,
+            sharedBoxMesh);
+
+        AddDoorWall(
+            building,
+            "VIPInteriorPassage",
+            new Vector3(centerX, 0.0f, centerZ),
+            alongX: false,
+            CampBuildingSize - 0.6f,
+            3.8f,
+            0.35f,
+            CampCorridorWidth,
+            3.5f,
+            material,
+            sharedBoxMesh);
+
+        AddCorridorWallsAlongX(
+            parent,
+            "VIPPlazaCorridor",
+            -30.0f,
+            -CampPlazaSize * 0.5f,
+            centerZ,
+            CampCorridorWidth,
+            material,
+            sharedBoxMesh);
+    }
+
+    private static void BuildResourceRiskBuilding(
+        Node3D parent,
+        BoxMesh sharedBoxMesh,
+        StandardMaterial3D material)
+    {
+        const float centerX = 39.0f;
+        const float centerZ = -14.0f;
+        float halfBuilding = CampBuildingSize * 0.5f;
+        float wallCenterOffset = halfBuilding - 0.3f;
+
+        Node3D building = new() { Name = "ResourceRiskBuilding" };
+        parent.AddChild(building);
+
+        AddCampBox(
+            building,
+            "ResourceEastWall",
+            new Vector3(centerX + wallCenterOffset, CampBuildingHeight * 0.5f, centerZ),
+            new Vector3(0.6f, CampBuildingHeight, CampBuildingSize),
+            material,
+            sharedBoxMesh);
+        AddCampBox(
+            building,
+            "ResourceNorthWall",
+            new Vector3(centerX, CampBuildingHeight * 0.5f, centerZ + wallCenterOffset),
+            new Vector3(CampBuildingSize, CampBuildingHeight, 0.6f),
+            material,
+            sharedBoxMesh);
+        AddDoorWall(
+            building,
+            "ResourceWestEntrance",
+            new Vector3(centerX - wallCenterOffset, 0.0f, centerZ),
+            alongX: false,
+            CampBuildingSize,
+            CampBuildingHeight,
+            0.6f,
+            CampDoorWidth,
+            CampDoorClearHeight,
+            material,
+            sharedBoxMesh);
+        AddDoorWall(
+            building,
+            "ResourceSouthEntrance",
+            new Vector3(centerX, 0.0f, centerZ - wallCenterOffset),
+            alongX: true,
+            CampBuildingSize,
+            CampBuildingHeight,
+            0.6f,
+            CampDoorWidth,
+            CampDoorClearHeight,
+            material,
+            sharedBoxMesh);
+        AddDoorWall(
+            building,
+            "ResourceInteriorPassage",
+            new Vector3(centerX, 0.0f, centerZ),
+            alongX: true,
+            CampBuildingSize - 0.6f,
+            3.8f,
+            0.35f,
+            CampCorridorWidth,
+            3.5f,
+            material,
+            sharedBoxMesh);
+
+        AddCorridorWallsAlongX(
+            parent,
+            "ResourcePlazaCorridor",
+            CampPlazaSize * 0.5f,
+            30.0f,
+            centerZ,
+            CampCorridorWidth,
+            material,
+            sharedBoxMesh);
+        AddCorridorWallsAlongZ(
+            parent,
+            "ResourceSideCorridor",
+            centerX,
+            -38.0f,
+            -23.0f,
+            CampCorridorWidth,
+            material,
+            sharedBoxMesh);
+    }
+
+    private static void AddDoorWall(
+        Node3D parent,
+        string name,
+        Vector3 center,
+        bool alongX,
+        float length,
+        float wallHeight,
+        float thickness,
+        float openingWidth,
+        float openingHeight,
+        StandardMaterial3D material,
+        BoxMesh sharedBoxMesh)
+    {
+        if (openingWidth <= 0.0f || openingWidth >= length ||
+            openingHeight <= 0.0f || openingHeight >= wallHeight)
+        {
+            throw new ArgumentOutOfRangeException(nameof(openingWidth), "Door opening must fit inside the wall.");
+        }
+
+        float segmentLength = (length - openingWidth) * 0.5f;
+        Vector3 along = alongX ? Vector3.Right : Vector3.Forward;
+        Vector3 segmentSize = alongX
+            ? new Vector3(segmentLength, wallHeight, thickness)
+            : new Vector3(thickness, wallHeight, segmentLength);
+        Vector3 wallCenter = center + Vector3.Up * (wallHeight * 0.5f);
+        Vector3 segmentOffset = along * (openingWidth * 0.5f + segmentLength * 0.5f);
+
+        AddCampBox(parent, $"{name}Left", wallCenter - segmentOffset, segmentSize, material, sharedBoxMesh);
+        AddCampBox(parent, $"{name}Right", wallCenter + segmentOffset, segmentSize, material, sharedBoxMesh);
+
+        float lintelHeight = wallHeight - openingHeight;
+        Vector3 lintelSize = alongX
+            ? new Vector3(openingWidth, lintelHeight, thickness)
+            : new Vector3(thickness, lintelHeight, openingWidth);
+        Vector3 lintelCenter = center + Vector3.Up * (openingHeight + lintelHeight * 0.5f);
+        AddCampBox(parent, $"{name}Lintel", lintelCenter, lintelSize, material, sharedBoxMesh);
+    }
+
+    private static void AddCorridorWallsAlongX(
+        Node3D parent,
+        string name,
+        float startX,
+        float endX,
+        float centerZ,
+        float width,
+        StandardMaterial3D material,
+        BoxMesh sharedBoxMesh)
+    {
+        float length = Mathf.Abs(endX - startX);
+        float centerX = (startX + endX) * 0.5f;
+        float wallThickness = 0.3f;
+        float wallHeight = 2.4f;
+        float sideOffset = width * 0.5f + wallThickness * 0.5f;
+        Vector3 size = new(length, wallHeight, wallThickness);
+        AddCampBox(
+            parent,
+            $"{name}North",
+            new Vector3(centerX, wallHeight * 0.5f, centerZ + sideOffset),
+            size,
+            material,
+            sharedBoxMesh);
+        AddCampBox(
+            parent,
+            $"{name}South",
+            new Vector3(centerX, wallHeight * 0.5f, centerZ - sideOffset),
+            size,
+            material,
+            sharedBoxMesh);
+    }
+
+    private static void AddCorridorWallsAlongZ(
+        Node3D parent,
+        string name,
+        float centerX,
+        float startZ,
+        float endZ,
+        float width,
+        StandardMaterial3D material,
+        BoxMesh sharedBoxMesh)
+    {
+        float length = Mathf.Abs(endZ - startZ);
+        float centerZ = (startZ + endZ) * 0.5f;
+        float wallThickness = 0.3f;
+        float wallHeight = 2.4f;
+        float sideOffset = width * 0.5f + wallThickness * 0.5f;
+        Vector3 size = new(wallThickness, wallHeight, length);
+        AddCampBox(
+            parent,
+            $"{name}East",
+            new Vector3(centerX + sideOffset, wallHeight * 0.5f, centerZ),
+            size,
+            material,
+            sharedBoxMesh);
+        AddCampBox(
+            parent,
+            $"{name}West",
+            new Vector3(centerX - sideOffset, wallHeight * 0.5f, centerZ),
+            size,
+            material,
+            sharedBoxMesh);
+    }
+
+    private static void AddCampBox(
+        Node3D parent,
+        string name,
+        Vector3 center,
+        Vector3 size,
+        StandardMaterial3D material,
+        BoxMesh sharedBoxMesh)
+    {
+        var body = new StaticBody3D { Name = name, Position = center };
+        body.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = size }
+        });
+        body.AddChild(new MeshInstance3D
+        {
+            Name = "Visual",
+            Mesh = sharedBoxMesh,
+            Scale = size,
+            MaterialOverride = material
+        });
+        parent.AddChild(body);
     }
 
     private void AddPerimeterTurrets()

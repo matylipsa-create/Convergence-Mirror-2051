@@ -22,7 +22,13 @@ public partial class ProceduralBiomeBinder : Node3D
     [Export]
     public NodePath FloorMeshPath { get; set; } = new("../Floor/MeshInstance3D");
 
-    public override void _Ready() => GenerateBiome(ResolveBiomeId());
+    public override void _Ready()
+    {
+        // Defer generation until the tree has finished setting up children;
+        // adding nodes during _Ready makes Godot fail with
+        // "Parent node is busy setting up children".
+        CallDeferred(nameof(GenerateBiome), ResolveBiomeId());
+    }
 
     private string ResolveBiomeId()
     {

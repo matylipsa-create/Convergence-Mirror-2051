@@ -503,27 +503,25 @@ public partial class CombatDamageTestRunner : Node
     private void TestTacticalLidar()
     {
         PlayerController player = CreatePlayer(Vector3.Zero);
-        player._UnhandledInput(new InputEventKey
+        player._UnhandledInput(new InputEventAction
         {
+            Action = "tactical_lidar",
             Pressed = true,
-            Keycode = Key.L,
-            PhysicalKeycode = Key.L
         });
         if (!player.TacticalLidarActive)
-            throw new InvalidOperationException("L key did not activate the player's tactical LIDAR.");
+            throw new InvalidOperationException("The tactical_lidar action did not activate the player's scanner.");
 
         TacticalLidarScanner scanner = player.GetNode<TacticalLidarScanner>("TacticalLidarScanner");
         if (scanner.DetectedSurfaceCount <= 0)
             throw new InvalidOperationException("Tactical LIDAR did not render any detected surfaces.");
 
-        player._UnhandledInput(new InputEventKey
+        player._UnhandledInput(new InputEventAction
         {
+            Action = "tactical_lidar",
             Pressed = true,
-            Keycode = Key.L,
-            PhysicalKeycode = Key.L
         });
         if (player.TacticalLidarActive)
-            throw new InvalidOperationException("L key did not deactivate the tactical LIDAR.");
+            throw new InvalidOperationException("The tactical_lidar action did not deactivate the scanner.");
     }
 
     private PlayerController CreatePlayer(Vector3 position, float maxHealth = 100.0f)

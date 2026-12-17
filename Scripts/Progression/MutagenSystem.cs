@@ -66,6 +66,11 @@ public partial class MutagenSystem : Node
             throw new InvalidOperationException("EveRegenPerSecond must be finite and non-negative.");
 
         _catalog = MutagenCatalog.LoadDefault();
+        int maxTrackedMutagens = _catalog.Mutagens.Count;
+        _expiredCooldowns.EnsureCapacity(maxTrackedMutagens);
+        _expiredEffects.EnsureCapacity(maxTrackedMutagens);
+        _cooldownUpdates.EnsureCapacity(maxTrackedMutagens);
+        _activeEffectUpdates.EnsureCapacity(maxTrackedMutagens);
         CurrentEve = MaxEve;
     }
 
