@@ -14,6 +14,7 @@ public partial class NetworkHardeningTestRunner : Node
 	{
 		RunTest("NaN vectors and quaternions are rejected", TestNaNValues);
 		RunTest("Infinite vectors and quaternions are rejected", TestInfiniteValues);
+		RunTest("Connection failure cleans the client transport", TestConnectionFailedCleanup);
 		RunTest("Host capacity is limited to 16 clients", TestSixteenClientCapacity);
 		RunTest(
 			"Disconnect and manager teardown clean peers",
@@ -21,7 +22,7 @@ public partial class NetworkHardeningTestRunner : Node
 		RunTest("50 corrupt RPCs in 10 seconds cross the rejection threshold", TestCorruptRpcThreshold);
 		RunTest("Hitscan source resolves local, remote, and missing peers", TestHitscanSourceResolution);
 
-		GD.Print($"Network hardening tests: {6 - _failures}/6 passed.");
+		GD.Print($"Network hardening tests: {7 - _failures}/7 passed.");
 		GetTree().Quit(_failures == 0 ? 0 : 1);
 	}
 
@@ -39,6 +40,55 @@ public partial class NetworkHardeningTestRunner : Node
 		Quaternion quaternion = new(0.0f, 0.0f, float.NegativeInfinity, 1.0f);
 		Assert(!NetworkValueValidation.IsFinite(vector), "Infinite vector was accepted.");
 		Assert(!NetworkValueValidation.IsFinite(quaternion), "Infinite quaternion was accepted.");
+	}
+
+	private void TestConnectionFailedCleanup()
+	{
+		P2PNetworkManager manager = new();
+		AddChild(manager);
+
+		bool? reportedConnectionState = null;
+		string? reportedNetworkError = null;
+		int cleanupSignals = 0;
+		void OnConnectionStateChanged(bool connected) => reportedConnectionState = connected;
+		void OnNetworkError(string message) => reportedNetworkError = message;
+		void OnNetworkCleaned() => cleanupSignals++;
+
+		manager.ConnectionStateChanged += OnConnectionStateChanged;
+		manager.NetworkError += OnNetworkError;
+		manager.NetworkCleaned += OnNetworkCleaned;
+		try
+		{
+			Error joinResult = manager.JoinHost("127.0.0.1", GetTestPort(3));
+			Assert(joinResult == Error.Ok, $"Client peer failed to initialize: {joinResult}.");
+			Assert(manager.IsNetworkActive, "Client transport was not active before failure handling.");
+
+			MethodInfo? failedHandler = typeof(P2PNetworkManager).GetMethod(
+				"OnConnectionFailed",
+				BindingFlags.Instance | BindingFlags.NonPublic);
+			if (failedHandler is null)
+			{
+				throw new InvalidOperationException("Connection-failed callback was not found.");
+			}
+
+			failedHandler.Invoke(manager, null);
+			Assert(
+				!manager.IsNetworkActive && !manager.Multiplayer.HasMultiplayerPeer(),
+				"Client transport remained active after connection failure.");
+			Assert(reportedConnectionState == false, "ConnectionStateChanged(false) was not emitted.");
+			Assert(
+				reportedNetworkError == "Connection to the host failed.",
+				"Connection failure did not emit the expected NetworkError.");
+			Assert(cleanupSignals == 1, $"Expected one cleanup signal, got {cleanupSignals}.");
+		}
+		finally
+		{
+			manager.ConnectionStateChanged -= OnConnectionStateChanged;
+			manager.NetworkError -= OnNetworkError;
+			manager.NetworkCleaned -= OnNetworkCleaned;
+			RemoveChild(manager);
+			manager.Free();
+		}
 	}
 
 	private void TestSixteenClientCapacity()
