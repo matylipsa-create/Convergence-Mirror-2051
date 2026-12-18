@@ -13,7 +13,7 @@ public partial class HUDLayer : CanvasLayer
     public delegate void ItemUseRequestedEventHandler(string itemId);
 
     [Signal]
-    public delegate void MantisRequestedEventHandler();
+    public delegate void MantisRequestedEventHandler(bool enabled);
 
     [Export]
     public NodePath TensionLabelPath { get; set; } = new("Overlay/TopLeft_Corner/SquadStatusPanel/TensionValue");
@@ -334,7 +334,7 @@ public partial class HUDLayer : CanvasLayer
 
         _mantisOverlay.Visible = enabled;
         _mantisButton.Text = enabled ? "MANTIS ON" : "MANTIS";
-        EmitSignal(SignalName.MantisRequested);
+        EmitSignal(SignalName.MantisRequested, enabled);
     }
 
     public override void _UnhandledInput(InputEvent @event)

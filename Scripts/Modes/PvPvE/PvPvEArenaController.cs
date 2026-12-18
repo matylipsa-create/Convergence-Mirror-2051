@@ -45,6 +45,7 @@ public partial class PvPvEArenaController : Node3D
     private readonly float[] _teamMinibossDamage = new float[TeamCount];
     private readonly bool[] _coverIntact = new bool[16];
     private readonly Dictionary<long, int> _peerTeams = new();
+    private P2PNetworkManager? _networkManager;
     private P2PSquadHostAggregator? _squadAggregator;
     private StandardMaterial3D? _bossMaterial;
     private Node3D? _minibossVisual;
@@ -98,6 +99,8 @@ public partial class PvPvEArenaController : Node3D
 
     public override void _Ready()
     {
+        _networkManager = P2PNetworkManager.Instance;
+        MatchWon -= OnMatchWon;
         MatchWon += OnMatchWon;
         BuildArena();
         BuildFloorAndBoss();
@@ -105,9 +108,11 @@ public partial class PvPvEArenaController : Node3D
         InitializeTeamAssignments();
         SpawnOfflineDuelParticipants();
         PlayerCenteredTerrainVisual.Attach(this, _practicePlayer, _biomeFloors);
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
-        if (network is not null)
-            network.ModeEventReceived += OnModeEventReceived;
+        if (_networkManager is not null)
+        {
+            _networkManager.ModeEventReceived -= OnModeEventReceived;
+            _networkManager.ModeEventReceived += OnModeEventReceived;
+        }
     }
 
     public override void _ExitTree()
@@ -115,13 +120,13 @@ public partial class PvPvEArenaController : Node3D
         MatchWon -= OnMatchWon;
         if (_practicePlayer is not null && GodotObject.IsInstanceValid(_practicePlayer))
             _practicePlayer.Died -= OnPracticePlayerDied;
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
-        if (network is not null)
+        if (_networkManager is not null && GodotObject.IsInstanceValid(_networkManager))
         {
-            network.PeerJoined -= OnPeerJoined;
-            network.PeerLeft -= OnPeerLeft;
-            network.ModeEventReceived -= OnModeEventReceived;
+            _networkManager.PeerJoined -= OnPeerJoined;
+            _networkManager.PeerLeft -= OnPeerLeft;
+            _networkManager.ModeEventReceived -= OnModeEventReceived;
         }
+        _networkManager = null;
     }
 
     public override void _Process(double delta)
@@ -130,7 +135,7 @@ public partial class PvPvEArenaController : Node3D
         if (_minibossSpawnTimer < MinibossSpawnInterval)
             return;
 
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        P2PNetworkManager? network = _networkManager;
         if (network?.IsNetworkActive == true && !network.IsHost)
             return;
 
@@ -364,6 +369,7 @@ public partial class PvPvEArenaController : Node3D
         player.Position = new Vector3(0.0f, 0.5f, 12.0f);
         AddChild(player);
         _practicePlayer = player;
+        player.Died -= OnPracticePlayerDied;
         player.Died += OnPracticePlayerDied;
 
         DuelBotController bot = DuelBotScene.Instantiate<DuelBotController>();
@@ -461,13 +467,15 @@ public partial class PvPvEArenaController : Node3D
         };
         AddChild(_squadAggregator);
 
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        P2PNetworkManager? network = _networkManager;
         if (network is null)
         {
             RegisterPeer(P2PSquadHostAggregator.HostPlayerId);
             return;
         }
+        network.PeerJoined -= OnPeerJoined;
         network.PeerJoined += OnPeerJoined;
+        network.PeerLeft -= OnPeerLeft;
         network.PeerLeft += OnPeerLeft;
         if (network.IsNetworkActive && network.IsHost)
         {
@@ -576,7 +584,7 @@ public partial class PvPvEArenaController : Node3D
 
     private void BroadcastMinibossEvent(string eventType, string payloadJson)
     {
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        P2PNetworkManager? network = _networkManager;
         if (network?.IsHost != true)
             return;
 
@@ -592,7 +600,7 @@ public partial class PvPvEArenaController : Node3D
 
     private void OnPeerJoined(long peerId)
     {
-        if (P2PNetworkManager.Instance?.IsHost == true)
+        if (_networkManager?.IsHost == true)
             RegisterPeer(peerId);
     }
 
@@ -607,7 +615,7 @@ public partial class PvPvEArenaController : Node3D
         if (_matchRewarded)
             return;
 
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
+        P2PNetworkManager? network = _networkManager;
         long localPeerId = network?.IsNetworkActive == true
             ? network.Multiplayer.GetUniqueId()
             : P2PSquadHostAggregator.HostPlayerId;

@@ -1,6 +1,7 @@
 extends Node
 
 var _bridge: Node
+var _hud_layer: Node
 var _status_label: Label
 var _talkback_label: Label
 var _network_label: Label
@@ -14,90 +15,118 @@ var _aegis_fused: bool = false
 var _aegis_camera_mode: String = "off"
 var _lock_on_active: bool = false
 var _wall_traversal_mode: int = 0
+var _mantis_enabled: bool = false
 
 func _ready() -> void:
-	get_tree().node_added.connect(_on_node_added)
+	_connect_once(get_tree(), &"node_added", _on_node_added)
+	_hud_layer = get_parent()
+	if _hud_layer != null:
+		_connect_once(_hud_layer, &"MantisRequested", _on_mantis_requested)
 	_build_labels()
 	var player: Node = get_tree().get_first_node_in_group("Player")
 	if player != null:
 		_bind_bridge(player.get_node_or_null("FrontContractBridge"))
 
 func _bind_bridge(bridge: Node) -> void:
-	if bridge == null or _bridge == bridge:
+	if not is_instance_valid(bridge) or _bridge == bridge:
 		return
+	_unbind_bridge()
 	_bridge = bridge
-	_bridge.talkback_requested.connect(_on_talkback)
-	_bridge.horde_plan_changed.connect(_on_horde_plan)
-	_bridge.horde_wave_started.connect(_on_horde_wave_started)
-	_bridge.horde_wave_progress.connect(_on_horde_wave_progress)
-	_bridge.horde_wave_completed.connect(_on_horde_wave_completed)
-	_bridge.horde_boss_spawned.connect(_on_horde_boss_spawned)
-	_bridge.world_event_changed.connect(_on_world_event)
-	_bridge.pvp_boss_health_changed.connect(_on_pvp_boss_health_changed)
-	_bridge.pvp_boss_defeated.connect(_on_pvp_boss_defeated)
-	_bridge.network_state_changed.connect(_on_network_state)
-	_bridge.parry_started_feedback.connect(_on_parry_started)
-	_bridge.parry_feedback.connect(_on_parry)
-	_bridge.lock_on_feedback.connect(_on_lock_on)
-	_bridge.object_feedback.connect(_on_object_action)
-	_bridge.symbiosis_feedback.connect(_on_symbiosis)
-	_bridge.harpoon_mode_feedback.connect(_on_harpoon_mode)
-	_bridge.aegis_presence_changed.connect(_on_aegis_presence)
-	_bridge.aegis_fusion_feedback.connect(_on_aegis_fusion)
-	_bridge.aegis_camera_feedback.connect(_on_aegis_camera_mode)
-	_bridge.wall_traversal_feedback.connect(_on_wall_traversal)
+	_connect_once(_bridge, &"talkback_requested", _on_talkback)
+	_connect_once(_bridge, &"horde_plan_changed", _on_horde_plan)
+	_connect_once(_bridge, &"horde_wave_started", _on_horde_wave_started)
+	_connect_once(_bridge, &"horde_wave_progress", _on_horde_wave_progress)
+	_connect_once(_bridge, &"horde_wave_completed", _on_horde_wave_completed)
+	_connect_once(_bridge, &"horde_boss_spawned", _on_horde_boss_spawned)
+	_connect_once(_bridge, &"world_event_changed", _on_world_event)
+	_connect_once(_bridge, &"pvp_boss_health_changed", _on_pvp_boss_health_changed)
+	_connect_once(_bridge, &"pvp_boss_defeated", _on_pvp_boss_defeated)
+	_connect_once(_bridge, &"network_state_changed", _on_network_state)
+	_connect_once(_bridge, &"parry_started_feedback", _on_parry_started)
+	_connect_once(_bridge, &"parry_feedback", _on_parry)
+	_connect_once(_bridge, &"combat_feedback", _on_combat_feedback)
+	_connect_once(_bridge, &"lock_on_feedback", _on_lock_on)
+	_connect_once(_bridge, &"object_feedback", _on_object_action)
+	_connect_once(_bridge, &"symbiosis_feedback", _on_symbiosis)
+	_connect_once(_bridge, &"harpoon_mode_feedback", _on_harpoon_mode)
+	_connect_once(_bridge, &"aegis_presence_changed", _on_aegis_presence)
+	_connect_once(_bridge, &"aegis_fusion_feedback", _on_aegis_fusion)
+	_connect_once(_bridge, &"aegis_camera_feedback", _on_aegis_camera_mode)
+	_connect_once(_bridge, &"wall_traversal_feedback", _on_wall_traversal)
+	_connect_once(_bridge, &"tree_exiting", _on_bridge_tree_exiting)
 	_aegis_deployed = bool(_bridge.call("is_aegis_deployed"))
 	_refresh_combat_state()
 
 func _on_node_added(node: Node) -> void:
 	if node.name == "FrontContractBridge":
-		_bind_bridge(node)
+		var player: Node = node.get_parent()
+		if player != null and player.is_in_group("Player"):
+			_bind_bridge(node)
+	elif node.name == "MantisVisionPostProcess" and _mantis_enabled:
+		if node.has_method("set_enabled"):
+			node.call_deferred("set_enabled", true)
 
 func _exit_tree() -> void:
-	if get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.disconnect(_on_node_added)
-	if _bridge == null:
+	_disconnect_if_connected(get_tree(), &"node_added", _on_node_added)
+	if _hud_layer != null:
+		_disconnect_if_connected(_hud_layer, &"MantisRequested", _on_mantis_requested)
+	_unbind_bridge()
+
+func _unbind_bridge() -> void:
+	if not is_instance_valid(_bridge):
+		_bridge = null
 		return
-	if _bridge.talkback_requested.is_connected(_on_talkback):
-		_bridge.talkback_requested.disconnect(_on_talkback)
-	if _bridge.horde_plan_changed.is_connected(_on_horde_plan):
-		_bridge.horde_plan_changed.disconnect(_on_horde_plan)
-	if _bridge.horde_wave_started.is_connected(_on_horde_wave_started):
-		_bridge.horde_wave_started.disconnect(_on_horde_wave_started)
-	if _bridge.horde_wave_progress.is_connected(_on_horde_wave_progress):
-		_bridge.horde_wave_progress.disconnect(_on_horde_wave_progress)
-	if _bridge.horde_wave_completed.is_connected(_on_horde_wave_completed):
-		_bridge.horde_wave_completed.disconnect(_on_horde_wave_completed)
-	if _bridge.horde_boss_spawned.is_connected(_on_horde_boss_spawned):
-		_bridge.horde_boss_spawned.disconnect(_on_horde_boss_spawned)
-	if _bridge.world_event_changed.is_connected(_on_world_event):
-		_bridge.world_event_changed.disconnect(_on_world_event)
-	if _bridge.pvp_boss_health_changed.is_connected(_on_pvp_boss_health_changed):
-		_bridge.pvp_boss_health_changed.disconnect(_on_pvp_boss_health_changed)
-	if _bridge.pvp_boss_defeated.is_connected(_on_pvp_boss_defeated):
-		_bridge.pvp_boss_defeated.disconnect(_on_pvp_boss_defeated)
-	if _bridge.network_state_changed.is_connected(_on_network_state):
-		_bridge.network_state_changed.disconnect(_on_network_state)
-	if _bridge.parry_started_feedback.is_connected(_on_parry_started):
-		_bridge.parry_started_feedback.disconnect(_on_parry_started)
-	if _bridge.parry_feedback.is_connected(_on_parry):
-		_bridge.parry_feedback.disconnect(_on_parry)
-	if _bridge.lock_on_feedback.is_connected(_on_lock_on):
-		_bridge.lock_on_feedback.disconnect(_on_lock_on)
-	if _bridge.object_feedback.is_connected(_on_object_action):
-		_bridge.object_feedback.disconnect(_on_object_action)
-	if _bridge.symbiosis_feedback.is_connected(_on_symbiosis):
-		_bridge.symbiosis_feedback.disconnect(_on_symbiosis)
-	if _bridge.harpoon_mode_feedback.is_connected(_on_harpoon_mode):
-		_bridge.harpoon_mode_feedback.disconnect(_on_harpoon_mode)
-	if _bridge.aegis_presence_changed.is_connected(_on_aegis_presence):
-		_bridge.aegis_presence_changed.disconnect(_on_aegis_presence)
-	if _bridge.aegis_fusion_feedback.is_connected(_on_aegis_fusion):
-		_bridge.aegis_fusion_feedback.disconnect(_on_aegis_fusion)
-	if _bridge.aegis_camera_feedback.is_connected(_on_aegis_camera_mode):
-		_bridge.aegis_camera_feedback.disconnect(_on_aegis_camera_mode)
-	if _bridge.wall_traversal_feedback.is_connected(_on_wall_traversal):
-		_bridge.wall_traversal_feedback.disconnect(_on_wall_traversal)
+	_disconnect_if_connected(_bridge, &"talkback_requested", _on_talkback)
+	_disconnect_if_connected(_bridge, &"horde_plan_changed", _on_horde_plan)
+	_disconnect_if_connected(_bridge, &"horde_wave_started", _on_horde_wave_started)
+	_disconnect_if_connected(_bridge, &"horde_wave_progress", _on_horde_wave_progress)
+	_disconnect_if_connected(_bridge, &"horde_wave_completed", _on_horde_wave_completed)
+	_disconnect_if_connected(_bridge, &"horde_boss_spawned", _on_horde_boss_spawned)
+	_disconnect_if_connected(_bridge, &"world_event_changed", _on_world_event)
+	_disconnect_if_connected(_bridge, &"pvp_boss_health_changed", _on_pvp_boss_health_changed)
+	_disconnect_if_connected(_bridge, &"pvp_boss_defeated", _on_pvp_boss_defeated)
+	_disconnect_if_connected(_bridge, &"network_state_changed", _on_network_state)
+	_disconnect_if_connected(_bridge, &"parry_started_feedback", _on_parry_started)
+	_disconnect_if_connected(_bridge, &"parry_feedback", _on_parry)
+	_disconnect_if_connected(_bridge, &"combat_feedback", _on_combat_feedback)
+	_disconnect_if_connected(_bridge, &"lock_on_feedback", _on_lock_on)
+	_disconnect_if_connected(_bridge, &"object_feedback", _on_object_action)
+	_disconnect_if_connected(_bridge, &"symbiosis_feedback", _on_symbiosis)
+	_disconnect_if_connected(_bridge, &"harpoon_mode_feedback", _on_harpoon_mode)
+	_disconnect_if_connected(_bridge, &"aegis_presence_changed", _on_aegis_presence)
+	_disconnect_if_connected(_bridge, &"aegis_fusion_feedback", _on_aegis_fusion)
+	_disconnect_if_connected(_bridge, &"aegis_camera_feedback", _on_aegis_camera_mode)
+	_disconnect_if_connected(_bridge, &"wall_traversal_feedback", _on_wall_traversal)
+	_disconnect_if_connected(_bridge, &"tree_exiting", _on_bridge_tree_exiting)
+	_bridge = null
+
+func _on_bridge_tree_exiting() -> void:
+	_unbind_bridge()
+
+func _on_mantis_requested(enabled: bool) -> void:
+	_mantis_enabled = enabled
+	get_tree().call_group("MantisVisionPostProcess", "set_enabled", enabled)
+
+func _connect_once(source: Object, signal_name: StringName, callable: Callable) -> void:
+	if not is_instance_valid(source):
+		return
+	if not source.has_signal(signal_name):
+		push_error("HUDContractReactions: signal '%s' is missing." % signal_name)
+		return
+	if not source.is_connected(signal_name, callable):
+		var connect_error: Error = source.connect(signal_name, callable)
+		if connect_error != OK:
+			push_error("HUDContractReactions: failed to connect '%s': %s." % [
+				signal_name, error_string(connect_error)
+			])
+
+func _disconnect_if_connected(source: Object, signal_name: StringName, callable: Callable) -> void:
+	if (
+		is_instance_valid(source)
+		and source.has_signal(signal_name)
+		and source.is_connected(signal_name, callable)
+	):
+		source.disconnect(signal_name, callable)
 
 func _build_labels() -> void:
 	var hud: CanvasLayer = get_parent() as CanvasLayer
@@ -203,6 +232,10 @@ func _on_parry(succeeded: bool) -> void:
 
 func _on_parry_started() -> void:
 	_show_feedback("PARRY // VENTANA ABIERTA", Color(0.55, 0.82, 1.0))
+
+func _on_combat_feedback(action: String, _origin: Vector3) -> void:
+	if action == "damage":
+		_show_feedback("COMBAT // DAMAGE TAKEN", Color(1.0, 0.55, 0.48))
 
 func _on_lock_on(active: bool) -> void:
 	_lock_on_active = active

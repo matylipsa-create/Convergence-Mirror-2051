@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Tests/MantisVisionPostProcessSmoke.gd" id="1_smoke"]
+[ext_resource type="Script" path="res://Scripts/MantisVisionPostProcess.gd" id="2_mantis"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_reference"]
+size = Vector3(1, 1, 1)
+
+[node name="MantisVisionPostProcessSmoke" type="Node3D"]
+script = ExtResource("1_smoke")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+
+[node name="MantisVisionPostProcess" type="MeshInstance3D" parent="Camera3D"]
+visible = false
+script = ExtResource("2_mantis")
+
+[node name="ReferenceCube" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -4)
+mesh = SubResource("BoxMesh_reference")

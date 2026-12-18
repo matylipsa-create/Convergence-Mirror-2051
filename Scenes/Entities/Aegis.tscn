@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Combat/AegisController.cs" id="1_aegis"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/Pilot.tscn" id="2_pilot"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://Scripts/Binders/AegisAssemblyBinder.cs" id="5_assembly"]
 [ext_resource type="Script" path="res://Scripts/Equipment/AegisCoreSystem.cs" id="6_core"]
 [ext_resource type="Script" path="res://Scripts/Binders/MechaWeaponHolsterBinder.cs" id="7_holster"]
+[ext_resource type="Script" path="res://Scripts/MantisVisionPostProcess.gd" id="8_mantis_post"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_aegis"]
 radius = 0.82
@@ -89,6 +90,10 @@ position = Vector3(0, 1.65, 4.1)
 rotation = Vector3(-0.15, 0, 0)
 current = false
 fov = 75.0
+
+[node name="MantisVisionPostProcess" type="MeshInstance3D" parent="AegisCamera"]
+visible = false
+script = ExtResource("8_mantis_post")
 
 [node name="AegisAssembly" type="Node3D" parent="."]
 script = ExtResource("5_assembly")

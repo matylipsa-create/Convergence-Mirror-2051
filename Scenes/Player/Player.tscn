@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Combat/HitscanWeaponController.cs" id="2"]
@@ -24,6 +24,7 @@
 [ext_resource type="AudioStream" path="res://Assets/Audio/SFX/Audio/footstep_concrete_004.ogg" id="24_step_004"]
 [ext_resource type="PackedScene" path="res://Scenes/Entities/Aegis.tscn" id="25_aegis_scene"]
 [ext_resource type="Script" path="res://PlayerCharacter/front_contract_bridge.gd" id="26_front_bridge"]
+[ext_resource type="Script" path="res://Scripts/MantisVisionPostProcess.gd" id="27_mantis_post"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
@@ -109,6 +110,10 @@ position = Vector3(0, 1.6, 0)
 current = true
 fov = 75.0
 
+[node name="MantisVisionPostProcess" type="MeshInstance3D" parent="CameraPivot/Camera3D"]
+visible = false
+script = ExtResource("27_mantis_post")
+
 [node name="MutagenHand" type="Node3D" parent="CameraPivot"]
 position = Vector3(0.32, -0.24, -0.45)
 
@@ -122,12 +127,20 @@ CameraOffset = Vector3(0.55, 2.5, 4)
 current = false
 fov = 75.0
 
+[node name="MantisVisionPostProcess" type="MeshInstance3D" parent="DynamicCamera3D/SpringArm3D/Camera3D"]
+visible = false
+script = ExtResource("27_mantis_post")
+
 [node name="TacticalCamera3D" type="Camera3D" parent="."]
 script = ExtResource("4")
 TargetPath = NodePath("..")
 TargetOffset = Vector3(8, 12, 8)
 current = false
 fov = 75.0
+
+[node name="MantisVisionPostProcess" type="MeshInstance3D" parent="TacticalCamera3D"]
+visible = false
+script = ExtResource("27_mantis_post")
 
 [node name="WeaponController" type="Node3D" parent="CameraPivot/Camera3D"]
 script = ExtResource("2")

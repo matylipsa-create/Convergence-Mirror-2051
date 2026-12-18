@@ -127,6 +127,7 @@ public partial class HordeModeController : Node3D
     private SymbiosisController? _symmetryController;
     private SwarmDensityManager? _swarmDensity;
     private BreachDirectorAI? _breachDirector;
+    private P2PNetworkManager? _networkManager;
     private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
     private PanelContainer? _sliceVignettePanel;
@@ -254,6 +255,7 @@ public partial class HordeModeController : Node3D
             ?.BindHordeController(this);
         if (_combatPatternBinder is not null)
         {
+            _combatPatternBinder.DecisionChanged -= OnCombatPatternDecisionChanged;
             _combatPatternBinder.DecisionChanged += OnCombatPatternDecisionChanged;
             _combatPatternDecision = _combatPatternBinder.CurrentDecision;
         }
@@ -267,8 +269,11 @@ public partial class HordeModeController : Node3D
         _lootAndScoring = new HordeLootAndScoringSystem { Name = "HordeLootAndScoringSystem" };
         AddChild(_lootAndScoring);
         _lootAndScoring.InitializeSynapse();
+        _lootAndScoring.ScoreChanged -= OnScoreChanged;
         _lootAndScoring.ScoreChanged += OnScoreChanged;
+        WaveStarted -= OnWaveStarted;
         WaveStarted += OnWaveStarted;
+        WaveProgress -= OnWaveProgress;
         WaveProgress += OnWaveProgress;
         _mutatorManager = new HordeMutatorManager { Name = "HordeMutatorManager" };
         AddChild(_mutatorManager);
@@ -281,6 +286,7 @@ public partial class HordeModeController : Node3D
         AddChild(_swarmDensity);
         _breachDirector = new BreachDirectorAI { Name = "BreachDirectorAI" };
         _breachDirector.Configure(breachRules);
+        _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
         _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
         AddChild(_breachDirector);
         _enemiesRoot = new Node3D { Name = "Enemies" };
@@ -295,12 +301,17 @@ public partial class HordeModeController : Node3D
                 ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
         InitializeEnvironmentBinder();
         _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
+        _permanentRewardPanel.UpgradeApplied -= OnHordeUpgradeApplied;
         _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
+        _permanentRewardPanel.RewardOpened -= PauseForPermanentReward;
         _permanentRewardPanel.RewardOpened += PauseForPermanentReward;
         AddChild(_permanentRewardPanel);
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
-        if (network is not null)
-            network.ModeEventReceived += OnModeEventReceived;
+        _networkManager = P2PNetworkManager.Instance;
+        if (_networkManager is not null)
+        {
+            _networkManager.ModeEventReceived -= OnModeEventReceived;
+            _networkManager.ModeEventReceived += OnModeEventReceived;
+        }
         _enemyFactory = new EnemyFactory();
         _enemyFactory.LoadCatalog();
         ValidateEnemyProfiles();
@@ -330,12 +341,19 @@ public partial class HordeModeController : Node3D
         _combatPatternBinder = null;
         AIOrchestrator.Instance?.Artbinder?.UnbindHordeController(this);
         WaveStarted -= OnWaveStarted;
+        WaveProgress -= OnWaveProgress;
         _mutatorManager?.QueueFree();
         if (_lootAndScoring is not null)
             _lootAndScoring.ScoreChanged -= OnScoreChanged;
         _lootAndScoring?.ShutdownSynapse();
         if (_pausedForPermanentReward)
             GetTree().Paused = false;
+        if (_permanentRewardPanel is not null &&
+            GodotObject.IsInstanceValid(_permanentRewardPanel))
+        {
+            _permanentRewardPanel.UpgradeApplied -= OnHordeUpgradeApplied;
+            _permanentRewardPanel.RewardOpened -= PauseForPermanentReward;
+        }
         if (_musicDirector is not null && GodotObject.IsInstanceValid(_musicDirector))
             _musicDirector.ClearMoodOverride();
         if (_player is PlayerController player && GodotObject.IsInstanceValid(player))
@@ -348,9 +366,9 @@ public partial class HordeModeController : Node3D
         {
             _symmetryController.FormChanged -= OnPlayerFormChanged;
         }
-        P2PNetworkManager? network = P2PNetworkManager.Instance;
-        if (network is not null)
-            network.ModeEventReceived -= OnModeEventReceived;
+        if (_networkManager is not null && GodotObject.IsInstanceValid(_networkManager))
+            _networkManager.ModeEventReceived -= OnModeEventReceived;
+        _networkManager = null;
         if (_breachDirector is not null)
             _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
         foreach (EnemyController enemy in _activeEnemies)
@@ -2341,7 +2359,9 @@ public partial class HordeModeController : Node3D
         _player = player;
         if (player is PlayerController operatorPlayer)
         {
+            operatorPlayer.Died -= OnPlayerDied;
             operatorPlayer.Died += OnPlayerDied;
+            operatorPlayer.ParrySucceeded -= OnPlayerParrySucceeded;
             operatorPlayer.ParrySucceeded += OnPlayerParrySucceeded;
             _mutatorManager?.ApplyToPlayer(operatorPlayer);
         }
@@ -2349,6 +2369,7 @@ public partial class HordeModeController : Node3D
         _symmetryController = player.GetNodeOrNull<SymbiosisController>("SymbiosisController")
             ?? throw new InvalidOperationException(
                 "Horde mode requires the player's SymbiosisController.");
+        _symmetryController.FormChanged -= OnPlayerFormChanged;
         _symmetryController.FormChanged += OnPlayerFormChanged;
         UpdateAegisPresetLabel();
     }

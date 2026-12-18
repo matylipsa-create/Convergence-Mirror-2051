@@ -21,6 +21,10 @@ uniform float corruption : hint_range(0.0, 1.0, 0.01) = 0.0;
 uniform vec2 impact_uv = vec2(0.5, 0.5);
 uniform float impact_strength : hint_range(0.0, 1.0, 0.01) = 0.0;
 uniform float impact_radius : hint_range(0.01, 0.5, 0.01) = 0.12;
+uniform float spectral_range : hint_range(0.5, 2.0, 0.01) = 1.0;
+uniform float uv_border_intensity : hint_range(0.0, 1.0, 0.01) = 0.0;
+uniform float polarization : hint_range(0.0, 1.0, 0.01) = 0.0;
+uniform float chromatic_displacement : hint_range(0.0, 1.0, 0.01) = 0.0;
 
 varying vec2 screen_uv;
 
@@ -33,17 +37,14 @@ float luminance(vec3 color) {
 	return dot(color, vec3(0.2126, 0.7152, 0.0722));
 }
 
-float linear_depth(vec2 uv) {
-	float raw_depth = texture(depth_texture, uv).r;
-	vec3 ndc = vec3(uv * 2.0 - 1.0, raw_depth);
-	vec4 view_position = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	return -view_position.z / max(abs(view_position.w), 0.00001);
-}
-
 void fragment() {
 	vec2 screen_size = vec2(textureSize(screen_texture, 0));
 	vec2 texel = 1.0 / screen_size;
 	vec3 center = texture(screen_texture, screen_uv).rgb;
+	vec3 mirrored_center = texture(screen_texture, vec2(screen_uv.x, 1.0 - screen_uv.y)).rgb;
+	vec3 base_color = mix(center, mirrored_center, polarization);
+	vec3 red_shifted_source = texture(screen_texture, screen_uv + vec2(chromatic_displacement * texel.x, 0.0)).rgb;
+	base_color.r = red_shifted_source.r;
 	vec3 left_color = texture(screen_texture, screen_uv - vec2(texel.x, 0.0)).rgb;
 	vec3 right_color = texture(screen_texture, screen_uv + vec2(texel.x, 0.0)).rgb;
 	vec3 up_color = texture(screen_texture, screen_uv - vec2(0.0, texel.y)).rgb;
@@ -51,16 +52,17 @@ void fragment() {
 
 	float color_edge = abs(luminance(left_color) - luminance(right_color))
 		+ abs(luminance(up_color) - luminance(down_color));
-	float depth_center = linear_depth(screen_uv);
-	float depth_edge = abs(linear_depth(screen_uv + vec2(texel.x, 0.0)) - depth_center)
-		+ abs(linear_depth(screen_uv + vec2(0.0, texel.y)) - depth_center);
+	float depth_center = texture(depth_texture, screen_uv).r;
+	float depth_edge = abs(texture(depth_texture, screen_uv + vec2(texel.x, 0.0)).r - depth_center)
+		+ abs(texture(depth_texture, screen_uv + vec2(0.0, texel.y)).r - depth_center);
+
 	float outline = smoothstep(edge_threshold, edge_threshold * 2.0, color_edge)
-		* edge_strength;
+		* edge_strength * (1.0 + uv_border_intensity);
 	float depth_outline = smoothstep(depth_threshold, depth_threshold * 2.0, depth_edge)
 		* depth_edge_strength;
 
-	float gray = luminance(center);
-	vec3 graded = mix(vec3(gray), center, saturation);
+	float gray = luminance(base_color) * spectral_range;
+	vec3 graded = mix(vec3(gray), base_color, saturation);
 	graded = (graded - 0.5) * contrast + 0.5;
 	float shadow_weight = 1.0 - smoothstep(0.08, 0.62, gray);
 	float highlight_weight = smoothstep(0.52, 0.92, gray);

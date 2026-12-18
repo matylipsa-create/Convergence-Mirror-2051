@@ -275,11 +275,17 @@ public partial class MutagenSystemTestRunner : Node
         Assert(invisibleEnemy.IsInGroup("MutagenMarked"), "Perception did not mark an enemy.");
         Assert(hud.GetNode<ColorRect>("Overlay/MantisVisionOverlay").Visible,
             "Perception did not enable the Mantis HUD overlay.");
+        Assert(playerNode.GetNode<MeshInstance3D>(
+                "CameraPivot/Camera3D/MantisVisionPostProcess").Visible,
+            "Perception did not enable the active camera's Mantis post-process slot.");
         effect.Remove();
         Assert(!invisibleEnemy.Visible, "Perception did not restore enemy visibility.");
         Assert(!invisibleEnemy.IsInGroup("MutagenMarked"), "Perception did not remove its marker.");
         Assert(!hud.GetNode<ColorRect>("Overlay/MantisVisionOverlay").Visible,
             "Perception did not disable the Mantis HUD overlay on removal.");
+        Assert(!playerNode.GetNode<MeshInstance3D>(
+                "CameraPivot/Camera3D/MantisVisionPostProcess").Visible,
+            "Perception did not disable the active camera's Mantis post-process slot.");
         invisibleEnemy.Free();
         effect.Free();
     }

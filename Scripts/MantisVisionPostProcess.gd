@@ -1,14 +1,17 @@
 extends MeshInstance3D
 class_name MantisVisionPostProcess
 
-const SHADER_PATH := "res://godot/shaders/mantis_vision_post_process.gdshader"
-const PROJECT_ROOT_SHADER_PATH := "res://shaders/mantis_vision_post_process.gdshader"
+const SHADER_PATH := "res://Shaders/mantis_vision_post_process.gdshader"
 
 @export_range(0.0, 1.0, 0.01) var tension: float = 0.0
 @export_range(0.0, 1.0, 0.01) var corruption: float = 0.0
 @export_range(0.0, 2.0, 0.01) var edge_strength: float = 0.8
 @export_range(0.0, 2.0, 0.01) var depth_edge_strength: float = 0.35
 @export_range(0.01, 0.5, 0.01) var impact_radius: float = 0.12
+@export_range(0.5, 2.0, 0.01) var spectral_range: float = 1.0
+@export_range(0.0, 1.0, 0.01) var uv_border_intensity: float = 0.0
+@export_range(0.0, 1.0, 0.01) var polarization: float = 0.0
+@export_range(0.0, 1.0, 0.01) var chromatic_displacement: float = 0.0
 @export var crisis_director_path: NodePath
 
 var _material: ShaderMaterial
@@ -18,14 +21,12 @@ var _impact_uv := Vector2(0.5, 0.5)
 
 
 func _ready() -> void:
+	add_to_group("MantisVisionPostProcess")
+	visible = false
+	set_process(false)
 	var shader_path := SHADER_PATH
 	if not ResourceLoader.exists(shader_path):
-		shader_path = PROJECT_ROOT_SHADER_PATH
-	if not ResourceLoader.exists(shader_path):
-		push_error(
-			"Mantis Vision: shader not found at %s or %s."
-			% [SHADER_PATH, PROJECT_ROOT_SHADER_PATH]
-		)
+		push_error("Mantis Vision: shader not found at %s." % shader_path)
 		return
 	var shader := load(shader_path) as Shader
 	if shader == null:
@@ -46,10 +47,9 @@ func _ready() -> void:
 		_crisis_director = get_node_or_null(crisis_director_path)
 		if is_instance_valid(_crisis_director):
 			if _crisis_director.has_signal("crisis_snapshot_updated"):
-				_crisis_director.connect(
-					"crisis_snapshot_updated",
-					_on_crisis_snapshot_updated
-				)
+				var crisis_callback := Callable(self, "_on_crisis_snapshot_updated")
+				if not _crisis_director.is_connected("crisis_snapshot_updated", crisis_callback):
+					_crisis_director.connect("crisis_snapshot_updated", crisis_callback)
 			else:
 				push_warning("Mantis Vision: configured crisis node has no crisis_snapshot_updated signal.")
 
@@ -74,6 +74,12 @@ func _process(delta: float) -> void:
 		return
 	_impact_strength = maxf(0.0, _impact_strength - maxf(0.0, delta) * 2.5)
 	_material.set_shader_parameter("impact_strength", _impact_strength)
+	if _impact_strength <= 0.0:
+		set_process(false)
+
+
+func set_enabled(enabled: bool) -> void:
+	visible = enabled
 
 
 func set_critical_state(next_tension: float, next_corruption: float) -> void:
@@ -106,9 +112,12 @@ func set_quality(edge: float, depth_edge: float) -> void:
 
 
 func trigger_impact(screen_uv: Vector2, intensity: float = 1.0) -> void:
+	if _material == null:
+		return
 	_impact_uv = Vector2(clampf(screen_uv.x, 0.0, 1.0), clampf(screen_uv.y, 0.0, 1.0))
 	_impact_strength = maxf(_impact_strength, clampf(intensity, 0.0, 1.0))
 	_sync_material()
+	set_process(_impact_strength > 0.0)
 
 
 func _sync_material() -> void:
@@ -122,3 +131,7 @@ func _sync_material() -> void:
 	_material.set_shader_parameter("impact_radius", impact_radius)
 	_material.set_shader_parameter("impact_uv", _impact_uv)
 	_material.set_shader_parameter("impact_strength", _impact_strength)
+	_material.set_shader_parameter("spectral_range", spectral_range)
+	_material.set_shader_parameter("uv_border_intensity", uv_border_intensity)
+	_material.set_shader_parameter("polarization", polarization)
+	_material.set_shader_parameter("chromatic_displacement", chromatic_displacement)

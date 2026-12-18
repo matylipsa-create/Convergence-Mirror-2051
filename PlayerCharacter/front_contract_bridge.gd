@@ -10,7 +10,6 @@ signal horde_boss_spawned(wave: int, enemy_id: String)
 signal world_event_changed(active: bool, boss_id: String, next_unix_seconds: int)
 signal pvp_boss_health_changed(current: float, maximum: float)
 signal pvp_boss_defeated(winning_team_index: int)
-signal player_profile_changed(profile_json: String)
 signal network_state_changed(connected: bool)
 signal parry_started_feedback
 signal parry_feedback(succeeded: bool)
@@ -34,7 +33,6 @@ var _network: Node
 var _player: Node
 var _symbiosis: Node
 var _scene_tree: SceneTree
-var _profile_json: String = "{}"
 var _has_received_form_state: bool = false
 var _has_received_harpoon_mode: bool = false
 var _lock_on_active: bool = false
@@ -57,7 +55,7 @@ var _feedback_base_roll: float = 0.0
 
 func _ready() -> void:
 	_scene_tree = get_tree()
-	_scene_tree.node_added.connect(_on_node_added)
+	_connect_once(_scene_tree, &"node_added", _on_node_added)
 	var existing_aegis: Array[Node] = _scene_tree.get_nodes_in_group("Aegis")
 	for aegis: Node in existing_aegis:
 		_bind_aegis(aegis)
@@ -66,24 +64,23 @@ func _ready() -> void:
 	if _event_bus == null:
 		push_warning("FrontContractBridge: EventBus no disponible.")
 	else:
-		_event_bus.AegisTalkbackChanged.connect(_on_aegis_talkback)
-		_event_bus.HordePlanChanged.connect(_on_horde_plan_changed)
-		_event_bus.HordeWaveStarted.connect(_on_horde_wave_started)
-		_event_bus.HordeWaveProgress.connect(_on_horde_wave_progress)
-		_event_bus.HordeWaveCompleted.connect(_on_horde_wave_completed)
-		_event_bus.HordeBossSpawned.connect(_on_horde_boss_spawned)
-		_event_bus.WorldEventChanged.connect(_on_world_event_changed)
-		_event_bus.PlayerProfileChanged.connect(_on_player_profile_changed)
-		_event_bus.PvPvEBossHealthChanged.connect(_on_pvp_boss_health_changed)
-		_event_bus.PvPvEBossDefeated.connect(_on_pvp_boss_defeated)
+		_connect_once(_event_bus, &"AegisTalkbackChanged", _on_aegis_talkback)
+		_connect_once(_event_bus, &"HordePlanChanged", _on_horde_plan_changed)
+		_connect_once(_event_bus, &"HordeWaveStarted", _on_horde_wave_started)
+		_connect_once(_event_bus, &"HordeWaveProgress", _on_horde_wave_progress)
+		_connect_once(_event_bus, &"HordeWaveCompleted", _on_horde_wave_completed)
+		_connect_once(_event_bus, &"HordeBossSpawned", _on_horde_boss_spawned)
+		_connect_once(_event_bus, &"WorldEventChanged", _on_world_event_changed)
+		_connect_once(_event_bus, &"PvPvEBossHealthChanged", _on_pvp_boss_health_changed)
+		_connect_once(_event_bus, &"PvPvEBossDefeated", _on_pvp_boss_defeated)
 
 	_orchestrator = get_node_or_null("/root/Orchestrator")
 	if _orchestrator != null and _orchestrator.has_signal("GameEventRaised"):
-		_orchestrator.GameEventRaised.connect(_on_game_event)
+		_connect_once(_orchestrator, &"GameEventRaised", _on_game_event)
 
 	_network = get_tree().root.find_child("P2PNetworkManager", true, false)
 	if _network != null and _network.has_signal("ConnectionStateChanged"):
-		_network.ConnectionStateChanged.connect(_on_network_state_changed)
+		_connect_once(_network, &"ConnectionStateChanged", _on_network_state_changed)
 
 	var player: Node = get_tree().get_first_node_in_group("Player")
 	if player == null:
@@ -92,7 +89,7 @@ func _ready() -> void:
 		_bind_player(player)
 
 func _exit_tree() -> void:
-	if _event_bus != null:
+	if is_instance_valid(_event_bus):
 		if _event_bus.AegisTalkbackChanged.is_connected(_on_aegis_talkback):
 			_event_bus.AegisTalkbackChanged.disconnect(_on_aegis_talkback)
 		if _event_bus.HordePlanChanged.is_connected(_on_horde_plan_changed):
@@ -107,19 +104,17 @@ func _exit_tree() -> void:
 			_event_bus.HordeBossSpawned.disconnect(_on_horde_boss_spawned)
 		if _event_bus.WorldEventChanged.is_connected(_on_world_event_changed):
 			_event_bus.WorldEventChanged.disconnect(_on_world_event_changed)
-		if _event_bus.PlayerProfileChanged.is_connected(_on_player_profile_changed):
-			_event_bus.PlayerProfileChanged.disconnect(_on_player_profile_changed)
 		if _event_bus.PvPvEBossHealthChanged.is_connected(_on_pvp_boss_health_changed):
 			_event_bus.PvPvEBossHealthChanged.disconnect(_on_pvp_boss_health_changed)
 		if _event_bus.PvPvEBossDefeated.is_connected(_on_pvp_boss_defeated):
 			_event_bus.PvPvEBossDefeated.disconnect(_on_pvp_boss_defeated)
-	if _orchestrator != null and _orchestrator.has_signal("GameEventRaised") and _orchestrator.GameEventRaised.is_connected(_on_game_event):
+	if is_instance_valid(_orchestrator) and _orchestrator.has_signal("GameEventRaised") and _orchestrator.GameEventRaised.is_connected(_on_game_event):
 		_orchestrator.GameEventRaised.disconnect(_on_game_event)
-	if _network != null and _network.has_signal("ConnectionStateChanged") and _network.ConnectionStateChanged.is_connected(_on_network_state_changed):
+	if is_instance_valid(_network) and _network.has_signal("ConnectionStateChanged") and _network.ConnectionStateChanged.is_connected(_on_network_state_changed):
 		_network.ConnectionStateChanged.disconnect(_on_network_state_changed)
-	if _scene_tree != null and _scene_tree.node_added.is_connected(_on_node_added):
+	if is_instance_valid(_scene_tree) and _scene_tree.node_added.is_connected(_on_node_added):
 		_scene_tree.node_added.disconnect(_on_node_added)
-	if _player != null:
+	if is_instance_valid(_player):
 		if _player.has_signal("ParrySucceeded") and _player.ParrySucceeded.is_connected(_on_parry_succeeded):
 			_player.ParrySucceeded.disconnect(_on_parry_succeeded)
 		if _player.has_signal("ParryStarted") and _player.ParryStarted.is_connected(_on_parry_started):
@@ -130,7 +125,7 @@ func _exit_tree() -> void:
 			_player.HarpoonModeChanged.disconnect(_on_harpoon_mode_changed)
 		if _player.has_signal("WallTraversalChanged") and _player.WallTraversalChanged.is_connected(_on_wall_traversal_changed):
 			_player.WallTraversalChanged.disconnect(_on_wall_traversal_changed)
-	if _symbiosis != null and _symbiosis.has_signal("FormChanged") and _symbiosis.FormChanged.is_connected(_on_form_changed):
+	if is_instance_valid(_symbiosis) and _symbiosis.has_signal("FormChanged") and _symbiosis.FormChanged.is_connected(_on_form_changed):
 		_symbiosis.FormChanged.disconnect(_on_form_changed)
 	for aegis: Node in _aegis_controllers:
 		if not is_instance_valid(aegis):
@@ -157,6 +152,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _bind_aegis(aegis: Node) -> bool:
+	if not is_instance_valid(aegis):
+		return false
 	if _aegis_controllers.has(aegis):
 		return true
 	if not aegis.has_signal("PilotFusionChanged"):
@@ -166,8 +163,8 @@ func _bind_aegis(aegis: Node) -> bool:
 	_aegis_controllers.append(aegis)
 	var fusion_callback: Callable = Callable(self, "_on_aegis_fusion_changed").bind(aegis)
 	var exiting_callback: Callable = Callable(self, "_on_aegis_tree_exiting").bind(aegis)
-	aegis.connect("PilotFusionChanged", fusion_callback)
-	aegis.tree_exiting.connect(exiting_callback)
+	_connect_once(aegis, &"PilotFusionChanged", fusion_callback)
+	_connect_once(aegis, &"tree_exiting", exiting_callback)
 	return true
 
 func _on_node_added(node: Node) -> void:
@@ -184,19 +181,19 @@ func _bind_player(player: Node) -> void:
 
 	_player = player
 	if _player.has_signal("ParrySucceeded"):
-		_player.ParrySucceeded.connect(_on_parry_succeeded)
+		_connect_once(_player, &"ParrySucceeded", _on_parry_succeeded)
 	if _player.has_signal("ParryStarted"):
-		_player.ParryStarted.connect(_on_parry_started)
+		_connect_once(_player, &"ParryStarted", _on_parry_started)
 	if _player.has_signal("DamageTaken"):
-		_player.DamageTaken.connect(_on_damage_taken)
+		_connect_once(_player, &"DamageTaken", _on_damage_taken)
 	if _player.has_signal("HarpoonModeChanged"):
-		_player.HarpoonModeChanged.connect(_on_harpoon_mode_changed)
+		_connect_once(_player, &"HarpoonModeChanged", _on_harpoon_mode_changed)
 	if _player.has_signal("WallTraversalChanged"):
-		_player.WallTraversalChanged.connect(_on_wall_traversal_changed)
+		_connect_once(_player, &"WallTraversalChanged", _on_wall_traversal_changed)
 
 	_symbiosis = _player.get_node_or_null("SymbiosisController")
 	if _symbiosis != null and _symbiosis.has_signal("FormChanged"):
-		_symbiosis.FormChanged.connect(_on_form_changed)
+		_connect_once(_symbiosis, &"FormChanged", _on_form_changed)
 
 func _on_aegis_tree_exiting(aegis: Node) -> void:
 	if aegis == _active_aegis:
@@ -249,6 +246,8 @@ func _capture_aegis_visual_layers(aegis: Node) -> void:
 	for visual_node: Node in visual_nodes:
 		var visual: MeshInstance3D = visual_node as MeshInstance3D
 		if visual == null:
+			continue
+		if visual.is_in_group("MantisVisionPostProcess"):
 			continue
 		_aegis_visuals.append(visual)
 		_aegis_original_layers.append(visual.layers)
@@ -347,10 +346,6 @@ func _on_pvp_boss_health_changed(current: float, maximum: float) -> void:
 func _on_pvp_boss_defeated(winning_team_index: int) -> void:
 	pvp_boss_defeated.emit(winning_team_index)
 
-func _on_player_profile_changed(profile_json: String) -> void:
-	_profile_json = profile_json
-	player_profile_changed.emit(profile_json)
-
 func _on_game_event(event_name: StringName, payload) -> void:
 	var name_text: String = String(event_name)
 	if name_text == "player.lock_on_changed":
@@ -393,6 +388,20 @@ func _publish_lock_on(active: bool) -> void:
 	_lock_on_active = active
 	lock_on_feedback.emit(active)
 	_play_camera_feedback(0.004, 0.0)
+
+func _connect_once(source: Object, signal_name: StringName, callable: Callable) -> void:
+	if not is_instance_valid(source):
+		return
+	if not source.has_signal(signal_name):
+		push_error("FrontContractBridge: signal '%s' is missing." % signal_name)
+		return
+	if source.is_connected(signal_name, callable):
+		return
+	var connect_error: Error = source.connect(signal_name, callable)
+	if connect_error != OK:
+		push_error("FrontContractBridge: failed to connect %s: %s." % [
+			signal_name, error_string(connect_error)
+		])
 
 func publish_lock_on(active: bool) -> void:
 	_publish_lock_on(active)
