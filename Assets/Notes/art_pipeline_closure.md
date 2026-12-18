@@ -18,17 +18,24 @@ Exclusiones:
 
 - `addons/` y `Assets/_deprecated/` quedan fuera del esquema de cierre.
 
-## Migraciones SQL (borrador, fuera del hot loop)
+## Migraciones SQLite (borrador; no implementado)
 
-Filosofia: el juego consume datos en memoria (hot loop sin I/O); el acceso a datos es batch y fuera del frame.
+La persistencia actual usa JSON: `SaveManager` guarda `GameSaveData` por slot y aplica `SaveSchema`; `PlayerProgressStore` guarda `player_progress.json`; `PathSystem` guarda `path_progress.json`; `BreachEventManager` guarda estado de texto. No se encontro un binding ni una dependencia SQLite. Este borrador no cambia esos formatos ni migra datos existentes.
 
-Tablas:
+El registro SQLite propuesto es independiente de `SaveSchema.Current`: sus versiones son enteros monotonicos, no versiones semanticas del JSON.
 
-- `schema_migrations(version` PK)
-- `entities(id` PK)
-- `entity_attributes(entity_id, key)` PK compuesta
-- `entity_links(entity_id, target_id)` PK compuesta
+```sql
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY CHECK (version > 0),
+    name TEXT NOT NULL,
+    applied_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
 
-Claves: PK `id`; PK compuesta para atributos y links; FKs obligatorias.
+Contrato minimo para una futura implementacion:
 
-Migraciones: versionadas, aditivas, reversibles por pasos; sin cambios destructivos en una misma version.
+- Ejecutar migraciones solo al iniciar/preparar almacenamiento o en una operacion explicita, nunca en `_Process`/`_PhysicsProcess`.
+- En una sola conexion, aplicar cada migracion pendiente y registrar su version dentro de la misma transaccion; confirmar al completar y hacer rollback propagando el error si falla.
+- Rechazar versiones ya aplicadas que la aplicacion no reconoce; no borrar ni reinicializar datos como fallback.
+- Mantener cambios aditivos y forward-only; respaldar la base antes de una migracion que pueda afectar datos.
+- No implementar el runner hasta elegir y autorizar un binding SQLite compatible con Godot y definir que datos actuales se migraran.
