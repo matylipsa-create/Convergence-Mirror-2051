@@ -107,6 +107,12 @@ public partial class P2PNetworkManager : Node
 
 	public override void _ExitTree()
 	{
+		if (Multiplayer is not null &&
+			(IsNetworkActive || _enetPeer is not null || Multiplayer.HasMultiplayerPeer()))
+		{
+			DisconnectPeer();
+		}
+
 		if (Multiplayer is not null)
 		{
 			Multiplayer.PeerConnected -= OnPeerConnected;

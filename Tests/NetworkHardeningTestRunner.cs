@@ -15,7 +15,9 @@ public partial class NetworkHardeningTestRunner : Node
 		RunTest("NaN vectors and quaternions are rejected", TestNaNValues);
 		RunTest("Infinite vectors and quaternions are rejected", TestInfiniteValues);
 		RunTest("Host capacity is limited to 16 clients", TestSixteenClientCapacity);
-		RunTest("Disconnect cleanup permits a host retry", TestReconnectAfterCleanup);
+		RunTest(
+			"Disconnect and manager teardown clean peers",
+			TestReconnectAfterCleanup);
 		RunTest("50 corrupt RPCs in 10 seconds cross the rejection threshold", TestCorruptRpcThreshold);
 		RunTest("Hitscan source resolves local, remote, and missing peers", TestHitscanSourceResolution);
 
@@ -77,7 +79,16 @@ public partial class NetworkHardeningTestRunner : Node
 		Assert(cleanupSignals == 1, $"Expected one cleanup signal, got {cleanupSignals}.");
 		Assert(manager.StartHost(port) == Error.Ok, "Host could not restart on the same port.");
 		manager.DisconnectPeer();
-		manager.QueueFree();
+		Assert(cleanupSignals == 2, $"Expected two cleanup signals, got {cleanupSignals}.");
+		Assert(manager.StartHost(port) == Error.Ok, "Host could not restart before teardown.");
+		Assert(manager.IsNetworkActive && manager.IsHost, "Host was not active before teardown.");
+
+		RemoveChild(manager);
+		Assert(
+			cleanupSignals == 3,
+			$"Manager teardown did not clean the active peer; got {cleanupSignals} cleanup signals.");
+		manager.Free();
+		_manager = null;
 	}
 
 	private void TestCorruptRpcThreshold()
