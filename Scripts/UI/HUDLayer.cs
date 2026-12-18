@@ -65,6 +65,7 @@ public partial class HUDLayer : CanvasLayer
     private ShelterManagementPanel? _shelterPanel;
     private bool _restoreCapturedMouse;
     private PlayerController? _hudPlayer;
+    private SceneTree? _sceneTree;
 
     public override void _Ready()
     {
@@ -123,25 +124,19 @@ public partial class HUDLayer : CanvasLayer
         OnCrisisTensionChanged(_orchestrator.CrisisTension);
         OnPointsChanged(_orchestrator.Points, _orchestrator.Scrap);
         if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
-        {
-            SetConsumables(
-                player.CurrentMedkits,
-                player.CurrentArmorPatches,
-                Mathf.CeilToInt(player.MedkitUseTimeRemaining),
-                Mathf.CeilToInt(player.ArmorPatchTimeRemaining));
-            SetSquadHealth(player.Health);
-            WeaponController? weapon = player.CurrentWeapon;
-            if (weapon is not null)
-            {
-                SetAmmo(weapon.CurrentAmmo, weapon.ReserveAmmo);
-            }
-            player.DamageTaken += OnPlayerDamageTaken;
-            _hudPlayer = player;
-        }
+            BindPlayer(player);
+
+        _sceneTree = GetTree();
+        _sceneTree.NodeAdded += OnSceneNodeAdded;
     }
 
     public override void _ExitTree()
     {
+        if (_sceneTree is not null)
+        {
+            _sceneTree.NodeAdded -= OnSceneNodeAdded;
+        }
+
         if (HasNode("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton"))
         {
             GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed -= OnLeaderSelected;
@@ -184,6 +179,36 @@ public partial class HUDLayer : CanvasLayer
 
         _orchestrator.CrisisTensionChanged -= OnCrisisTensionChanged;
         _orchestrator.PointsChanged -= OnPointsChanged;
+    }
+
+    private void OnSceneNodeAdded(Node node)
+    {
+        if (node is PlayerController player)
+        {
+            Callable.From(() => BindPlayer(player)).CallDeferred();
+        }
+    }
+
+    private void BindPlayer(PlayerController player)
+    {
+        if (_hudPlayer == player || !GodotObject.IsInstanceValid(player))
+        {
+            return;
+        }
+
+        _hudPlayer = player;
+        SetConsumables(
+            player.CurrentMedkits,
+            player.CurrentArmorPatches,
+            Mathf.CeilToInt(player.MedkitUseTimeRemaining),
+            Mathf.CeilToInt(player.ArmorPatchTimeRemaining));
+        SetSquadHealth(player.Health);
+        WeaponController? weapon = player.CurrentWeapon;
+        if (weapon is not null)
+        {
+            SetAmmo(weapon.CurrentAmmo, weapon.ReserveAmmo);
+        }
+        player.DamageTaken += OnPlayerDamageTaken;
     }
 
     public void SetSquadVitals(float healthPercent, float fatiguePercent)

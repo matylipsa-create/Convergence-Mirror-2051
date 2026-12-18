@@ -37,7 +37,7 @@ namespace Sinerys.Vision.Core
         private const int BasePlayerMaxHealth = 100;
         private const int CoopScalingPlayerCap = 4;
         private const string ShootingGalleryScenePath = "res://Scenes/Modes/ShootingGallery.tscn";
-        private const string MainMenuScenePath = "res://Scenes/UI/MainMenu.tscn";
+        private const string MainMenuScenePath = "res://Scenes/World/Main.tscn";
         private int _appliedGlobalVitalityRank;
         private string? _galleryReturnScenePath;
         public static GlobalManager Instance =>

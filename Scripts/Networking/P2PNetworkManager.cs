@@ -11,6 +11,7 @@ namespace ConquerOfDarkness;
 public partial class P2PNetworkManager : Node
 {
 	// TODO before online launch: add matchmaking/NAT traversal and validate disconnect recovery with production sessions.
+	public const int DefaultPort = 7777;
 	private const int SnapshotIntervalMs = 50;
 	private const int MaximumCampaignStateBytes = 64 * 1024;
 	private const int MaximumProtocolMessageBytes = 64 * 1024;
@@ -130,7 +131,7 @@ public partial class P2PNetworkManager : Node
 		_localAuthorityAssigned = false;
 	}
 
-	public Error StartHost(int port = 7777, int maximumClients = HostMaximumClients)
+	public Error StartHost(int port = DefaultPort, int maximumClients = HostMaximumClients)
 	{
 		if (IsNetworkActive)
 		{
@@ -154,7 +155,7 @@ public partial class P2PNetworkManager : Node
 		return Error.Ok;
 	}
 
-	public Error JoinHost(string address, int port = 7777)
+	public Error JoinHost(string address, int port = DefaultPort)
 	{
 		if (string.IsNullOrWhiteSpace(address))
 		{

@@ -49,13 +49,42 @@ No hay que asumir que una única opción global de importación controla todos l
 
 ## TileMapLayer frente a física 3D
 
-`TileMapLayer` es un nodo 2D y sus polígonos usan el servidor de física 2D. No bloquean un `CharacterBody3D`. El proyecto conserva un `TileMapLayer_Optional2D` desactivado como plantilla de autoría 2D y proporciona en `Main.tscn` un suelo `StaticBody3D` con `BoxShape3D` para que el jugador 3D tenga colisión real.
+`TileMapLayer` es un nodo 2D y sus polígonos usan el servidor de física 2D. No bloquean un `CharacterBody3D`. El proyecto conserva un `TileMapLayer_Optional2D` desactivado como plantilla de autoría 2D y proporciona en `MainGameplay.tscn` un suelo `StaticBody3D` con `BoxShape3D` para que el jugador 3D tenga colisión real.
 
 El `EnvironmentTileSet.tres` deja configurada una capa de física 2D, pero no puede incluir polígonos por tile sin un atlas y tiles concretos. Al importar el atlas, configura región y colisiones en cada tile. Para escenario de juego 3D, crea geometría 3D y asigna `CollisionShape3D`/`StaticBody3D` (o usa `GridMap` con meshes y colisiones) en vez de esperar colisiones 3D del TileMapLayer.
 
-## Escena inicial y controles
+## Escena inicial, lobby y controles
 
-`Scenes/World/Main.tscn` es la escena principal configurada en `project.godot`. Incluye el jugador, el suelo físico 3D, el contenedor de entidades, la capa HUD y el TileMapLayer auxiliar desactivado. Los controles definidos son WASD y espacio para saltar.
+El arranque configurado actualmente en `project.godot` es `Scenes/UI/TitleScreen.tscn`.
+Al continuar, `TitleScreenController` abre `Scenes/World/Main.tscn`, que instancia
+`Scenes/UI/MainMenu.tscn` como lobby. Las opciones del lobby usan rutas existentes:
+
+| Opción | Destino o comportamiento |
+|---|---|
+| Campaña | `CampaignMap.tscn`, mediante `GlobalManager` |
+| Horda | `HordeCamp.tscn`, mediante `GlobalManager` |
+| PvE / exploración libre | La antigua escena de juego, conservada como `Scenes/World/MainGameplay.tscn` |
+| Duelo vs bots | `PvPvEArena.tscn`, cuyo controlador activa el participante de práctica offline |
+| Hub SS Alluvion | `SSAlluvion.tscn`, mediante `GlobalManager` |
+| Crear piloto, opciones y salir | `CharacterCreator.tscn`, `Options.tscn` y cierre del juego |
+
+`MainGameplay.tscn` conserva el jugador, el suelo físico 3D, los límites, el contenedor de
+entidades, el `SynerisSpawnManager`, la capa HUD y el `TileMapLayer_Optional2D` desactivado.
+Los controles definidos son WASD y espacio para saltar. `Main.tscn` es ahora el contenedor
+del lobby; no se cambió `project.godot`.
+
+El lobby instancia el `P2PNetworkManager` existente y lo mantiene en el root entre cambios de
+escena, junto al contenedor de jugadores remotos. Crear/unirse utiliza ENet y el puerto
+configurado en la UI; la invitación copia `IP:puerto` para compartir fuera del juego. El
+transporte disponible es conexión directa: matchmaking y traversal NAT siguen fuera del
+alcance. La opción de solo local y las rutas de juego permanecen disponibles si falla la red.
+El HUD de `PvPvEArena.tscn` se conecta al jugador que el modo crea dinámicamente. El HUD de
+Horda es propio de `HordeModeController`; los eventos de oleada y boss se publican también
+como señales del `EventBus` para las reacciones conectadas.
+
+`Scenes/Modes/Campaign/CampaignGraph.tscn` no tiene referencias desde escenas/controladores:
+se conserva como escena autónoma de prototipo y no se describe como mapa de campaña activo.
+El flujo activo de campaña es el que llega a `CampaignMap.tscn`.
 
 `PlayerController` aplica gravedad desde `physics/3d/default_gravity`, mueve en el plano XZ relativo a la orientación del jugador, acelera/desacelera de forma explícita y limita el salto al estado en suelo. La velocidad horizontal se aproxima por eje para evitar crear vectores/objetos temporales gestionados por C# en cada tick de física.
 
@@ -127,3 +156,43 @@ estadísticas y ciclo de bonus stage. Esta entrega no cambia esos flujos.
 | Movimiento del jugador | Implementado | Script C# y escena Player con cápsula y cámara. |
 | Colisión del escenario | Funcional en 3D | Suelo `StaticBody3D`; todavía no hay un tileset con arte final. |
 | TileMapLayer | Auxiliar 2D | No sustituye colisiones para cuerpos 3D. |
+
+## Anexo: auditoría estática y deuda técnica
+
+### Referencias res:// rotas
+- `Scripts/MantisVisionPostProcess.gd:4` declara `SHADER_PATH := "res://godot/shaders/mantis_vision_post_process.gdshader"`, pero el recurso está en `res://Shaders/mantis_vision_post_process.gdshader` (la constante `PROJECT_ROOT_SHADER_PATH` ya apunta a la ruta correcta). El post-process del visor Mantis no se carga actualmente.
+
+Rutas con placeholders (por diseño, no rotas): `res://Assets/References/Bosses/{boss.ReferenceImage}`, `res://Data/Localization/{locale}.json`, `res://Data/Points/{structureId}.json`.
+
+### Piezas huérfanas (sin referencias en escenas/scripts)
+- `Scenes/Modes/Campaign/CampaignGraph.tscn`: no es instanciada en ninguna escena.
+- `Scripts/World/BreachEventManager.cs`: no referenciado por ninguna escena/script.
+- `Scripts/World/BreachContainmentManager.cs`: no referenciado por ninguna escena/script.
+- `Scripts/World/AlluvionDeformationBinder.cs`: solo referenciado por `Tests/SaveDataTestRunner.cs` y por un comentario en `AlluvionSnapshot.cs`; no está montado en ninguna escena de juego.
+
+### Señales/eventos de EventBus sin suscriptores productivos (eventos C# `On...`)
+- `OnSquadMemberSwitched`
+- `OnLootDropped`
+- `OnErrorLogged`
+- `OnHordeWaveCompleted`
+- `OnHordePermanentBossRewardGranted`
+- `OnWorldEventChanged`
+- `OnAegisTalkback`
+- `OnPlayerProfileChanged`
+- `OnPvPvEBossHealthChanged`
+- `OnPvPvEBossDefeated`
+- `OnPvPvEMinibossEventReceived`
+- `OnPvPvECoverDestroyed`
+
+Los signals de Godot (`AegisTalkbackChanged`, `HordePlanChanged`, `WorldEventChanged`, `HordeWaveStarted`, `HordeWaveProgress`, `HordeWaveCompleted`, `HordeBossSpawned`, `PvPvEBossHealthChanged`, `PvPvEBossDefeated`) sí tienen suscriptor en `PlayerCharacter/front_contract_bridge.gd`.
+
+### Nombres de señal que no existen
+- `SliceVignetteRequested` y `SliceBiomeChanged` no existen a nivel de señal. En `HordeModeController` hay un nodo placeholder `SliceVignettePlaceholder` y la propiedad `CurrentSliceBiomeId`.
+
+### Ítems diferidos por falta de gameplay
+| Ítem | Estado |
+|---|---|
+| Rescate VIP | La geometría del edificio VIP existe (`VIPRescueDefenseBuilding`, entradas de 4.5 m / 4.2 m libre, plaza y pasillos); falta la mecánica de rescate. |
+| Pickups | Existen pickups en `BonusStageController` (capacidad 12, intervalo 1.4 s) y `PlayerController.TryPickupObject()`; falta integración en los modos principales. |
+| Escritura de AlluvionSaveData | El modelo `AlluvionSaveData` existe (`SaveSchema`, `GameSaveData`, serialización en tests) pero no hay escritura/integración en el flujo de guardado/playthrough. |
+| Fuente de fatiga | No existe fuente de fatiga en el proyecto; el HUD conserva `--` en FATIGUE (no se inventó mecánica). |

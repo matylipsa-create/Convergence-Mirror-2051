@@ -7,7 +7,7 @@ namespace Convergence.UI;
 public partial class TitleScreenController : Control
 {
     [Export]
-    public string MainMenuScenePath { get; set; } = "res://Scenes/UI/MainMenu.tscn";
+    public string MainMenuScenePath { get; set; } = "res://Scenes/World/Main.tscn";
 
     [Export(PropertyHint.Range, "0.1,5.0,0.1")]
     public float FadeDuration { get; set; } = 1.0f;

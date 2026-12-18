@@ -30,6 +30,18 @@ public partial class EventBus : Node
     public delegate void WorldEventChangedEventHandler(bool active, string bossId, int nextUnixSeconds);
     [Signal]
     public delegate void PlayerProfileChangedEventHandler(string profileJson);
+    [Signal]
+    public delegate void HordeWaveStartedEventHandler(int wave, int enemyCount, int difficulty);
+    [Signal]
+    public delegate void HordeWaveProgressEventHandler(int wave, int spawned, int total, int active);
+    [Signal]
+    public delegate void HordeWaveCompletedEventHandler(int wave);
+    [Signal]
+    public delegate void HordeBossSpawnedEventHandler(int wave, string enemyId);
+    [Signal]
+    public delegate void PvPvEBossHealthChangedEventHandler(float current, float maximum);
+    [Signal]
+    public delegate void PvPvEBossDefeatedEventHandler(int winningTeamIndex);
 
     public static EventBus Instance =>
         _instance ?? throw new InvalidOperationException("EventBus is not initialized.");
@@ -106,19 +118,29 @@ public partial class EventBus : Node
         OnErrorLogged?.Invoke(message);
     }
 
-    public void EmitHordeWaveStarted(int wave, int enemyCount, int difficulty) =>
+    public void EmitHordeWaveStarted(int wave, int enemyCount, int difficulty)
+    {
         OnHordeWaveStarted?.Invoke(wave, enemyCount, difficulty);
+        EmitSignal(SignalName.HordeWaveStarted, wave, enemyCount, difficulty);
+    }
 
-    public void EmitHordeWaveProgress(int wave, int spawned, int total, int active) =>
+    public void EmitHordeWaveProgress(int wave, int spawned, int total, int active)
+    {
         OnHordeWaveProgress?.Invoke(wave, spawned, total, active);
+        EmitSignal(SignalName.HordeWaveProgress, wave, spawned, total, active);
+    }
 
-    public void EmitHordeWaveCompleted(int wave) =>
+    public void EmitHordeWaveCompleted(int wave)
+    {
         OnHordeWaveCompleted?.Invoke(wave);
+        EmitSignal(SignalName.HordeWaveCompleted, wave);
+    }
 
     public void EmitHordeBossSpawned(int wave, string enemyId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(enemyId);
         OnHordeBossSpawned?.Invoke(wave, enemyId);
+        EmitSignal(SignalName.HordeBossSpawned, wave, enemyId);
     }
 
     public void EmitHordePermanentBossRewardGranted(string payloadJson)
@@ -173,11 +195,17 @@ public partial class EventBus : Node
     public void EmitPvPvEMatchWon(int teamIndex) =>
         OnPvPvEMatchWon?.Invoke(teamIndex);
 
-    public void EmitPvPvEBossHealthChanged(float current, float maximum) =>
+    public void EmitPvPvEBossHealthChanged(float current, float maximum)
+    {
         OnPvPvEBossHealthChanged?.Invoke(current, maximum);
+        EmitSignal(SignalName.PvPvEBossHealthChanged, current, maximum);
+    }
 
-    public void EmitPvPvEBossDefeated(int winningTeamIndex) =>
+    public void EmitPvPvEBossDefeated(int winningTeamIndex)
+    {
         OnPvPvEBossDefeated?.Invoke(winningTeamIndex);
+        EmitSignal(SignalName.PvPvEBossDefeated, winningTeamIndex);
+    }
 
     public void EmitPvPvEMinibossEventReceived(string payloadJson)
     {

@@ -3,7 +3,13 @@ class_name FrontContractBridge
 
 signal talkback_requested(category: String, message: String, gambit_id: String)
 signal horde_plan_changed(wave: int, enemies: int, arena_id: String, world_boss: bool, senda_index: int)
+signal horde_wave_started(wave: int, enemy_count: int, difficulty: int)
+signal horde_wave_progress(wave: int, spawned: int, total: int, active: int)
+signal horde_wave_completed(wave: int)
+signal horde_boss_spawned(wave: int, enemy_id: String)
 signal world_event_changed(active: bool, boss_id: String, next_unix_seconds: int)
+signal pvp_boss_health_changed(current: float, maximum: float)
+signal pvp_boss_defeated(winning_team_index: int)
 signal player_profile_changed(profile_json: String)
 signal network_state_changed(connected: bool)
 signal parry_started_feedback
@@ -62,8 +68,14 @@ func _ready() -> void:
 	else:
 		_event_bus.AegisTalkbackChanged.connect(_on_aegis_talkback)
 		_event_bus.HordePlanChanged.connect(_on_horde_plan_changed)
+		_event_bus.HordeWaveStarted.connect(_on_horde_wave_started)
+		_event_bus.HordeWaveProgress.connect(_on_horde_wave_progress)
+		_event_bus.HordeWaveCompleted.connect(_on_horde_wave_completed)
+		_event_bus.HordeBossSpawned.connect(_on_horde_boss_spawned)
 		_event_bus.WorldEventChanged.connect(_on_world_event_changed)
 		_event_bus.PlayerProfileChanged.connect(_on_player_profile_changed)
+		_event_bus.PvPvEBossHealthChanged.connect(_on_pvp_boss_health_changed)
+		_event_bus.PvPvEBossDefeated.connect(_on_pvp_boss_defeated)
 
 	_orchestrator = get_node_or_null("/root/Orchestrator")
 	if _orchestrator != null and _orchestrator.has_signal("GameEventRaised"):
@@ -73,25 +85,11 @@ func _ready() -> void:
 	if _network != null and _network.has_signal("ConnectionStateChanged"):
 		_network.ConnectionStateChanged.connect(_on_network_state_changed)
 
-	_player = get_tree().get_first_node_in_group("Player")
-	if _player == null:
+	var player: Node = get_tree().get_first_node_in_group("Player")
+	if player == null:
 		push_warning("FrontContractBridge: Player no disponible.")
-		return
-
-	if _player.has_signal("ParrySucceeded"):
-		_player.ParrySucceeded.connect(_on_parry_succeeded)
-	if _player.has_signal("ParryStarted"):
-		_player.ParryStarted.connect(_on_parry_started)
-	if _player.has_signal("DamageTaken"):
-		_player.DamageTaken.connect(_on_damage_taken)
-	if _player.has_signal("HarpoonModeChanged"):
-		_player.HarpoonModeChanged.connect(_on_harpoon_mode_changed)
-	if _player.has_signal("WallTraversalChanged"):
-		_player.WallTraversalChanged.connect(_on_wall_traversal_changed)
-
-	_symbiosis = _player.get_node_or_null("SymbiosisController")
-	if _symbiosis != null and _symbiosis.has_signal("FormChanged"):
-		_symbiosis.FormChanged.connect(_on_form_changed)
+	else:
+		_bind_player(player)
 
 func _exit_tree() -> void:
 	if _event_bus != null:
@@ -99,10 +97,22 @@ func _exit_tree() -> void:
 			_event_bus.AegisTalkbackChanged.disconnect(_on_aegis_talkback)
 		if _event_bus.HordePlanChanged.is_connected(_on_horde_plan_changed):
 			_event_bus.HordePlanChanged.disconnect(_on_horde_plan_changed)
+		if _event_bus.HordeWaveStarted.is_connected(_on_horde_wave_started):
+			_event_bus.HordeWaveStarted.disconnect(_on_horde_wave_started)
+		if _event_bus.HordeWaveProgress.is_connected(_on_horde_wave_progress):
+			_event_bus.HordeWaveProgress.disconnect(_on_horde_wave_progress)
+		if _event_bus.HordeWaveCompleted.is_connected(_on_horde_wave_completed):
+			_event_bus.HordeWaveCompleted.disconnect(_on_horde_wave_completed)
+		if _event_bus.HordeBossSpawned.is_connected(_on_horde_boss_spawned):
+			_event_bus.HordeBossSpawned.disconnect(_on_horde_boss_spawned)
 		if _event_bus.WorldEventChanged.is_connected(_on_world_event_changed):
 			_event_bus.WorldEventChanged.disconnect(_on_world_event_changed)
 		if _event_bus.PlayerProfileChanged.is_connected(_on_player_profile_changed):
 			_event_bus.PlayerProfileChanged.disconnect(_on_player_profile_changed)
+		if _event_bus.PvPvEBossHealthChanged.is_connected(_on_pvp_boss_health_changed):
+			_event_bus.PvPvEBossHealthChanged.disconnect(_on_pvp_boss_health_changed)
+		if _event_bus.PvPvEBossDefeated.is_connected(_on_pvp_boss_defeated):
+			_event_bus.PvPvEBossDefeated.disconnect(_on_pvp_boss_defeated)
 	if _orchestrator != null and _orchestrator.has_signal("GameEventRaised") and _orchestrator.GameEventRaised.is_connected(_on_game_event):
 		_orchestrator.GameEventRaised.disconnect(_on_game_event)
 	if _network != null and _network.has_signal("ConnectionStateChanged") and _network.ConnectionStateChanged.is_connected(_on_network_state_changed):
@@ -161,8 +171,32 @@ func _bind_aegis(aegis: Node) -> bool:
 	return true
 
 func _on_node_added(node: Node) -> void:
+	if node.name == "FrontContractBridge":
+		var player: Node = node.get_parent()
+		if player != null and player.is_in_group("Player"):
+			_bind_player(player)
 	if node.is_in_group("Aegis") and _bind_aegis(node):
 		aegis_presence_changed.emit(true)
+
+func _bind_player(player: Node) -> void:
+	if _player == player or _player != null:
+		return
+
+	_player = player
+	if _player.has_signal("ParrySucceeded"):
+		_player.ParrySucceeded.connect(_on_parry_succeeded)
+	if _player.has_signal("ParryStarted"):
+		_player.ParryStarted.connect(_on_parry_started)
+	if _player.has_signal("DamageTaken"):
+		_player.DamageTaken.connect(_on_damage_taken)
+	if _player.has_signal("HarpoonModeChanged"):
+		_player.HarpoonModeChanged.connect(_on_harpoon_mode_changed)
+	if _player.has_signal("WallTraversalChanged"):
+		_player.WallTraversalChanged.connect(_on_wall_traversal_changed)
+
+	_symbiosis = _player.get_node_or_null("SymbiosisController")
+	if _symbiosis != null and _symbiosis.has_signal("FormChanged"):
+		_symbiosis.FormChanged.connect(_on_form_changed)
 
 func _on_aegis_tree_exiting(aegis: Node) -> void:
 	if aegis == _active_aegis:
@@ -292,8 +326,26 @@ func _on_aegis_talkback(category: String, message: String, gambit_id: String) ->
 func _on_horde_plan_changed(wave: int, enemies: int, arena_id: String, world_boss: bool, senda_index: int) -> void:
 	horde_plan_changed.emit(wave, enemies, arena_id, world_boss, senda_index)
 
+func _on_horde_wave_started(wave: int, enemy_count: int, difficulty: int) -> void:
+	horde_wave_started.emit(wave, enemy_count, difficulty)
+
+func _on_horde_wave_progress(wave: int, spawned: int, total: int, active: int) -> void:
+	horde_wave_progress.emit(wave, spawned, total, active)
+
+func _on_horde_wave_completed(wave: int) -> void:
+	horde_wave_completed.emit(wave)
+
+func _on_horde_boss_spawned(wave: int, enemy_id: String) -> void:
+	horde_boss_spawned.emit(wave, enemy_id)
+
 func _on_world_event_changed(active: bool, boss_id: String, next_unix_seconds: int) -> void:
 	world_event_changed.emit(active, boss_id, next_unix_seconds)
+
+func _on_pvp_boss_health_changed(current: float, maximum: float) -> void:
+	pvp_boss_health_changed.emit(current, maximum)
+
+func _on_pvp_boss_defeated(winning_team_index: int) -> void:
+	pvp_boss_defeated.emit(winning_team_index)
 
 func _on_player_profile_changed(profile_json: String) -> void:
 	_profile_json = profile_json

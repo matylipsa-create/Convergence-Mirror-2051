@@ -486,7 +486,7 @@ public partial class OptionsController : Control
     {
         if (GetTree().CurrentScene == this)
         {
-            Error error = GetTree().ChangeSceneToFile("res://Scenes/UI/MainMenu.tscn");
+            Error error = GetTree().ChangeSceneToFile("res://Scenes/World/Main.tscn");
             if (error != Error.Ok)
                 GD.PushError($"[Options] Could not return to the main menu: {error}.");
             return;

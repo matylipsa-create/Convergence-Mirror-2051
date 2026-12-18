@@ -92,6 +92,7 @@ public partial class HordeModeController : Node3D
     };
 
     private readonly List<EnemyController> _activeEnemies = new(MaximumConcurrentEnemies);
+    private readonly HordeCampaignDirector _campaignDirector = new();
     private readonly List<PerformanceHeldEnemy> _performanceHeldEnemies =
         new(ArtbinderRules.NormalEnemyLimit);
     private readonly SemaphoreSlim _materialGate = new(1, 1);
@@ -181,12 +182,6 @@ public partial class HordeModeController : Node3D
 
     [Signal]
     public delegate void ExtractionOpenedEventHandler();
-
-    [Signal]
-    public delegate void SliceVignetteRequestedEventHandler(int completedWave, string biomeId);
-
-    [Signal]
-    public delegate void SliceBiomeChangedEventHandler(int completedWave, string biomeId);
 
     [Signal]
     public delegate void PermanentBossRewardGrantedEventHandler(string payloadJson);
@@ -591,6 +586,12 @@ public partial class HordeModeController : Node3D
         PersistProgress();
         EmitSignal(SignalName.WaveStarted, CurrentWave, _waveEnemyCount, Difficulty);
         EventBus.Instance.EmitHordeWaveStarted(CurrentWave, _waveEnemyCount, Difficulty);
+        EventBus.Instance.EmitHordePlanChanged(new HordeWavePlan(
+            CurrentWave,
+            _waveEnemyCount,
+            CurrentSliceBiomeId,
+            IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves,
+            _campaignDirector.GetSendaIndex(CurrentWave)));
 
         if (IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves)
         {
@@ -2376,8 +2377,6 @@ public partial class HordeModeController : Node3D
             _sliceVignettePanel.Visible = true;
         }
 
-        EmitSignal(SignalName.SliceVignetteRequested, completedWave, CurrentSliceBiomeId);
-        EmitSignal(SignalName.SliceBiomeChanged, completedWave, CurrentSliceBiomeId);
     }
 
     private void InitializeEnvironmentBinder()

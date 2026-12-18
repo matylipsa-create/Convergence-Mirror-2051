@@ -158,7 +158,7 @@ namespace Sinerys.Vision.Core
 
         public void TransitionToMainMenu(TransitionType type = TransitionType.FadeToBlack)
         {
-            TransitionTo("res://Scenes/UI/MainMenu.tscn", type, 0.5f);
+            TransitionTo("res://Scenes/World/Main.tscn", type, 0.5f);
         }
     }
 }

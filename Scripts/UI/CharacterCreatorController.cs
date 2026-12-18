@@ -156,7 +156,7 @@ public partial class CharacterCreatorController : Control
 
     private void OnBackPressed()
     {
-        Error error = GetTree().ChangeSceneToFile("res://Scenes/UI/MainMenu.tscn");
+        Error error = GetTree().ChangeSceneToFile("res://Scenes/World/Main.tscn");
         if (error != Error.Ok)
         {
             _statusLabel.Text = $"No se pudo volver al menú: {error}.";

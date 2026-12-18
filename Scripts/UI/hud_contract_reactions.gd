@@ -16,18 +16,25 @@ var _lock_on_active: bool = false
 var _wall_traversal_mode: int = 0
 
 func _ready() -> void:
+	get_tree().node_added.connect(_on_node_added)
+	_build_labels()
 	var player: Node = get_tree().get_first_node_in_group("Player")
 	if player != null:
-		_bridge = player.get_node_or_null("FrontContractBridge")
+		_bind_bridge(player.get_node_or_null("FrontContractBridge"))
 
-	if _bridge == null:
-		push_warning("HUDContractReactions: FrontContractBridge no disponible.")
+func _bind_bridge(bridge: Node) -> void:
+	if bridge == null or _bridge == bridge:
 		return
-
-	_build_labels()
+	_bridge = bridge
 	_bridge.talkback_requested.connect(_on_talkback)
 	_bridge.horde_plan_changed.connect(_on_horde_plan)
+	_bridge.horde_wave_started.connect(_on_horde_wave_started)
+	_bridge.horde_wave_progress.connect(_on_horde_wave_progress)
+	_bridge.horde_wave_completed.connect(_on_horde_wave_completed)
+	_bridge.horde_boss_spawned.connect(_on_horde_boss_spawned)
 	_bridge.world_event_changed.connect(_on_world_event)
+	_bridge.pvp_boss_health_changed.connect(_on_pvp_boss_health_changed)
+	_bridge.pvp_boss_defeated.connect(_on_pvp_boss_defeated)
 	_bridge.network_state_changed.connect(_on_network_state)
 	_bridge.parry_started_feedback.connect(_on_parry_started)
 	_bridge.parry_feedback.connect(_on_parry)
@@ -42,15 +49,33 @@ func _ready() -> void:
 	_aegis_deployed = bool(_bridge.call("is_aegis_deployed"))
 	_refresh_combat_state()
 
+func _on_node_added(node: Node) -> void:
+	if node.name == "FrontContractBridge":
+		_bind_bridge(node)
+
 func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
 	if _bridge == null:
 		return
 	if _bridge.talkback_requested.is_connected(_on_talkback):
 		_bridge.talkback_requested.disconnect(_on_talkback)
 	if _bridge.horde_plan_changed.is_connected(_on_horde_plan):
 		_bridge.horde_plan_changed.disconnect(_on_horde_plan)
+	if _bridge.horde_wave_started.is_connected(_on_horde_wave_started):
+		_bridge.horde_wave_started.disconnect(_on_horde_wave_started)
+	if _bridge.horde_wave_progress.is_connected(_on_horde_wave_progress):
+		_bridge.horde_wave_progress.disconnect(_on_horde_wave_progress)
+	if _bridge.horde_wave_completed.is_connected(_on_horde_wave_completed):
+		_bridge.horde_wave_completed.disconnect(_on_horde_wave_completed)
+	if _bridge.horde_boss_spawned.is_connected(_on_horde_boss_spawned):
+		_bridge.horde_boss_spawned.disconnect(_on_horde_boss_spawned)
 	if _bridge.world_event_changed.is_connected(_on_world_event):
 		_bridge.world_event_changed.disconnect(_on_world_event)
+	if _bridge.pvp_boss_health_changed.is_connected(_on_pvp_boss_health_changed):
+		_bridge.pvp_boss_health_changed.disconnect(_on_pvp_boss_health_changed)
+	if _bridge.pvp_boss_defeated.is_connected(_on_pvp_boss_defeated):
+		_bridge.pvp_boss_defeated.disconnect(_on_pvp_boss_defeated)
 	if _bridge.network_state_changed.is_connected(_on_network_state):
 		_bridge.network_state_changed.disconnect(_on_network_state)
 	if _bridge.parry_started_feedback.is_connected(_on_parry_started):
@@ -131,11 +156,41 @@ func _on_horde_plan(wave: int, enemies: int, arena_id: String, world_boss: bool,
 		wave, senda_index, enemies, arena_id.to_upper(), boss_text
 	]
 
+func _on_horde_wave_started(wave: int, enemy_count: int, difficulty: int) -> void:
+	if _status_label != null:
+		_status_label.text = "HORDA %02d // %d ENEMIGOS // DIFICULTAD %d" % [
+			wave, enemy_count, difficulty
+		]
+
+func _on_horde_wave_progress(wave: int, spawned: int, total: int, active: int) -> void:
+	if _status_label != null:
+		_status_label.text = "HORDA %02d // GENERADOS %d/%d // ACTIVOS %d" % [
+			wave, spawned, total, active
+		]
+
+func _on_horde_wave_completed(wave: int) -> void:
+	if _status_label != null:
+		_status_label.text = "HORDA %02d // OLEADA COMPLETADA" % wave
+
+func _on_horde_boss_spawned(wave: int, enemy_id: String) -> void:
+	if _status_label != null:
+		_status_label.text = "JEFE // OLEADA %02d // %s" % [wave, enemy_id.to_upper()]
+
 func _on_world_event(active: bool, boss_id: String, _next_unix_seconds: int) -> void:
 	if _status_label == null:
 		return
 	if active:
 		_status_label.text = "WORLD EVENT // " + boss_id
+
+func _on_pvp_boss_health_changed(current: float, maximum: float) -> void:
+	if _status_label == null or maximum <= 0.0:
+		return
+	var health_percent: int = roundi(clampf(current / maximum, 0.0, 1.0) * 100.0)
+	_status_label.text = "DUELO // JEFE %02d%%" % health_percent
+
+func _on_pvp_boss_defeated(winning_team_index: int) -> void:
+	if _status_label != null:
+		_status_label.text = "DUELO // EQUIPO %02d VENCE" % (winning_team_index + 1)
 
 func _on_network_state(connected: bool) -> void:
 	if _network_label != null:

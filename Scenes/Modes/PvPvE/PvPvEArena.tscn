@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Modes/PvPvE/PvPvEArenaController.cs" id="1"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/Player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://Scenes/Modes/PvPvE/DuelBot.tscn" id="3_bot"]
+[ext_resource type="PackedScene" path="res://Scenes/UI/HUDLayer.tscn" id="4_hud"]
 
 [node name="PvPvEArena" type="Node3D"]
 script = ExtResource("1")
@@ -10,3 +11,5 @@ PlayerScene = ExtResource("2_player")
 DuelBotScene = ExtResource("3_bot")
 
 [node name="ArenaMarkers" type="Node3D" parent="."]
+
+[node name="HUDLayer" parent="." instance=ExtResource("4_hud")]
