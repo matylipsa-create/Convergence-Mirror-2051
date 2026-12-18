@@ -12,6 +12,7 @@ namespace Sinerys.Vision.Campaign
         private Godot.Collections.Dictionary<int, Sprite2D> _nodeSprites = new();
         private Sprite2D? _selectedSprite;
         private Label _infoLabel = null!;
+        private CampaignManager? _campaignManager;
 
         private const float NodeRadius = 30.0f;
 
@@ -36,17 +37,29 @@ namespace Sinerys.Vision.Campaign
             };
             _uiLayer.AddChild(_infoLabel);
 
-            var campaignManager = CampaignManager.Instance;
-            if (campaignManager == null)
+            _campaignManager = CampaignManager.Instance;
+            if (_campaignManager == null)
             {
                 GD.PushError("[CampaignMapView] CampaignManager is not available.");
                 return;
             }
 
-            campaignManager.MapReady += OnMapReady;
-            campaignManager.CampaignMapUpdated += OnMapReady;
-            if (campaignManager.Nodes.Count > 0)
+            _campaignManager.MapReady += OnMapReady;
+            _campaignManager.CampaignMapUpdated += OnMapReady;
+            if (_campaignManager.Nodes.Count > 0)
                 OnMapReady();
+        }
+
+        public override void _ExitTree()
+        {
+            if (_campaignManager is not null &&
+                GodotObject.IsInstanceValid(_campaignManager))
+            {
+                _campaignManager.MapReady -= OnMapReady;
+                _campaignManager.CampaignMapUpdated -= OnMapReady;
+            }
+
+            _campaignManager = null;
         }
 
         private void OnMapReady()

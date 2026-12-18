@@ -226,6 +226,8 @@ public partial class PlayerController :
     private Node3D? _cameraPivot;
     private CollisionShape3D? _collisionShape;
     private CapsuleShape3D? _capsuleShape;
+    private CapsuleShape3D? _standUpShape;
+    private PhysicsShapeQueryParameters3D? _standUpQuery;
     private float _cameraBaseHOffset;
     private float _cameraBaseVOffset;
     private float _thirdPersonCameraBaseHOffset;
@@ -609,6 +611,14 @@ public partial class PlayerController :
         CrouchHeight = Mathf.Clamp(CrouchHeight, _capsuleShape.Radius * 2.0f, StandHeight);
         _crouchHeightRatio = CrouchHeight / StandHeight;
         _capsuleShape.Height = StandHeight;
+        _standUpShape = (CapsuleShape3D)_capsuleShape.Duplicate();
+        _standUpQuery = new PhysicsShapeQueryParameters3D
+        {
+            Shape = _standUpShape,
+            Exclude = new Godot.Collections.Array<Rid> { GetRid() },
+            CollideWithAreas = false,
+            CollideWithBodies = true
+        };
         _collisionShape.Position = new Vector3(
             _collisionShape.Position.X,
             StandHeight * 0.5f,
@@ -2705,27 +2715,21 @@ public partial class PlayerController :
 
     private bool CanStandUp()
     {
-        if (_capsuleShape is null || _collisionShape is null || GetWorld3D() is null)
+        if (_capsuleShape is null ||
+            _collisionShape is null ||
+            _standUpShape is null ||
+            _standUpQuery is null ||
+            GetWorld3D() is not { } world)
             return false;
 
-        var standShape = (CapsuleShape3D)_capsuleShape.Duplicate();
-        standShape.Height = StandHeight;
+        _standUpShape.Height = StandHeight;
         Transform3D standTransform = _collisionShape.GlobalTransform;
         standTransform.Origin += _collisionShape.GlobalBasis.Y *
             (StandHeight - _capsuleShape.Height) * 0.5f;
-
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = standShape,
-            Transform = standTransform,
-            CollisionMask = CollisionMask,
-            Exclude = new Godot.Collections.Array<Rid> { GetRid() },
-            CollideWithAreas = false,
-            CollideWithBodies = true
-        };
-        bool obstructed = GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count > 0;
-        standShape.Dispose();
-        return !obstructed;
+        _standUpQuery.Shape = _standUpShape;
+        _standUpQuery.Transform = standTransform;
+        _standUpQuery.CollisionMask = CollisionMask;
+        return world.DirectSpaceState.IntersectShape(_standUpQuery, 1).Count == 0;
     }
 
     private void UpdateCrouchCamera(float deltaSeconds)
