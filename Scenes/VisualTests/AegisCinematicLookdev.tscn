@@ -1,9 +1,10 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Visuals/AegisCinematicLookdev.cs" id="1_lookdev"]
 [ext_resource type="PackedScene" path="res://Scenes/Entities/Aegis.tscn" id="2_aegis"]
 [ext_resource type="PackedScene" path="res://Scenes/Entities/Reverso.tscn" id="3_reverso"]
 [ext_resource type="Script" path="res://Scripts/Visuals/DialogueCamera.cs" id="4_camera"]
+[ext_resource type="Texture2D" path="res://Assets/Tiles/texture_08_128x128.png" id="5_tile"]
 
 [sub_resource type="Environment" id="Environment_lookdev"]
 background_mode = 1
@@ -25,6 +26,7 @@ size = Vector3(60, 1, 60)
 
 [sub_resource type="StandardMaterial3D" id="Material3D_stage"]
 albedo_color = Color(0.075, 0.09, 0.12, 1)
+albedo_texture = ExtResource("5_tile")
 roughness = 0.9
 metallic = 0.12
 
