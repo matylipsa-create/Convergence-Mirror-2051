@@ -348,6 +348,11 @@ public partial class HordeModeController : Node3D
             player.Died -= OnPlayerDied;
             player.ParrySucceeded -= OnPlayerParrySucceeded;
         }
+        if (_symmetryController is not null &&
+            GodotObject.IsInstanceValid(_symmetryController))
+        {
+            _symmetryController.FormChanged -= OnPlayerFormChanged;
+        }
         P2PNetworkManager? network = P2PNetworkManager.Instance;
         if (network is not null)
             network.ModeEventReceived -= OnModeEventReceived;
@@ -2340,7 +2345,11 @@ public partial class HordeModeController : Node3D
             _mutatorManager?.ApplyToPlayer(operatorPlayer);
         }
 
-        _symmetryController = _player.GetNodeOrNull<SymbiosisController>("Symbiosis");
+        _symmetryController = player.GetNodeOrNull<SymbiosisController>("SymbiosisController")
+            ?? throw new InvalidOperationException(
+                "Horde mode requires the player's SymbiosisController.");
+        _symmetryController.FormChanged += OnPlayerFormChanged;
+        UpdateAegisPresetLabel();
     }
 
     private void StartWaveFromHud()
@@ -2463,8 +2472,7 @@ public partial class HordeModeController : Node3D
 
         if (_waveCounterLabel is not null)
             _waveCounterLabel.Text = $"WAVE {CurrentWave}/{lastWave}";
-        if (_aegisPresetLabel is not null && _symmetryController is not null)
-            _aegisPresetLabel.Text = $"AEGIS {_symmetryController.AegisPresetName}";
+        UpdateAegisPresetLabel();
 
         if (_nextWaveButton is not null)
         {
@@ -2494,6 +2502,27 @@ public partial class HordeModeController : Node3D
             _riskButton.Disabled = !CanContinueRiskRun(out _);
             _riskButton.Visible = !_riskRunActive && CurrentWave >= TotalWaves;
         }
+    }
+
+    private void OnPlayerFormChanged(int formState, float height, float speed)
+    {
+        UpdateAegisPresetLabel();
+    }
+
+    private void UpdateAegisPresetLabel()
+    {
+        if (_aegisPresetLabel is null || _symmetryController is null)
+            return;
+
+        string presetName = _symmetryController.AegisPresetName;
+        if (_player is PlayerController player &&
+            player.IsFusedWithAegis &&
+            player.CurrentAegisController is { } aegis)
+        {
+            presetName = aegis.CurrentPilotPresetName;
+        }
+
+        _aegisPresetLabel.Text = $"AEGIS {presetName}";
     }
 
     private static Vector3 GetSpawnOffset(int spawnIndex)

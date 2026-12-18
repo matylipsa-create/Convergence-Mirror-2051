@@ -177,11 +177,9 @@ public partial class SymbiosisController : Node
 
     public bool CycleAegisPreset()
     {
-        if (CurrentState is not (FormState.AegisLight or FormState.AegisMedium or FormState.AegisHeavy))
-            return false;
-
         FormState nextState = CurrentState switch
         {
+            FormState.PilotHuman => FormState.AegisLight,
             FormState.AegisLight => FormState.AegisMedium,
             FormState.AegisMedium => FormState.AegisHeavy,
             FormState.AegisHeavy => FormState.AegisLight,

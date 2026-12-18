@@ -38,8 +38,26 @@ public partial class CombatDamageTestRunner : Node
         RunTest("Internal offline workflow applies chained trigger filters and actions", TestInternalWorkflow);
         RunTest("Player tactical LIDAR toggles its cyan point-cloud scanner", TestTacticalLidar);
 
+        CleanupCreatedNodes();
         GD.Print($"Combat damage tests: {_testsRun - _failures}/{_testsRun} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void CleanupCreatedNodes()
+    {
+        for (int index = GetChildCount() - 1; index >= 0; index--)
+        {
+            FreeNodeRecursive(GetChild(index));
+        }
+    }
+
+    private static void FreeNodeRecursive(Node node)
+    {
+        for (int index = node.GetChildCount() - 1; index >= 0; index--)
+        {
+            FreeNodeRecursive(node.GetChild(index));
+        }
+        node.Free();
     }
 
     private void TestMobileAttackInRange()
@@ -328,26 +346,33 @@ public partial class CombatDamageTestRunner : Node
     private static void TestSwarmDensityLimits()
     {
         var manager = new SwarmDensityManager();
-        manager.RegisterSpawn(EnemyCategory.Boss);
-        if (manager.CanSpawnEnemy(EnemyCategory.Boss))
-            throw new InvalidOperationException("Swarm manager allowed a second boss.");
+        try
+        {
+            manager.RegisterSpawn(EnemyCategory.Boss);
+            if (manager.CanSpawnEnemy(EnemyCategory.Boss))
+                throw new InvalidOperationException("Swarm manager allowed a second boss.");
 
-        for (int index = 0; index < 3; index++)
-            manager.RegisterSpawn(EnemyCategory.Elite);
-        if (manager.CanSpawnEnemy(EnemyCategory.Elite))
-            throw new InvalidOperationException("Swarm manager exceeded the elite cap.");
+            for (int index = 0; index < 3; index++)
+                manager.RegisterSpawn(EnemyCategory.Elite);
+            if (manager.CanSpawnEnemy(EnemyCategory.Elite))
+                throw new InvalidOperationException("Swarm manager exceeded the elite cap.");
 
-        for (int index = 0; index < 60; index++)
-            manager.RegisterSpawn(EnemyCategory.Horde);
-        if (manager.CanSpawnEnemy(EnemyCategory.Horde))
-            throw new InvalidOperationException("Swarm manager exceeded the nearby horde cap.");
-        AssertEqual(60, manager.ActiveNearbyHordeCount, "Tracked nearby horde units");
+            for (int index = 0; index < 60; index++)
+                manager.RegisterSpawn(EnemyCategory.Horde);
+            if (manager.CanSpawnEnemy(EnemyCategory.Horde))
+                throw new InvalidOperationException("Swarm manager exceeded the nearby horde cap.");
+            AssertEqual(60, manager.ActiveNearbyHordeCount, "Tracked nearby horde units");
 
-        for (int index = 0; index < 236; index++)
-            manager.RegisterSpawn(EnemyCategory.Horde, isNearby: false);
-        AssertEqual(300, manager.ActiveScreenUnitCount, "Tracked active screen units");
-        if (manager.CanSpawnEnemy(EnemyCategory.Horde, isNearby: false))
-            throw new InvalidOperationException("Swarm manager exceeded the total screen-unit cap.");
+            for (int index = 0; index < 236; index++)
+                manager.RegisterSpawn(EnemyCategory.Horde, isNearby: false);
+            AssertEqual(300, manager.ActiveScreenUnitCount, "Tracked active screen units");
+            if (manager.CanSpawnEnemy(EnemyCategory.Horde, isNearby: false))
+                throw new InvalidOperationException("Swarm manager exceeded the total screen-unit cap.");
+        }
+        finally
+        {
+            manager.Free();
+        }
     }
 
     private void TestSpecializedCatalogs()

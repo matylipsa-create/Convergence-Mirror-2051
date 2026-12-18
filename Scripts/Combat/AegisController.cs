@@ -3,6 +3,7 @@ using Godot;
 using ConquerOfDarkness;
 using ConquerOfDarkness.Data;
 using ConquerOfDarkness.Equipment;
+using Convergence.Player;
 using Sinerys.Core.Persistence;
 
 namespace Sinerys.Combat;
@@ -82,6 +83,14 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     public bool IsRampageActive => _isRampage;
     public bool IsDefeated => _isDefeated;
     public bool IsPiloted => _isPiloted;
+    public FormState CurrentPilotPresetState =>
+        _pilot is not null && GodotObject.IsInstanceValid(_pilot)
+            ? _pilot.CurrentSymbiosisState
+            : FormState.PilotHuman;
+    public string CurrentPilotPresetName =>
+        _pilot is not null && GodotObject.IsInstanceValid(_pilot)
+            ? _pilot.CurrentAegisPresetName
+            : "Piloto";
     internal bool IsWeaponEquipped => _isWeaponEquipped;
     internal bool HasPendingPilotedWeaponFire => _pendingPilotedWeaponFire;
     internal float WeaponCooldownRemaining => _weaponCooldownRemaining;
@@ -282,6 +291,14 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         _gambitRefreshRemaining = 0.0f;
         EmitSignal(SignalName.PilotFusionChanged, false);
         return true;
+    }
+
+    public bool TryCyclePilotPreset()
+    {
+        if (!_isPiloted || _pilot is null || !GodotObject.IsInstanceValid(_pilot))
+            return false;
+
+        return _pilot.CycleFusedAegisPreset(this);
     }
 
     internal void RequestPilotedWeaponFire()

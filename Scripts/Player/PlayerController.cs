@@ -345,6 +345,12 @@ public partial class PlayerController :
     public WeaponController? CurrentWeapon => _weapon;
     public bool IsDead => _isDead;
     public bool IsCrouching => _isCrouching;
+    public bool IsFusedWithAegis => _isFusedWithAegis;
+    public AegisController? CurrentAegisController => GetValidAegisController();
+    public FormState CurrentSymbiosisState =>
+        _symbiosisController?.CurrentState ?? FormState.PilotHuman;
+    public string CurrentAegisPresetName =>
+        _symbiosisController?.AegisPresetName ?? "Piloto";
     public float MentalStability => _mentalStability;
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
     public bool TacticalLidarActive => _tacticalLidarActive;
@@ -1700,11 +1706,12 @@ public partial class PlayerController :
                 return;
             if (@event.IsActionPressed(TransformAction) && @event is not InputEventKey { Echo: true })
             {
-                // T (Transform) only cycles AEGIS presets when fused via Z.
-                // If pilot is bare (PilotHuman without AEGIS fusion), ToggleTransformation
-                // is handled elsewhere (see below) and preset cycling is disabled.
-                if (_isFusedWithAegis)
-                    _symbiosisController?.CycleAegisPreset();
+                AegisController aegis = GetValidAegisController()
+                    ?? throw new InvalidOperationException(
+                        "A fused pilot must have a live A.E.G.I.S. controller.");
+                if (!aegis.TryCyclePilotPreset())
+                    throw new InvalidOperationException(
+                        "The fused A.E.G.I.S. could not cycle its pilot preset.");
                 // While fused, the A.E.G.I.S. model must stay hidden so the
                 // first-person view keeps showing the map and clean HUD.
                 if (_symbiosisVisual is not null)
@@ -2180,6 +2187,20 @@ public partial class PlayerController :
         if (_tacticalCamera is not null)
             _tacticalCamera.Current = false;
         SetPhysicsProcess(false);
+    }
+
+    internal bool CycleFusedAegisPreset(AegisController aegis)
+    {
+        if (!_isFusedWithAegis ||
+            _aegisController != aegis ||
+            !GodotObject.IsInstanceValid(aegis))
+        {
+            return false;
+        }
+
+        SymbiosisController symbiosisController = _symbiosisController
+            ?? throw new InvalidOperationException("The fused pilot has no SymbiosisController.");
+        return symbiosisController.CycleAegisPreset();
     }
 
     public void ExitAegisFusion(AegisController aegis, Vector3 position, Basis basis)

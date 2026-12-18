@@ -584,21 +584,48 @@ public partial class TacticalMechanicsTestRunner : Node
             SimulateAegisSyncPress(player);
             Assert(aegis.IsPiloted, "ZZ did not fuse while the player was transformed.");
             SimulateTransformPress(player);
-            Assert(symbiosis.CurrentState == FormState.AegisMedium,
+            Assert(symbiosis.CurrentState == FormState.AegisMedium &&
+                   aegis.CurrentPilotPresetState == FormState.AegisMedium &&
+                   aegis.CurrentPilotPresetName == "Medio",
                 "T cycled the A.E.G.I.S. preset while its pilot was fused.");
 
             SimulateAegisSyncPress(player);
             player.AdvanceAegisSyncWindow(0.1);
             SimulateAegisSyncPress(player);
             Assert(!aegis.IsPiloted, "ZZ did not unfuse the transformed pilot.");
-            Assert(symbiosis.CurrentState == FormState.AegisMedium && !collision.Disabled,
+            Assert(symbiosis.CurrentState == FormState.AegisMedium &&
+                   aegis.CurrentPilotPresetState == FormState.AegisMedium &&
+                   !collision.Disabled,
                 "Unfusion did not restore the transformed pilot and its collision.");
 
             SimulateTransformPress(player);
             Assert(symbiosis.CurrentState == FormState.AegisHeavy,
                 "T did not resume form cycling after unfusion.");
             SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == FormState.PilotHuman,
+                "T did not restore PilotHuman mode after unfusion.");
+            Assert(aegis.CurrentPilotPresetState == FormState.PilotHuman,
+                "The assigned A.E.G.I.S. did not track the pilot's PilotHuman state.");
+
+            SimulateAegisSyncPress(player);
+            player.AdvanceAegisSyncWindow(0.1);
+            SimulateAegisSyncPress(player);
+            Assert(aegis.IsPiloted &&
+                   aegis.CurrentPilotPresetState == FormState.PilotHuman,
+                "A.E.G.I.S. did not preserve the PilotHuman state on fusion.");
             SimulateTransformPress(player);
+            Assert(symbiosis.CurrentState == FormState.AegisLight &&
+                   aegis.CurrentPilotPresetState == FormState.AegisLight &&
+                   aegis.CurrentPilotPresetName == "Liviano",
+                "T did not enter and synchronize the first A.E.G.I.S. preset from PilotHuman.");
+            Assert(!formVisual.Visible,
+                "Cycling a preset while fused exposed the A.E.G.I.S. visual in first person.");
+
+            SimulateAegisSyncPress(player);
+            player.AdvanceAegisSyncWindow(0.1);
+            SimulateAegisSyncPress(player);
+            Assert(!aegis.IsPiloted && symbiosis.CurrentState == FormState.AegisLight,
+                "Unfusing after preset selection did not preserve the selected pilot form.");
             aegis.QueueFree();
         }
         finally
