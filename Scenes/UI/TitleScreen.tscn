@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/UI/TitleScreenController.cs" id="1_controller"]
 [ext_resource type="Script" path="res://Scripts/UI/TitleScreenBackdrop.cs" id="2_backdrop"]
-[ext_resource type="Texture2D" path="res://Assets/lightweight/logo_64x64.png" id="3_logo"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/logo_128x128.png" id="3_logo"]
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
