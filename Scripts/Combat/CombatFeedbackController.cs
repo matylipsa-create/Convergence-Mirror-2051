@@ -26,11 +26,16 @@ public partial class CombatFeedbackController : Node
     public Color FlashColor { get; set; } = new(0.94f, 0.25f, 0.18f, 0.55f);
 
     private Camera3D? _camera;
+    private ColorRect? _hitOverlay;
+    private Vector3 _appliedRotationOffset;
+    private Vector3 _appliedPositionOffset;
     private Vector3 _recoilVelocity;
     private Vector3 _currentShake;
     private float _hitPulse;
     private float _impactCharge;
     private float _flashStrength;
+    private float _microHitstopRemaining;
+    private bool _dispatchingMicroHitstop;
 
     public override void _Ready()
     {
@@ -39,6 +44,28 @@ public partial class CombatFeedbackController : Node
         {
             _camera = CameraAnchor as Camera3D;
         }
+
+        if (GetParent() is CanvasLayer canvasLayer)
+            _hitOverlay = canvasLayer.GetNodeOrNull<ColorRect>("HitOverlay");
+        MicroHitstopRequested -= ApplyRequestedMicroHitstop;
+        MicroHitstopRequested += ApplyRequestedMicroHitstop;
+    }
+
+    public void SetCameraAnchor(Camera3D camera)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        if (_camera == camera)
+            return;
+
+        RestoreCameraOffsets();
+        CameraAnchor = camera;
+        _camera = camera;
+    }
+
+    public override void _ExitTree()
+    {
+        MicroHitstopRequested -= ApplyRequestedMicroHitstop;
+        RestoreCameraOffsets();
     }
 
     public void TriggerImpact(Vector3 hitDirection, float force, float severity = 1.0f)
@@ -81,50 +108,89 @@ public partial class CombatFeedbackController : Node
             !float.IsFinite(recoilAxis.Y) ||
             !float.IsFinite(recoilAxis.Z))
             throw new ArgumentOutOfRangeException(nameof(recoilAxis));
+        if (_dispatchingMicroHitstop || _microHitstopRemaining > 0.0f)
+            return;
 
+        float clampedDuration = Mathf.Clamp(durationSeconds, 0.01f, 0.08f);
         TriggerMuzzleRecoil(recoilIntensity, recoilAxis);
-        MicroHitstopRequested?.Invoke(durationSeconds);
+        _dispatchingMicroHitstop = true;
+        try
+        {
+            MicroHitstopRequested?.Invoke(clampedDuration);
+        }
+        finally
+        {
+            _dispatchingMicroHitstop = false;
+        }
+    }
+
+    private void ApplyRequestedMicroHitstop(float durationSeconds)
+    {
+        _microHitstopRemaining = Mathf.Max(
+            _microHitstopRemaining,
+            Mathf.Clamp(durationSeconds, 0.01f, 0.08f));
     }
 
     public override void _Process(double delta)
     {
         float step = (float)delta;
+        if (_microHitstopRemaining > 0.0f)
+        {
+            _microHitstopRemaining = Mathf.Max(0.0f, _microHitstopRemaining - step);
+            return;
+        }
+
         _recoilVelocity = _recoilVelocity.Lerp(Vector3.Zero, 0.11f + step * 2.0f);
         _currentShake = _currentShake.Lerp(Vector3.Zero, 0.14f + step * 3.0f);
+        if (_recoilVelocity.LengthSquared() < 1e-8f)
+            _recoilVelocity = Vector3.Zero;
+        if (_currentShake.LengthSquared() < 1e-8f)
+            _currentShake = Vector3.Zero;
         _hitPulse = Mathf.Clamp(_hitPulse - step * 0.9f, 0.0f, 1.5f);
         _impactCharge = Mathf.Clamp(_impactCharge - step * 0.75f, 0.0f, 2.5f);
         _flashStrength = Mathf.Clamp(_flashStrength - step * 1.2f, 0.0f, 1.0f);
 
-        if (_camera is not null)
-        {
-            Vector3 shake = _currentShake * (0.25f + _impactCharge * 0.35f);
-            _camera.Rotation = new Vector3(
-                _camera.Rotation.X + shake.X * step,
-                _camera.Rotation.Y + shake.Y * step,
-                _camera.Rotation.Z + shake.Z * step);
-        }
-
+        ApplyCameraOffsets(
+            _currentShake * (0.25f + _impactCharge * 0.35f),
+            _recoilVelocity * (0.08f + _hitPulse * 0.12f));
         UpdateViewFeedback();
     }
 
     private void UpdateViewFeedback()
     {
+        if (_hitOverlay is not null)
+        {
+            float alpha = Mathf.Clamp(_hitPulse * 0.7f + _impactCharge * 0.2f, 0.0f, 1.0f);
+            _hitOverlay.Modulate = FlashColor with { A = alpha };
+        }
+    }
+
+    private void ApplyCameraOffsets(Vector3 rotationOffset, Vector3 positionOffset)
+    {
         if (_camera is null)
         {
+            _appliedRotationOffset = Vector3.Zero;
+            _appliedPositionOffset = Vector3.Zero;
             return;
         }
 
-        Vector3 recoilOffset = _recoilVelocity * (0.08f + _hitPulse * 0.12f);
-        _camera.Position = _camera.Position.Lerp(_camera.Position + recoilOffset, 0.18f);
+        Vector3 baseRotation = _camera.Rotation - _appliedRotationOffset;
+        Vector3 basePosition = _camera.Position - _appliedPositionOffset;
+        _appliedRotationOffset = rotationOffset;
+        _appliedPositionOffset = positionOffset;
+        _camera.Rotation = baseRotation + _appliedRotationOffset;
+        _camera.Position = basePosition + _appliedPositionOffset;
+    }
 
-        if (GetParent() is CanvasLayer canvasLayer)
+    private void RestoreCameraOffsets()
+    {
+        if (_camera is not null)
         {
-            ColorRect? hitOverlay = canvasLayer.GetNodeOrNull<ColorRect>("HitOverlay");
-            if (hitOverlay is not null)
-            {
-                float alpha = Mathf.Clamp(_hitPulse * 0.7f + _impactCharge * 0.2f, 0.0f, 1.0f);
-                hitOverlay.Modulate = FlashColor with { A = alpha };
-            }
+            _camera.Rotation -= _appliedRotationOffset;
+            _camera.Position -= _appliedPositionOffset;
         }
+
+        _appliedRotationOffset = Vector3.Zero;
+        _appliedPositionOffset = Vector3.Zero;
     }
 }

@@ -14,6 +14,27 @@ namespace Sinerys.Vision.Core
         Instant
     }
 
+    public enum SceneTransitionPhase : byte
+    {
+        Idle,
+        Loading,
+        FadingOut,
+        Swapping,
+        ConfirmingSwap,
+        FadingIn,
+        Completed,
+        FailedBeforeSwap,
+        FailedAfterSwap
+    }
+
+    public readonly record struct SceneTransitionResult(
+        string TargetPath,
+        bool Succeeded,
+        bool SwapRequested,
+        bool SceneSwapOccurred,
+        bool SceneSwapConfirmed,
+        SceneTransitionPhase Phase);
+
     public partial class SceneTransitionManager : Node
     {
         private static SceneTransitionManager? _instance;
@@ -21,9 +42,17 @@ namespace Sinerys.Vision.Core
             _instance ?? throw new System.InvalidOperationException("SceneTransitionManager is not initialized.");
 
         public event Action<string, bool>? TransitionCompleted;
+        public event Action<SceneTransitionResult>? TransitionFinished;
+        public event Action<string, SceneTransitionPhase>? TransitionPhaseChanged;
 
         private ColorRect? _overlay;
         private bool _transitioning = false;
+        private string _activeTargetPath = string.Empty;
+        private bool _lastTransitionSwapOccurred;
+
+        public SceneTransitionPhase CurrentPhase { get; private set; } = SceneTransitionPhase.Idle;
+        public string ActiveTargetPath => _activeTargetPath;
+        public bool LastTransitionSwapped => _lastTransitionSwapOccurred;
 
         public override void _Ready()
         {
@@ -61,6 +90,9 @@ namespace Sinerys.Vision.Core
             if (_transitioning)
                 return false;
             _transitioning = true;
+            _activeTargetPath = scenePath;
+            _lastTransitionSwapOccurred = false;
+            SetTransitionPhase(SceneTransitionPhase.Loading);
             GD.Print($"[SceneTransitionManager] Transition → {scenePath} ({type}, {duration}s)");
             _ = TransitionToAsync(scenePath, duration);
             return true;
@@ -71,6 +103,11 @@ namespace Sinerys.Vision.Core
             ColorRect overlay = _overlay
                 ?? throw new InvalidOperationException("Scene transition overlay is not initialized.");
             float halfDur = duration * 0.5f;
+            Node? sourceScene = GetTree().CurrentScene;
+            ulong sourceSceneInstanceId = sourceScene?.GetInstanceId() ?? 0;
+            bool swapRequested = false;
+            bool sceneSwapOccurred = false;
+            bool sceneSwapConfirmed = false;
             bool succeeded = false;
             try
             {
@@ -82,10 +119,12 @@ namespace Sinerys.Vision.Core
                     throw new InvalidOperationException(
                         $"Could not start loading '{scenePath}': {requestResult}.");
 
+                SetTransitionPhase(SceneTransitionPhase.FadingOut);
                 Tween fadeOut = CreateTween();
                 fadeOut.TweenProperty(overlay, new NodePath("color:a"), 1.0f, halfDur);
                 await ToSignal(fadeOut, Tween.SignalName.Finished);
 
+                SetTransitionPhase(SceneTransitionPhase.Loading);
                 ResourceLoader.ThreadLoadStatus status;
                 do
                 {
@@ -102,26 +141,104 @@ namespace Sinerys.Vision.Core
                 PackedScene scene = ResourceLoader.LoadThreadedGet(scenePath) as PackedScene
                     ?? throw new InvalidOperationException(
                         $"Loaded scene '{scenePath}' is not a PackedScene.");
+                SetTransitionPhase(SceneTransitionPhase.Swapping);
                 Error changeResult = GetTree().ChangeSceneToPacked(scene);
                 if (changeResult != Error.Ok)
                     throw new InvalidOperationException(
                         $"Could not activate '{scenePath}': {changeResult}.");
 
+                swapRequested = true;
+                SetTransitionPhase(SceneTransitionPhase.ConfirmingSwap);
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    Node? activeScene = GetTree().CurrentScene;
+                    if (activeScene is null)
+                    {
+                        sceneSwapOccurred = true;
+                    }
+                    else if (activeScene.GetInstanceId() != sourceSceneInstanceId)
+                    {
+                        sceneSwapOccurred = true;
+                        if (string.Equals(
+                            activeScene.SceneFilePath,
+                            scenePath,
+                            StringComparison.Ordinal))
+                        {
+                            sceneSwapConfirmed = true;
+                            break;
+                        }
+                    }
+
+                    if (sceneSwapConfirmed)
+                    {
+                        break;
+                    }
+
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+
+                if (!sceneSwapConfirmed &&
+                    GetTree().CurrentScene is { } finalScene &&
+                    finalScene.GetInstanceId() != sourceSceneInstanceId)
+                {
+                    sceneSwapOccurred = true;
+                    sceneSwapConfirmed = string.Equals(
+                        finalScene.SceneFilePath,
+                        scenePath,
+                        StringComparison.Ordinal);
+                }
+
+                if (!sceneSwapConfirmed)
+                {
+                    throw new InvalidOperationException(
+                        $"Scene swap to '{scenePath}' was accepted but could not be confirmed.");
+                }
+
+                SetTransitionPhase(SceneTransitionPhase.FadingIn);
                 Tween fadeIn = CreateTween();
                 fadeIn.TweenProperty(overlay, new NodePath("color:a"), 0.0f, halfDur);
                 await ToSignal(fadeIn, Tween.SignalName.Finished);
                 succeeded = true;
+                SetTransitionPhase(SceneTransitionPhase.Completed);
             }
             catch (Exception exception)
             {
                 overlay.Color = new Color(0, 0, 0, 0);
+                if (swapRequested &&
+                    (GetTree().CurrentScene is not { } activeScene ||
+                     activeScene.GetInstanceId() != sourceSceneInstanceId))
+                {
+                    sceneSwapOccurred = true;
+                    sceneSwapConfirmed = string.Equals(
+                        GetTree().CurrentScene?.SceneFilePath,
+                        scenePath,
+                        StringComparison.Ordinal);
+                }
                 GD.PushError($"[SceneTransitionManager] Transition to '{scenePath}' failed: {exception}");
+                SetTransitionPhase(
+                    sceneSwapOccurred
+                        ? SceneTransitionPhase.FailedAfterSwap
+                        : SceneTransitionPhase.FailedBeforeSwap);
             }
             finally
             {
+                _lastTransitionSwapOccurred = sceneSwapOccurred;
                 _transitioning = false;
+                TransitionFinished?.Invoke(new SceneTransitionResult(
+                    scenePath,
+                    succeeded,
+                    swapRequested,
+                    sceneSwapOccurred,
+                    sceneSwapConfirmed,
+                    CurrentPhase));
                 TransitionCompleted?.Invoke(scenePath, succeeded);
             }
+        }
+
+        private void SetTransitionPhase(SceneTransitionPhase phase)
+        {
+            CurrentPhase = phase;
+            TransitionPhaseChanged?.Invoke(_activeTargetPath, phase);
         }
 
         public void TransitionToMission(int missionIndex, TransitionType type = TransitionType.PortalSwirl)

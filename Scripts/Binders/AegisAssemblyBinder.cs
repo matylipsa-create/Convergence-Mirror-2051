@@ -161,9 +161,21 @@ public static class AegisAssemblyRules
 
 public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 {
+    private enum AssemblyPreparationStage : byte
+    {
+        ShapeCatalog,
+        ArtPalette,
+        PlayerProgress,
+        RequestMaterial,
+        PollMaterial,
+        Complete
+    }
+
     public const int MaxPartsPerCycle = 1;
 
     private const string BaseMaterialPath = "res://Assets/Materials/AegisBase.tres";
+    private static readonly JsonSerializerOptions AssemblyJsonOptions =
+        new() { PropertyNameCaseInsensitive = true };
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<AegisCustomizationSlot, Mesh> _loadoutMeshes = new();
     private readonly List<MeshInstance3D> _generatedParts = new();
@@ -172,10 +184,13 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly long[] _biasB = new long[3];
     private bool _initialized;
     private bool _assemblyDataReady;
+    private AssemblyPreparationStage _assemblyPreparationStage;
     private SceneTree? _assemblyStartTree;
     private SceneTree? _assemblyBuildTree;
     private ShapeCatalog? _shapeCatalog;
+    private string? _shapeCatalogSourcePath;
     private ArtDirectionPalette? _artPalette;
+    private string? _artPaletteSourcePath;
     private PlayerProgressData? _progress;
     private string? _selectedColorKey;
     private ShaderMaterial? _baseMaterial;
@@ -243,7 +258,8 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             throw new InvalidOperationException("AEGIS assembly data was not prepared before part generation.");
         }
 
-        ShapeCatalog catalog = _shapeCatalog;
+        ShapeCatalog catalog = _shapeCatalog
+            ?? throw new InvalidOperationException("AEGIS shape catalog was not loaded.");
         ArtDirectionPalette palette = _artPalette;
         Dictionary<string, string?> paletteMap = palette.Palette;
         string selectedColorKey = _selectedColorKey;
@@ -319,17 +335,52 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         }
     }
 
-    /// <summary>
-    /// Loads assembly data after the scene's transition frame, before incremental mesh creation.
-    /// </summary>
-    private void LoadAssemblyData()
+    private bool ProcessAssemblyPreparationStep()
     {
-        ShapeCatalog catalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
-        ArtDirectionPalette palette = ReadJson<ArtDirectionPalette>(PalettePath);
+        switch (_assemblyPreparationStage)
+        {
+            case AssemblyPreparationStage.ShapeCatalog:
+                LoadShapeCatalog();
+                _assemblyPreparationStage = AssemblyPreparationStage.ArtPalette;
+                return false;
+            case AssemblyPreparationStage.ArtPalette:
+                LoadArtPalette();
+                _assemblyPreparationStage = AssemblyPreparationStage.PlayerProgress;
+                return false;
+            case AssemblyPreparationStage.PlayerProgress:
+                PreparePlayerProgress();
+                _assemblyPreparationStage = AssemblyPreparationStage.RequestMaterial;
+                return false;
+            case AssemblyPreparationStage.RequestMaterial:
+                RequestBaseMaterial();
+                return false;
+            case AssemblyPreparationStage.PollMaterial:
+                if (!PollBaseMaterial())
+                    return false;
+                _assemblyPreparationStage = AssemblyPreparationStage.Complete;
+                return false;
+            case AssemblyPreparationStage.Complete:
+                _partIndex = 0;
+                _loadoutPartIndex = 0;
+                return true;
+            default:
+                throw new InvalidOperationException(
+                    $"Unsupported AEGIS preparation stage '{_assemblyPreparationStage}'.");
+        }
+    }
+
+    private void LoadShapeCatalog()
+    {
+        if (_shapeCatalog is null ||
+            !string.Equals(_shapeCatalogSourcePath, ShapesCatalogPath, StringComparison.Ordinal))
+        {
+            _shapeCatalog = ReadJson<ShapeCatalog>(ShapesCatalogPath);
+            _shapeCatalogSourcePath = ShapesCatalogPath;
+        }
+
+        ShapeCatalog catalog = _shapeCatalog;
         if (catalog.ChassisParts is null || catalog.ChassisParts.Count == 0)
             throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
-        if (palette.Palette is null)
-            throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
 
         var seenPartIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (ChassisPart? part in catalog.ChassisParts)
@@ -340,7 +391,31 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             if (string.IsNullOrWhiteSpace(partId) || !seenPartIds.Add(partId))
                 throw new InvalidDataException($"Chassis part '{partId}' has an invalid or duplicated id.");
         }
+    }
 
+    private void LoadArtPalette()
+    {
+        if (_artPalette is null ||
+            !string.Equals(_artPaletteSourcePath, PalettePath, StringComparison.Ordinal))
+        {
+            _artPalette = ReadJson<ArtDirectionPalette>(PalettePath);
+            _artPaletteSourcePath = PalettePath;
+        }
+
+        ArtDirectionPalette palette = _artPalette
+            ?? throw new InvalidOperationException("AEGIS art palette was not loaded.");
+        if (palette.Palette is null)
+            throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
+    }
+
+    private void PreparePlayerProgress()
+    {
+        ShapeCatalog catalog = _shapeCatalog
+            ?? throw new InvalidOperationException("AEGIS shape catalog was not loaded.");
+        ArtDirectionPalette palette = _artPalette
+            ?? throw new InvalidOperationException("AEGIS art palette was not loaded.");
+        Dictionary<string, string?> paletteMap = palette.Palette
+            ?? throw new InvalidDataException($"Art palette '{PalettePath}' contains no palette colors.");
         SaveManager saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
             ?? throw new InvalidOperationException("AEGIS assembly requires the SaveManager autoload.");
         PlayerProgressStore progressStore = GetNodeOrNull<PlayerProgressStore>("/root/PlayerProgressStore")
@@ -348,15 +423,12 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         PlayerProgressData progress = progressStore.CurrentProgress;
         progress.Validate();
         string selectedColorKey = saveManager.CurrentData.AegisColor;
-        if (!palette.Palette.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
+        if (!paletteMap.TryGetValue(selectedColorKey, out string? selectedColorHex) ||
             string.IsNullOrWhiteSpace(selectedColorHex))
         {
             throw new InvalidDataException(
                 $"Saved AEGIS color '{selectedColorKey}' is not defined in palette '{PalettePath}'.");
         }
-
-        ShaderMaterial baseMaterial = GD.Load<ShaderMaterial>(BaseMaterialPath)
-            ?? throw new InvalidDataException($"Could not load AEGIS base material '{BaseMaterialPath}'.");
 
         Dictionary<AegisCustomizationSlot, string> effectiveLoadout =
             AegisCustomizationManager.GetEffectiveLoadout(
@@ -387,7 +459,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
                 continue;
 
             AegisPieceDefinition definition = AegisCustomizationManager.GetPieceDefinition(pieceId);
-            if (!palette.Palette.TryGetValue(definition.PaletteColor, out string? pieceColorHex) ||
+            if (!paletteMap.TryGetValue(definition.PaletteColor, out string? pieceColorHex) ||
                 string.IsNullOrWhiteSpace(pieceColorHex))
             {
                 throw new InvalidDataException(
@@ -402,19 +474,54 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             hasExplicitCompleteLoadout ? AegisAssemblyBranch.C : AegisAssemblyBranch.D);
         AegisAssemblyBiasSnapshot bias = BiasSnapshot;
         CurrentDecision = AegisAssemblyRules.Evaluate(
-            catalog.ChassisParts.Count > 0,
-            palette.Palette.Count > 0,
+            catalog.ChassisParts is { Count: > 0 },
+            paletteMap.Count > 0,
             true,
             hasExplicitCompleteLoadout,
             in bias);
 
-        _shapeCatalog = catalog;
-        _artPalette = palette;
         _progress = progress;
         _selectedColorKey = selectedColorKey;
-        _baseMaterial = baseMaterial;
-        _partIndex = 0;
-        _loadoutPartIndex = 0;
+    }
+
+    private void RequestBaseMaterial()
+    {
+        if (_baseMaterial is not null)
+        {
+            _assemblyPreparationStage = AssemblyPreparationStage.Complete;
+            return;
+        }
+
+        Error requestResult = ResourceLoader.LoadThreadedRequest(
+            BaseMaterialPath,
+            "ShaderMaterial",
+            useSubThreads: true);
+        if (requestResult != Error.Ok && requestResult != Error.Busy)
+        {
+            throw new InvalidDataException(
+                $"Could not start AEGIS base material load '{BaseMaterialPath}' " +
+                $"(error: {requestResult}).");
+        }
+
+        _assemblyPreparationStage = AssemblyPreparationStage.PollMaterial;
+    }
+
+    private bool PollBaseMaterial()
+    {
+        ResourceLoader.ThreadLoadStatus status =
+            ResourceLoader.LoadThreadedGetStatus(BaseMaterialPath);
+        if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            return false;
+        if (status != ResourceLoader.ThreadLoadStatus.Loaded)
+        {
+            throw new InvalidDataException(
+                $"AEGIS base material load failed for '{BaseMaterialPath}' (status: {status}).");
+        }
+
+        _baseMaterial = ResourceLoader.LoadThreadedGet(BaseMaterialPath) as ShaderMaterial
+            ?? throw new InvalidDataException(
+                $"Loaded AEGIS base material is not a ShaderMaterial: '{BaseMaterialPath}'.");
+        return true;
     }
 
     public override void _ExitTree()
@@ -475,11 +582,9 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         _loadoutMeshes.Clear();
         _initialized = false;
         _assemblyDataReady = false;
-        _shapeCatalog = null;
-        _artPalette = null;
+        _assemblyPreparationStage = AssemblyPreparationStage.ShapeCatalog;
         _progress = null;
         _selectedColorKey = null;
-        _baseMaterial = null;
         _partIndex = 0;
         _loadoutPartIndex = 0;
         _loadoutVisualPlan.Clear();
@@ -490,7 +595,10 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public void RefreshAssembly()
     {
-        if (_initialized)
+        if (_initialized ||
+            _assemblyDataReady ||
+            _assemblyStartTree is not null ||
+            _assemblyBuildTree is not null)
             ShutdownSynapse();
         InitializeSynapse();
     }
@@ -512,6 +620,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         }
 
         _assemblyStartTree = tree;
+        _assemblyPreparationStage = AssemblyPreparationStage.ShapeCatalog;
         tree.ProcessFrame += PrepareAssemblyAfterTransitionFrame;
     }
 
@@ -526,7 +635,13 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         if (!IsInsideTree())
             return;
 
-        LoadAssemblyData();
+        if (!ProcessAssemblyPreparationStep())
+        {
+            _assemblyStartTree = tree;
+            tree.ProcessFrame += PrepareAssemblyAfterTransitionFrame;
+            return;
+        }
+
         _assemblyDataReady = true;
         _assemblyBuildTree = tree;
         tree.ProcessFrame += BuildNextAssemblyPart;
@@ -800,7 +915,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         {
             return JsonSerializer.Deserialize<T>(
                 file.GetAsText(),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                AssemblyJsonOptions)
                 ?? throw new InvalidDataException($"AEGIS JSON file '{path}' is empty.");
         }
         catch (JsonException exception)

@@ -56,9 +56,12 @@ public partial class EnemySpawner : Node3D
     private readonly Dictionary<string, ObjectPool<EnemyController>> _typedEnemyPools =
         new(StringComparer.OrdinalIgnoreCase);
     private EnemyFactory? _enemyFactory;
+    private SceneTree? _typedEnemyWarmupTree;
+    private SceneTree? _enemySceneWarmupTree;
     private int _pendingSpawns;
     private float _spawnTimer;
-    private bool _loadRequested;
+    private bool _typedEnemyPoolReady;
+    private int _typedEnemyPreloadIndex;
     private int _uniqueEnemyTypeCount = 1;
 
     public override void _Ready()
@@ -84,36 +87,17 @@ public partial class EnemySpawner : Node3D
         if (EnemyPool.Count > 0)
         {
             _enemyFactory = new EnemyFactory();
-            _enemyFactory.LoadCatalog();
-            for (int index = 0; index < EnemyPool.Count; index++)
-            {
-                string enemyId = EnemyPool[index];
-                if (string.IsNullOrWhiteSpace(enemyId))
-                    throw new InvalidOperationException("EnemyPool cannot contain an empty enemy id.");
-
-                enemyId = enemyId.Trim();
-                EnemyData? data = _enemyFactory.GetData(enemyId);
-                if (data is null)
-                {
-                    throw new InvalidOperationException(
-                        $"EnemyPool contains unknown enemy id '{enemyId}'.");
-                }
-                if (!ResourceLoader.Exists(data.ModelPath, "PackedScene"))
-                {
-                    throw new InvalidOperationException(
-                        $"Enemy '{enemyId}' has no valid PackedScene at '{data.ModelPath}'.");
-                }
-
-                EnemyPool[index] = enemyId;
-            }
-
-            _uniqueEnemyTypeCount = CountUniqueEnemyTypes();
+            StartTypedEnemyWarmup();
         }
         else if (string.IsNullOrWhiteSpace(EnemyScenePath) ||
                  !ResourceLoader.Exists(EnemyScenePath, "PackedScene"))
         {
             throw new InvalidOperationException(
                 $"Enemy scene does not exist or is not a PackedScene: '{EnemyScenePath}'.");
+        }
+        else
+        {
+            StartGenericEnemySceneWarmup();
         }
     }
 
@@ -130,6 +114,8 @@ public partial class EnemySpawner : Node3D
 
     public override void _ExitTree()
     {
+        StopTypedEnemyWarmup();
+        StopGenericEnemySceneWarmup();
         DespawnAll();
         _enemyPool?.ClearAvailable();
         foreach (ObjectPool<EnemyController> pool in _typedEnemyPools.Values)
@@ -143,15 +129,16 @@ public partial class EnemySpawner : Node3D
 
     public override void _Process(double delta)
     {
+        if (EnemyPool.Count > 0 && !_typedEnemyPoolReady)
+            return;
+
         if (_pendingSpawns == 0)
         {
             return;
         }
 
-        if (EnemyPool.Count == 0 && _enemyScene is null && !PollEnemySceneLoad())
-        {
+        if (EnemyPool.Count == 0 && _enemyScene is null)
             return;
-        }
 
         _spawnTimer -= (float)delta;
         if (_spawnTimer > 0.0f)
@@ -185,46 +172,172 @@ public partial class EnemySpawner : Node3D
         _pendingSpawns += count;
     }
 
-    private bool PollEnemySceneLoad()
+    private void StartGenericEnemySceneWarmup()
     {
-        if (!_loadRequested)
+        Error requestResult = ResourceLoader.LoadThreadedRequest(
+            EnemyScenePath,
+            "PackedScene",
+            useSubThreads: true);
+        if (requestResult != Error.Ok && requestResult != Error.Busy)
         {
-            Error requestResult = ResourceLoader.LoadThreadedRequest(
-                EnemyScenePath, "PackedScene", useSubThreads: true);
-
-            if (requestResult != Error.Ok)
-            {
-                ReportLoadFailure($"Could not start threaded load (error: {requestResult}).");
-                return false;
-            }
-
-            _loadRequested = true;
-            return false;
+            ReportLoadFailure($"Could not start threaded load (error: {requestResult}).");
+            return;
         }
 
-        ResourceLoader.ThreadLoadStatus status =
-            ResourceLoader.LoadThreadedGetStatus(EnemyScenePath);
+        SceneTree tree = GetTree();
+        _enemySceneWarmupTree = tree;
+        tree.ProcessFrame += PollEnemySceneLoad;
+    }
 
+    private void PollEnemySceneLoad()
+    {
+        SceneTree? tree = _enemySceneWarmupTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= PollEnemySceneLoad;
+        if (!IsInsideTree())
+        {
+            StopGenericEnemySceneWarmup();
+            return;
+        }
+
+        ResourceLoader.ThreadLoadStatus status = ResourceLoader.LoadThreadedGetStatus(EnemyScenePath);
         if (status == ResourceLoader.ThreadLoadStatus.InProgress)
         {
-            return false;
+            tree.ProcessFrame += PollEnemySceneLoad;
+            return;
         }
 
         if (status != ResourceLoader.ThreadLoadStatus.Loaded)
         {
             ReportLoadFailure($"Threaded load failed (status: {status}).");
-            return false;
+            _enemySceneWarmupTree = null;
+            return;
         }
 
         _enemyScene = ResourceLoader.LoadThreadedGet(EnemyScenePath) as PackedScene;
         if (_enemyScene is null)
         {
             ReportLoadFailure("Loaded resource is not a PackedScene.");
-            return false;
+            _enemySceneWarmupTree = null;
+            return;
         }
 
-        _loadRequested = false;
-        return true;
+        _enemySceneWarmupTree = null;
+    }
+
+    private void StopGenericEnemySceneWarmup()
+    {
+        if (_enemySceneWarmupTree is null)
+            return;
+
+        _enemySceneWarmupTree.ProcessFrame -= PollEnemySceneLoad;
+        _enemySceneWarmupTree = null;
+    }
+
+    private void StartTypedEnemyWarmup()
+    {
+        _typedEnemyWarmupTree = GetTree();
+        _typedEnemyWarmupTree.ProcessFrame += LoadTypedEnemyCatalog;
+    }
+
+    private void LoadTypedEnemyCatalog()
+    {
+        SceneTree? tree = _typedEnemyWarmupTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= LoadTypedEnemyCatalog;
+        if (!IsInsideTree())
+        {
+            StopTypedEnemyWarmup();
+            return;
+        }
+
+        (_enemyFactory
+            ?? throw new InvalidOperationException("Typed enemy factory is not initialized."))
+            .LoadEnemyCatalog();
+        tree.ProcessFrame += LoadTypedBossCatalog;
+    }
+
+    private void LoadTypedBossCatalog()
+    {
+        SceneTree? tree = _typedEnemyWarmupTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= LoadTypedBossCatalog;
+        if (!IsInsideTree())
+        {
+            StopTypedEnemyWarmup();
+            return;
+        }
+
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Typed enemy factory is not initialized.");
+        factory.LoadBossCatalog();
+        for (int index = 0; index < EnemyPool.Count; index++)
+        {
+            string enemyId = EnemyPool[index];
+            if (string.IsNullOrWhiteSpace(enemyId))
+                throw new InvalidOperationException("EnemyPool cannot contain an empty enemy id.");
+
+            enemyId = enemyId.Trim();
+            EnemyData? data = factory.GetData(enemyId);
+            if (data is null)
+                throw new InvalidOperationException($"EnemyPool contains unknown enemy id '{enemyId}'.");
+            if (!ResourceLoader.Exists(data.ModelPath, "PackedScene"))
+            {
+                throw new InvalidOperationException(
+                    $"Enemy '{enemyId}' has no valid PackedScene at '{data.ModelPath}'.");
+            }
+
+            EnemyPool[index] = enemyId;
+        }
+
+        _uniqueEnemyTypeCount = CountUniqueEnemyTypes();
+        tree.ProcessFrame += PreloadTypedEnemyScene;
+    }
+
+    private void PreloadTypedEnemyScene()
+    {
+        SceneTree? tree = _typedEnemyWarmupTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= PreloadTypedEnemyScene;
+        if (!IsInsideTree())
+        {
+            StopTypedEnemyWarmup();
+            return;
+        }
+
+        if (_typedEnemyPreloadIndex >= EnemyPool.Count)
+        {
+            _typedEnemyPoolReady = true;
+            _typedEnemyWarmupTree = null;
+            return;
+        }
+
+        string enemyId = EnemyPool[_typedEnemyPreloadIndex];
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Typed enemy factory is not initialized.");
+        if (factory.TryPreload(enemyId))
+            _typedEnemyPreloadIndex++;
+
+        tree.ProcessFrame += PreloadTypedEnemyScene;
+    }
+
+    private void StopTypedEnemyWarmup()
+    {
+        if (_typedEnemyWarmupTree is null)
+            return;
+
+        _typedEnemyWarmupTree.ProcessFrame -= LoadTypedEnemyCatalog;
+        _typedEnemyWarmupTree.ProcessFrame -= LoadTypedBossCatalog;
+        _typedEnemyWarmupTree.ProcessFrame -= PreloadTypedEnemyScene;
+        _typedEnemyWarmupTree = null;
     }
 
     private void SpawnOne()
@@ -395,7 +508,6 @@ public partial class EnemySpawner : Node3D
     {
         GD.PushError($"EnemySpawner: {reason} Scene: '{EnemyScenePath}'.");
         _pendingSpawns = 0;
-        _loadRequested = false;
         _enemyScene = null;
         _spawnTimer = 0.0f;
     }

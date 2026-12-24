@@ -78,7 +78,11 @@ namespace Sinerys.Vision.Combat
         private List<EnemyEntity> _activeEnemies = new();
         private readonly CircuitBreaker _spawnCircuitBreaker = new("combat-enemy-spawn");
         private Action? _spawnPendingEnemyAction;
+        private SceneTree? _bossPreloadTree;
         private string _pendingEnemyType = string.Empty;
+        private string _campaignBossPreloadId = string.Empty;
+        private int _bossPreloadStage;
+        private bool _campaignBossPreloadPending;
         private bool _spawnCircuitOpenReported;
         private int _missionStartingScore;
         private bool _missionResultHandled;
@@ -112,6 +116,7 @@ namespace Sinerys.Vision.Combat
 
         public override void _ExitTree()
         {
+            StopCampaignBossPreload();
             if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
                 _globalManager.StateChanged -= OnStateChanged;
             _enemyFactory.Dispose();
@@ -129,11 +134,12 @@ namespace Sinerys.Vision.Combat
 
         public void InitializeCombat(int missionIndex)
         {
+            StopCampaignBossPreload();
             var mission = JSONSyncManager.Instance?.GetMission(missionIndex);
             if (mission == null) return;
             if (!string.IsNullOrEmpty(mission.BossId) &&
                 mission.BossId.StartsWith("boss_", StringComparison.OrdinalIgnoreCase))
-                _enemyFactory.Preload(mission.BossId);
+                StartCampaignBossPreload(mission.BossId);
 
             TotalWaves = mission.WaveCount;
             int difficulty = GlobalManager.Instance.CampaignDifficulty;
@@ -161,6 +167,67 @@ namespace Sinerys.Vision.Combat
             GD.Print($"[CombatManager] Mission {missionIndex + 1} initialized — {TotalWaves} waves.");
         }
 
+        private void StartCampaignBossPreload(string bossId)
+        {
+            _campaignBossPreloadId = bossId;
+            _campaignBossPreloadPending = true;
+            _bossPreloadStage = 0;
+            SceneTree tree = GetTree();
+            _bossPreloadTree = tree;
+            tree.ProcessFrame += AdvanceCampaignBossPreload;
+        }
+
+        private void AdvanceCampaignBossPreload()
+        {
+            SceneTree? tree = _bossPreloadTree;
+            if (tree is null)
+                return;
+
+            tree.ProcessFrame -= AdvanceCampaignBossPreload;
+            if (!IsInsideTree())
+            {
+                StopCampaignBossPreload();
+                return;
+            }
+
+            switch (_bossPreloadStage)
+            {
+                case 0:
+                    _enemyFactory.LoadEnemyCatalog();
+                    _bossPreloadStage = 1;
+                    break;
+                case 1:
+                    _enemyFactory.LoadBossCatalog();
+                    _bossPreloadStage = 2;
+                    break;
+                case 2:
+                    if (_enemyFactory.TryPreload(_campaignBossPreloadId))
+                    {
+                        _campaignBossPreloadPending = false;
+                        _bossPreloadTree = null;
+                        return;
+                    }
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        $"Unsupported campaign boss preload stage '{_bossPreloadStage}'.");
+            }
+
+            tree.ProcessFrame += AdvanceCampaignBossPreload;
+        }
+
+        private void StopCampaignBossPreload()
+        {
+            if (_bossPreloadTree is not null)
+            {
+                _bossPreloadTree.ProcessFrame -= AdvanceCampaignBossPreload;
+                _bossPreloadTree = null;
+            }
+            _campaignBossPreloadPending = false;
+            _campaignBossPreloadId = string.Empty;
+            _bossPreloadStage = 0;
+        }
+
         public void SetPhase(CombatPhase phase)
         {
             CurrentPhase = phase;
@@ -177,6 +244,8 @@ namespace Sinerys.Vision.Combat
             switch (CurrentPhase)
             {
                 case CombatPhase.PortalOpening:
+                    if (_campaignBossPreloadPending)
+                        break;
                     _waveTimer += (float)delta;
                     if (_waveTimer >= 2.0f)
                     {
@@ -393,6 +462,7 @@ namespace Sinerys.Vision.Combat
 
         private void CleanupCombat()
         {
+            StopCampaignBossPreload();
             _activeEnemies.Clear();
             _waves.Clear();
             CurrentWave = 0;

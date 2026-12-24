@@ -14,13 +14,17 @@ public sealed class EnemyFactory : IDisposable
     private const string BossCatalogPath = "res://Data/Bosses/boss_roster.json";
     private const int MaximumIkSegments = 10;
     private const int MaximumIkChains = 8;
+    private static readonly JsonSerializerOptions CatalogJsonOptions =
+        new() { PropertyNameCaseInsensitive = true };
 
     private readonly string _catalogPath;
     private readonly Dictionary<string, EnemyData> _catalog =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PackedScene> _sceneCache =
         new(StringComparer.Ordinal);
-    private bool _isLoaded;
+    private readonly HashSet<string> _requestedScenePaths = new(StringComparer.Ordinal);
+    private bool _enemyCatalogLoaded;
+    private bool _bossCatalogLoaded;
     private bool _isDisposed;
 
     public EnemyFactory(string catalogPath = DefaultCatalogPath)
@@ -37,15 +41,21 @@ public sealed class EnemyFactory : IDisposable
     {
         get
         {
-            LoadCatalog();
+            EnsureCatalogLoaded();
             return _catalog.Keys;
         }
     }
 
     public int LoadCatalog()
     {
+        LoadEnemyCatalog();
+        return LoadBossCatalog();
+    }
+
+    public int LoadEnemyCatalog()
+    {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_isLoaded)
+        if (_enemyCatalogLoaded)
             return _catalog.Count;
 
         if (!GodotFileAccess.FileExists(_catalogPath))
@@ -54,18 +64,7 @@ public sealed class EnemyFactory : IDisposable
         string json = GodotFileAccess.GetFileAsString(_catalogPath);
         if (!JsonSynapseAgent.TryValidateContentJson(json, out string contentError))
             throw new InvalidDataException($"Enemy catalog '{_catalogPath}' is invalid: {contentError}.");
-        EnemyCatalogDocument? document;
-        try
-        {
-            document = JsonSerializer.Deserialize<EnemyCatalogDocument>(
-                json,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidDataException(
-                $"Enemy catalog '{_catalogPath}' contains invalid JSON.", exception);
-        }
+        EnemyCatalogDocument? document = DeserializeCatalog<EnemyCatalogDocument>(json, _catalogPath);
 
         if (document?.EnemyTypes is null || document.EnemyTypes.Count == 0)
             throw new InvalidDataException($"Enemy catalog '{_catalogPath}' has no enemyTypes entries.");
@@ -88,29 +87,34 @@ public sealed class EnemyFactory : IDisposable
                 throw new InvalidDataException($"Enemy catalog contains duplicate id '{data.Id}'.");
         }
 
+        foreach ((string id, EnemyData data) in parsedCatalog)
+            _catalog.Add(id, data);
+
+        _enemyCatalogLoaded = true;
+        return _catalog.Count;
+    }
+
+    public int LoadBossCatalog()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_bossCatalogLoaded)
+            return _catalog.Count;
+
         if (!GodotFileAccess.FileExists(BossCatalogPath))
             throw new FileNotFoundException($"Boss catalog was not found: '{BossCatalogPath}'.");
 
         string bossJson = GodotFileAccess.GetFileAsString(BossCatalogPath);
         if (!JsonSynapseAgent.TryValidateContentJson(bossJson, out string bossContentError))
             throw new InvalidDataException($"Boss catalog '{BossCatalogPath}' is invalid: {bossContentError}.");
-        BossCatalogDocument? bossDocument;
-        try
-        {
-            bossDocument = JsonSerializer.Deserialize<BossCatalogDocument>(
-                bossJson,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidDataException(
-                $"Boss catalog '{BossCatalogPath}' contains invalid JSON.", exception);
-        }
+        BossCatalogDocument? bossDocument = DeserializeCatalog<BossCatalogDocument>(
+            bossJson,
+            BossCatalogPath);
 
         if (bossDocument?.BossTypes is null || bossDocument.BossTypes.Count != 7)
             throw new InvalidDataException(
                 $"Boss catalog '{BossCatalogPath}' must contain exactly seven bosses.");
 
+        var parsedBosses = new Dictionary<string, EnemyData>(StringComparer.OrdinalIgnoreCase);
         foreach (BossDefinition boss in bossDocument.BossTypes)
         {
             if (string.IsNullOrWhiteSpace(boss.Id) ||
@@ -142,16 +146,38 @@ public sealed class EnemyFactory : IDisposable
                 ModelPath = boss.ModelPath,
                 Role = "boss"
             };
-            if (!parsedCatalog.TryAdd(bossEnemy.Id, bossEnemy))
+            if (_catalog.ContainsKey(bossEnemy.Id) || !parsedBosses.TryAdd(bossEnemy.Id, bossEnemy))
                 throw new InvalidDataException($"Boss catalog contains duplicate id '{bossEnemy.Id}'.");
         }
 
-        foreach ((string id, EnemyData data) in parsedCatalog)
+        foreach ((string id, EnemyData data) in parsedBosses)
             _catalog.Add(id, data);
 
-        _isLoaded = true;
+        _bossCatalogLoaded = true;
         GD.Print($"[EnemyFactory] Loaded {_catalog.Count} enemy profiles.");
         return _catalog.Count;
+    }
+
+    private static T? DeserializeCatalog<T>(string json, string path)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, CatalogJsonOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"Catalog '{path}' contains invalid JSON.", exception);
+        }
+    }
+
+    private void EnsureCatalogLoaded()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (!_enemyCatalogLoaded || !_bossCatalogLoaded)
+        {
+            throw new InvalidOperationException(
+                "EnemyFactory catalogs must be loaded before profile lookup.");
+        }
     }
 
     private static bool IsValidHexColor(string value) =>
@@ -166,21 +192,49 @@ public sealed class EnemyFactory : IDisposable
         if (string.IsNullOrWhiteSpace(enemyId))
             throw new ArgumentException("Enemy id cannot be empty.", nameof(enemyId));
 
-        LoadCatalog();
+        EnsureCatalogLoaded();
         return _catalog.TryGetValue(enemyId, out EnemyData? data) ? data : null;
     }
 
-    public void Preload(string enemyId)
+    public bool TryPreload(string enemyId)
     {
         EnemyData data = GetData(enemyId)
             ?? throw new KeyNotFoundException($"Enemy profile '{enemyId}' is not present in the catalog.");
         if (_sceneCache.ContainsKey(data.ModelPath))
-            return;
+            return true;
 
-        PackedScene scene = ResourceLoader.Load<PackedScene>(data.ModelPath)
+        if (_requestedScenePaths.Add(data.ModelPath))
+        {
+            Error requestResult = ResourceLoader.LoadThreadedRequest(
+                data.ModelPath,
+                "PackedScene",
+                useSubThreads: true);
+            if (requestResult != Error.Ok && requestResult != Error.Busy)
+            {
+                _requestedScenePaths.Remove(data.ModelPath);
+                throw new InvalidDataException(
+                    $"Could not start threaded load for enemy '{data.Id}' at '{data.ModelPath}' " +
+                    $"(error: {requestResult}).");
+            }
+        }
+
+        ResourceLoader.ThreadLoadStatus status =
+            ResourceLoader.LoadThreadedGetStatus(data.ModelPath);
+        if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            return false;
+        if (status != ResourceLoader.ThreadLoadStatus.Loaded)
+        {
+            _requestedScenePaths.Remove(data.ModelPath);
+            throw new InvalidDataException(
+                $"Threaded load failed for enemy '{data.Id}' at '{data.ModelPath}' (status: {status}).");
+        }
+
+        PackedScene scene = ResourceLoader.LoadThreadedGet(data.ModelPath) as PackedScene
             ?? throw new InvalidDataException(
-                $"Enemy scene for '{data.Id}' could not be loaded from '{data.ModelPath}'.");
+                $"Enemy scene for '{data.Id}' is not a PackedScene: '{data.ModelPath}'.");
         _sceneCache.Add(data.ModelPath, scene);
+        _requestedScenePaths.Remove(data.ModelPath);
+        return true;
     }
 
     public EnemyController? Create(string enemyId)
@@ -197,6 +251,7 @@ public sealed class EnemyFactory : IDisposable
 
     public EnemyController? Create(EnemyData data)
     {
+        EnsureCatalogLoaded();
         ArgumentNullException.ThrowIfNull(data);
         if (string.IsNullOrWhiteSpace(data.Id) ||
             data.Health <= 0 ||
@@ -210,15 +265,8 @@ public sealed class EnemyFactory : IDisposable
 
         if (!_sceneCache.TryGetValue(data.ModelPath, out PackedScene? scene))
         {
-            scene = ResourceLoader.Load<PackedScene>(data.ModelPath);
-            if (scene is null)
-            {
-                GD.PushError(
-                    $"[EnemyFactory] Enemy '{data.Id}' scene could not be loaded: '{data.ModelPath}'.");
-                return null;
-            }
-
-            _sceneCache.Add(data.ModelPath, scene);
+            throw new InvalidOperationException(
+                $"Enemy scene '{data.ModelPath}' for '{data.Id}' has not completed preloading.");
         }
 
         Node instance = scene.Instantiate();
@@ -268,8 +316,10 @@ public sealed class EnemyFactory : IDisposable
             return;
 
         _sceneCache.Clear();
+        _requestedScenePaths.Clear();
         _catalog.Clear();
-        _isLoaded = false;
+        _enemyCatalogLoaded = false;
+        _bossCatalogLoaded = false;
         _isDisposed = true;
     }
 

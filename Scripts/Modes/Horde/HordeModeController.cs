@@ -86,6 +86,16 @@ public partial class HordeModeController : Node3D
         "rift_stalker"
     };
 
+    private static readonly string[] HordeEnemySceneIds =
+    {
+        "predator_basic",
+        "spore_crawler",
+        "predator_hunter",
+        "rift_stalker",
+        BossEnemyId,
+        ColossusEnemyId
+    };
+
     private static readonly string[] PermanentUpgradeIds =
     {
         "vitality",
@@ -117,6 +127,8 @@ public partial class HordeModeController : Node3D
     private MusicDirector? _musicDirector;
     private EnvironmentBinder? _environmentBinder;
     private SceneTree? _enemyPrewarmTree;
+    private PackedScene? _hordePlayerScene;
+    private Texture2D? _campFloorTexture;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
     private HordeScoreboardController? _scoreboard;
@@ -154,6 +166,8 @@ public partial class HordeModeController : Node3D
     private int _enemyDefeatsInFlight;
     private int _riskFinalWave;
     private int _enemyPrewarmIndex;
+    private int _enemyScenePreloadIndex;
+    private bool _campFloorTextureLoadRequested;
     private bool _firstBloodHandled;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
@@ -283,27 +297,9 @@ public partial class HordeModeController : Node3D
         AddChild(_mutatorManager);
         _mutatorManager.RollMutator();
         BuildCampGeometry();
-        var specializedDataLoader = new SpecializedDataMasterLoader();
-        BreachDirectorRulesDto breachRules = specializedDataLoader.LoadBreachDirectorRules();
-        _swarmDensity = new SwarmDensityManager { Name = "SwarmDensityManager" };
-        _swarmDensity.Configure(breachRules);
-        AddChild(_swarmDensity);
-        _breachDirector = new BreachDirectorAI { Name = "BreachDirectorAI" };
-        _breachDirector.Configure(breachRules);
-        _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
-        _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
-        AddChild(_breachDirector);
         _enemiesRoot = new Node3D { Name = "Enemies" };
         AddChild(_enemiesRoot);
         BuildHordeHud();
-        BuildPlayerSquad();
-        _campTerrainVisual = PlayerCenteredTerrainVisual.Attach(
-            this,
-            _player,
-            CampFloorGridStrength,
-            _campFloorVisualSource
-                ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
-        InitializeEnvironmentBinder();
         _permanentRewardPanel = new PermanentHordeRewardPanel { Name = "PermanentRewardPanel" };
         _permanentRewardPanel.UpgradeApplied -= OnHordeUpgradeApplied;
         _permanentRewardPanel.UpgradeApplied += OnHordeUpgradeApplied;
@@ -2129,9 +2125,56 @@ public partial class HordeModeController : Node3D
 
     private void StartStaggeredEnemyPoolPrewarm()
     {
-        _enemyPrewarmTree = GetTree();
+        SceneTree tree = GetTree();
+        _enemyPrewarmTree = tree;
         _enemyPrewarmIndex = 0;
-        _enemyPrewarmTree.ProcessFrame += LoadEnemyCatalogAfterTransitionFrame;
+        _enemyScenePreloadIndex = 0;
+
+        Error playerRequest = ResourceLoader.LoadThreadedRequest(
+            "res://Scenes/Player/Player.tscn",
+            "PackedScene",
+            useSubThreads: true);
+        if (playerRequest != Error.Ok && playerRequest != Error.Busy)
+        {
+            throw new InvalidOperationException(
+                $"Could not start Horde player scene load (error: {playerRequest}).");
+        }
+        Error textureRequest = ResourceLoader.LoadThreadedRequest(
+            CampFloorTexturePath,
+            "Texture2D",
+            useSubThreads: true);
+        _campFloorTextureLoadRequested =
+            textureRequest == Error.Ok || textureRequest == Error.Busy;
+        if (!_campFloorTextureLoadRequested)
+            GD.PushWarning($"[HordeMode] Could not start floor texture load (error: {textureRequest}); using flat albedo.");
+
+        tree.ProcessFrame += LoadBreachDirectorRulesAfterTransitionFrame;
+    }
+
+    private void LoadBreachDirectorRulesAfterTransitionFrame()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= LoadBreachDirectorRulesAfterTransitionFrame;
+        if (!IsInsideTree())
+        {
+            StopStaggeredEnemyPoolPrewarm();
+            return;
+        }
+
+        BreachDirectorRulesDto breachRules =
+            new SpecializedDataMasterLoader().LoadBreachDirectorRules();
+        _swarmDensity = new SwarmDensityManager { Name = "SwarmDensityManager" };
+        _swarmDensity.Configure(breachRules);
+        AddChild(_swarmDensity);
+        _breachDirector = new BreachDirectorAI { Name = "BreachDirectorAI" };
+        _breachDirector.Configure(breachRules);
+        _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
+        _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
+        AddChild(_breachDirector);
+        tree.ProcessFrame += LoadEnemyCatalogAfterTransitionFrame;
     }
 
     private void LoadEnemyCatalogAfterTransitionFrame()
@@ -2149,9 +2192,126 @@ public partial class HordeModeController : Node3D
 
         EnemyFactory factory = _enemyFactory
             ?? throw new InvalidOperationException("Enemy factory is not initialized.");
-        factory.LoadCatalog();
+        factory.LoadEnemyCatalog();
+        tree.ProcessFrame += LoadBossCatalogAfterTransitionFrame;
+    }
+
+    private void LoadBossCatalogAfterTransitionFrame()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= LoadBossCatalogAfterTransitionFrame;
+        if (!IsInsideTree())
+        {
+            StopStaggeredEnemyPoolPrewarm();
+            return;
+        }
+
+        (_enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized."))
+            .LoadBossCatalog();
         ValidateEnemyProfiles();
-        tree.ProcessFrame += PrewarmNextEnemy;
+        tree.ProcessFrame += PollHordeResources;
+    }
+
+    private void PollHordeResources()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+        if (!IsInsideTree())
+        {
+            StopStaggeredEnemyPoolPrewarm();
+            return;
+        }
+
+        if (_hordePlayerScene is null)
+        {
+            ResourceLoader.ThreadLoadStatus playerStatus =
+                ResourceLoader.LoadThreadedGetStatus("res://Scenes/Player/Player.tscn");
+            if (playerStatus == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                tree.ProcessFrame += PollHordeResources;
+                return;
+            }
+            if (playerStatus != ResourceLoader.ThreadLoadStatus.Loaded ||
+                ResourceLoader.LoadThreadedGet("res://Scenes/Player/Player.tscn") is not PackedScene loadedPlayerScene)
+            {
+                throw new InvalidOperationException(
+                    $"Horde player scene threaded load failed (status: {playerStatus}).");
+            }
+            _hordePlayerScene = loadedPlayerScene;
+        }
+
+        if (_campFloorTextureLoadRequested && _campFloorTexture is null)
+        {
+            ResourceLoader.ThreadLoadStatus textureStatus =
+                ResourceLoader.LoadThreadedGetStatus(CampFloorTexturePath);
+            if (textureStatus == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                tree.ProcessFrame += PollHordeResources;
+                return;
+            }
+            if (textureStatus == ResourceLoader.ThreadLoadStatus.Loaded)
+            {
+                _campFloorTexture = ResourceLoader.LoadThreadedGet(CampFloorTexturePath) as Texture2D;
+                _campFloorTextureLoadRequested = false;
+                if (_campFloorTexture is null)
+                {
+                    GD.PushWarning(
+                        $"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' is not a Texture2D; using flat albedo.");
+                }
+            }
+            else
+            {
+                _campFloorTextureLoadRequested = false;
+                GD.PushWarning(
+                    $"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' failed to load; using flat albedo.");
+            }
+        }
+
+        if (_campFloorTexture is not null && _campFloorMaterial is not null)
+            _campFloorMaterial.AlbedoTexture = _campFloorTexture;
+
+        PackedScene playerScene = _hordePlayerScene
+            ?? throw new InvalidOperationException("Horde player scene was not loaded.");
+        BuildPlayerSquad(playerScene);
+        _campTerrainVisual = PlayerCenteredTerrainVisual.Attach(
+            this,
+            _player,
+            CampFloorGridStrength,
+            _campFloorVisualSource
+                ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
+        InitializeEnvironmentBinder();
+        tree.ProcessFrame += PreloadNextEnemyScene;
+    }
+
+    private void PreloadNextEnemyScene()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+        tree.ProcessFrame -= PreloadNextEnemyScene;
+        if (!IsInsideTree())
+        {
+            StopStaggeredEnemyPoolPrewarm();
+            return;
+        }
+
+        if (_enemyScenePreloadIndex >= HordeEnemySceneIds.Length)
+        {
+            tree.ProcessFrame += PrewarmNextEnemy;
+            return;
+        }
+
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized.");
+        if (factory.TryPreload(HordeEnemySceneIds[_enemyScenePreloadIndex]))
+            _enemyScenePreloadIndex++;
+
+        tree.ProcessFrame += PreloadNextEnemyScene;
     }
 
     private void PrewarmNextEnemy()
@@ -2205,6 +2365,10 @@ public partial class HordeModeController : Node3D
             return;
 
         _enemyPrewarmTree.ProcessFrame -= LoadEnemyCatalogAfterTransitionFrame;
+        _enemyPrewarmTree.ProcessFrame -= LoadBreachDirectorRulesAfterTransitionFrame;
+        _enemyPrewarmTree.ProcessFrame -= LoadBossCatalogAfterTransitionFrame;
+        _enemyPrewarmTree.ProcessFrame -= PollHordeResources;
+        _enemyPrewarmTree.ProcessFrame -= PreloadNextEnemyScene;
         _enemyPrewarmTree.ProcessFrame -= PrewarmNextEnemy;
         _enemyPrewarmTree.ProcessFrame -= StartWaveAfterEnemyPrewarm;
         _enemyPrewarmTree = null;
@@ -2421,10 +2585,8 @@ public partial class HordeModeController : Node3D
         UpdateHordeHud();
     }
 
-    private void BuildPlayerSquad()
+    private void BuildPlayerSquad(PackedScene playerScene)
     {
-        PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
-            ?? throw new InvalidOperationException("Horde mode requires the player scene.");
         if (playerScene.Instantiate() is not Node3D player)
             throw new InvalidOperationException("The player scene root must be a Node3D.");
         player.Name = "HordePlayer";
@@ -2544,11 +2706,6 @@ public partial class HordeModeController : Node3D
             Roughness = 1.0f,
             Uv1Scale = new Vector3(CampFloorUvScale, CampFloorUvScale, 1.0f)
         };
-        Texture2D? floorTexture = GD.Load<Texture2D>(CampFloorTexturePath);
-        if (floorTexture is not null)
-            material.AlbedoTexture = floorTexture;
-        else
-            GD.PushWarning($"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' is unavailable; using flat albedo.");
         return material;
     }
 

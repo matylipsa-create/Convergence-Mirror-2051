@@ -41,6 +41,7 @@ public partial class PlayerController :
     private const string GravitySetting = "physics/3d/default_gravity";
     private const string CameraCycleAction = "camera_cycle";
     private const string TacticalCameraAction = "tactical_camera";
+    private const float ParryMicroHitstopSeconds = 0.035f;
     private const string MedkitAction = "medkit";
     private const string ArmorPatchAction = "armor_patch";
     private const string TacticalLidarAction = "tactical_lidar";
@@ -221,6 +222,7 @@ public partial class PlayerController :
     private UserSettingsManager? _userSettings;
     private DynamicCamera3D? _dynamicCamera;
     private TacticalCamera? _tacticalCamera;
+    private CombatFeedbackController? _combatFeedback;
     private InkParticleSystem? _inkParticleSystem;
     private MutagenMutationVisual? _mutationVisual;
     private Node3D? _cameraPivot;
@@ -590,6 +592,14 @@ public partial class PlayerController :
         _fireSfx = GetNodeOrNull<AudioVariantPlayer3D>("FireSfx");
         _footstepSfx = GetNodeOrNull<AudioVariantPlayer3D>("FootstepSfx");
         _cameraPivot = GetNodeOrNull<Node3D>("CameraPivot");
+        _combatFeedback = new CombatFeedbackController
+        {
+            Name = "CombatFeedbackController",
+            CameraAnchor = _camera
+        };
+        AddChild(_combatFeedback);
+        ParrySucceeded -= OnParrySucceededFeedback;
+        ParrySucceeded += OnParrySucceededFeedback;
         _cameraBaseHOffset = _camera?.HOffset ?? 0.0f;
         _cameraBaseVOffset = _camera?.VOffset ?? 0.0f;
         _thirdPersonCameraBaseHOffset = _thirdPersonCamera?.HOffset ?? 0.0f;
@@ -708,6 +718,7 @@ public partial class PlayerController :
         }
         if (_weapon is not null && GodotObject.IsInstanceValid(_weapon))
             _weapon.Fired -= OnWeaponFired;
+        ParrySucceeded -= OnParrySucceededFeedback;
         Died -= OnPlayerDied;
         if (_mountedElite is not null && GodotObject.IsInstanceValid(_mountedElite))
             _mountedElite.OnPilotDismount(this);
@@ -722,6 +733,14 @@ public partial class PlayerController :
         _fireSfx?.PlayRandom();
         GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem")?.Emit(origin, direction, 4);
         AddCameraShake(0.018f, 0.07f);
+    }
+
+    private void OnParrySucceededFeedback()
+    {
+        _combatFeedback?.TriggerParryMicroHitstop(
+            ParryMicroHitstopSeconds,
+            Vector3.Back,
+            0.35f);
     }
 
     public void AddCameraShake(float intensity, float duration)
@@ -2416,6 +2435,7 @@ public partial class PlayerController :
 
         camera.MakeCurrent();
         _cameraMode = mode;
+        _combatFeedback?.SetCameraAnchor(camera);
         if (_tacticalCamera is not null)
         {
             _tacticalCamera.SetLockOnTarget(

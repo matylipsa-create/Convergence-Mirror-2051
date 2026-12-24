@@ -33,6 +33,17 @@ namespace Sinerys.Vision.Core
 
     public partial class GlobalManager : Node
     {
+        private enum GalleryTransitionState : byte
+        {
+            None,
+            Opening,
+            Active,
+            Returning,
+            ReturnFailedBeforeSwap,
+            ReturnFailedAfterSwap,
+            ReturnConfirmed
+        }
+
         private static GlobalManager? _instance;
         private const int BasePlayerMaxHealth = 100;
         private const int CoopScalingPlayerCap = 4;
@@ -41,6 +52,8 @@ namespace Sinerys.Vision.Core
         private const string MainMenuScenePath = "res://Scenes/World/Main.tscn";
         private int _appliedGlobalVitalityRank;
         private string? _galleryReturnScenePath;
+        private GalleryTransitionState _galleryTransitionState;
+        private bool _galleryOpenTransitionPending;
         private bool _galleryReturnTransitionPending;
         public static GlobalManager Instance =>
             _instance ?? throw new System.InvalidOperationException("GlobalManager is not initialized.");
@@ -368,21 +381,26 @@ namespace Sinerys.Vision.Core
 
         private void ToggleShootingGallery()
         {
-            string currentScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
-            if (currentScenePath == ShootingGalleryScenePath)
-            {
-                if (_galleryReturnTransitionPending)
-                    return;
+            if (_galleryOpenTransitionPending || _galleryReturnTransitionPending)
+                return;
 
+            string currentScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
+            bool retryReturn = _galleryTransitionState is
+                GalleryTransitionState.ReturnFailedBeforeSwap or
+                GalleryTransitionState.ReturnFailedAfterSwap;
+            if (currentScenePath == ShootingGalleryScenePath || retryReturn)
+            {
                 string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
                 GD.Print($"[GlobalManager] Returning from shooting gallery to {returnPath}.");
                 SceneTransitionManager transitionManager = SceneTransitionManager.Instance;
                 _galleryReturnTransitionPending = true;
-                transitionManager.TransitionCompleted += OnGalleryReturnTransitionCompleted;
+                _galleryTransitionState = GalleryTransitionState.Returning;
+                transitionManager.TransitionFinished += OnGalleryReturnTransitionFinished;
                 if (!transitionManager.TryTransitionTo(returnPath))
                 {
-                    transitionManager.TransitionCompleted -= OnGalleryReturnTransitionCompleted;
+                    transitionManager.TransitionFinished -= OnGalleryReturnTransitionFinished;
                     _galleryReturnTransitionPending = false;
+                    _galleryTransitionState = GalleryTransitionState.ReturnFailedBeforeSwap;
                 }
                 return;
             }
@@ -390,30 +408,93 @@ namespace Sinerys.Vision.Core
             _galleryReturnScenePath = string.IsNullOrWhiteSpace(currentScenePath)
                 ? MainMenuScenePath
                 : currentScenePath;
+            _galleryTransitionState = GalleryTransitionState.Opening;
             GD.Print("[GlobalManager] Opening shooting gallery.");
-            SceneTransitionManager.Instance.TransitionTo(ShootingGalleryScenePath);
+            SceneTransitionManager transitionToGallery = SceneTransitionManager.Instance;
+            _galleryOpenTransitionPending = true;
+            transitionToGallery.TransitionFinished += OnGalleryOpenTransitionFinished;
+            if (!transitionToGallery.TryTransitionTo(ShootingGalleryScenePath))
+            {
+                transitionToGallery.TransitionFinished -= OnGalleryOpenTransitionFinished;
+                _galleryOpenTransitionPending = false;
+                _galleryReturnScenePath = null;
+                _galleryTransitionState = GalleryTransitionState.None;
+            }
         }
 
         public void OpenShootingGallery() => ToggleShootingGallery();
 
-        private void OnGalleryReturnTransitionCompleted(string scenePath, bool succeeded)
+        private void OnGalleryOpenTransitionFinished(SceneTransitionResult result)
         {
-            SceneTransitionManager.Instance.TransitionCompleted -= OnGalleryReturnTransitionCompleted;
-            _galleryReturnTransitionPending = false;
-
-            string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
-            if (!string.Equals(scenePath, returnPath, StringComparison.Ordinal))
-                return;
-            if (!succeeded)
+            SceneTransitionManager.Instance.TransitionFinished -= OnGalleryOpenTransitionFinished;
+            _galleryOpenTransitionPending = false;
+            if (!string.Equals(result.TargetPath, ShootingGalleryScenePath, StringComparison.Ordinal))
             {
+                _galleryReturnScenePath = null;
+                _galleryTransitionState = GalleryTransitionState.None;
+                return;
+            }
+
+            string activeScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
+            if (result.SceneSwapConfirmed &&
+                string.Equals(activeScenePath, ShootingGalleryScenePath, StringComparison.Ordinal))
+            {
+                _galleryTransitionState = GalleryTransitionState.Active;
+                return;
+            }
+
+            if (result.SceneSwapOccurred ||
+                result.Phase == SceneTransitionPhase.FailedAfterSwap)
+            {
+                _galleryTransitionState = GalleryTransitionState.ReturnFailedAfterSwap;
                 GD.PushWarning(
-                    $"[GlobalManager] Gallery return to '{returnPath}' failed; keeping the return route for retry.");
+                    "[GlobalManager] Gallery opening changed scenes without confirming the gallery; " +
+                    "preserving the return route for recovery.");
                 return;
             }
 
             _galleryReturnScenePath = null;
-            if (string.Equals(returnPath, SSAlluvionScenePath, StringComparison.Ordinal))
-                OpenSSAlluvion();
+            _galleryTransitionState = GalleryTransitionState.None;
+            if (!result.Succeeded)
+            {
+                GD.PushWarning(
+                    "[GlobalManager] Shooting gallery did not become the active scene; cleared the unused return route.");
+            }
+        }
+
+        private void OnGalleryReturnTransitionFinished(SceneTransitionResult result)
+        {
+            SceneTransitionManager.Instance.TransitionFinished -= OnGalleryReturnTransitionFinished;
+            _galleryReturnTransitionPending = false;
+
+            string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
+            if (!string.Equals(result.TargetPath, returnPath, StringComparison.Ordinal))
+            {
+                _galleryTransitionState = result.SceneSwapOccurred
+                    ? GalleryTransitionState.ReturnFailedAfterSwap
+                    : GalleryTransitionState.ReturnFailedBeforeSwap;
+                return;
+            }
+
+            string activeScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
+            if (result.SceneSwapConfirmed &&
+                string.Equals(activeScenePath, returnPath, StringComparison.Ordinal))
+            {
+                _galleryReturnScenePath = null;
+                _galleryTransitionState = GalleryTransitionState.ReturnConfirmed;
+                if (string.Equals(returnPath, SSAlluvionScenePath, StringComparison.Ordinal))
+                    OpenSSAlluvion();
+                return;
+            }
+
+            _galleryTransitionState = result.SceneSwapOccurred ||
+                result.Phase == SceneTransitionPhase.FailedAfterSwap
+                ? GalleryTransitionState.ReturnFailedAfterSwap
+                : GalleryTransitionState.ReturnFailedBeforeSwap;
+            GD.PushWarning(
+                $"[GlobalManager] Gallery return to '{returnPath}' was not confirmed " +
+                $"(phase: {result.Phase}, transition success: {result.Succeeded}); " +
+                "keeping the route for retry.");
         }
 
         private void LoadHordeProgress()
