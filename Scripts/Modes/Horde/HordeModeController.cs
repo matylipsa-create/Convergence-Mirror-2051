@@ -31,7 +31,7 @@ public partial class HordeModeController : Node3D
     public const int RiskBonusWaves = 5;
     public const float MaximumDynamicSpawnMultiplier = 2.5f;
     public const float MinimumDynamicSpawnMultiplier = 0.5f;
-    public const float RiskRewardMultiplier = 2.0f;
+    public const float RiskRewardMultiplier = 0.3f;
     public const int WaveDesignPeakEnemyCount = 50;
     public const int MaximumWaveEnemyQuota = 75;
     private const float NearbyHordeRadius = 32.0f;
@@ -651,10 +651,11 @@ public partial class HordeModeController : Node3D
         ReturnToSSAlluvion();
     }
 
-    private void ReturnToSSAlluvion()
+    private async void ReturnToSSAlluvion()
     {
         _awaitingExtractionChoice = false;
         _runEnded = true;
+        await BountyManager.Instance.FlushPendingProgressAsync();
         Orchestrator.Instance?.ClearEncounterLatches();
         GlobalManager.Instance.OpenSSAlluvion();
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
@@ -1687,6 +1688,7 @@ public partial class HordeModeController : Node3D
 
         _spawningEnabled = false;
         _completionSavePending = true;
+        await BountyManager.Instance.FlushPendingProgressAsync();
         bool riskBonusWave = _riskRunActive && CurrentWave > TotalWaves;
         bool finalRiskWave = riskBonusWave && CurrentWave >= _riskFinalWave;
         bool scrapSaved = true;
@@ -1795,6 +1797,7 @@ public partial class HordeModeController : Node3D
         _deathFinalizationStarted = true;
         _deathExitPending = false;
         _completionSavePending = true;
+        await BountyManager.Instance.FlushPendingProgressAsync();
         bool lostHalfOfRiskLoot = _riskRunActive && CurrentWave > TotalWaves;
         if (!await FlushPendingScrapAsync(
                 flushPartialStack: true,
@@ -2246,7 +2249,9 @@ public partial class HordeModeController : Node3D
         SceneTree? tree = _enemyPrewarmTree;
         if (tree is null)
             return;
-        UnscheduleEnemyPrewarmCallback(PollHordeResources);
+        if (tree is not null)
+            tree.ProcessFrame -= PollHordeResources;
+        _scheduledEnemyPrewarmCallback = null;
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2604,7 +2609,7 @@ public partial class HordeModeController : Node3D
 
         _riskButton = new Button
         {
-            Text = $"RISK {RiskBonusWaves} MORE WAVES  //  x2 POINTS",
+            Text = $"RETIRE AFTER {RiskBonusWaves} MORE WAVES  //  x0.3 RETENTION",
             Visible = false
         };
         _riskButton.Pressed += OnContinueRiskRun;
@@ -2766,7 +2771,7 @@ public partial class HordeModeController : Node3D
                 ? "Risk run complete. Secure your doubled points and remaining scrap before returning to the Hub."
                 : baseLootPending
                     ? "The final wave reward is still unsaved. Extract to retry saving it before returning to SS Alluvion."
-                    : $"Vertical slice complete: {TotalWaves} waves. Extract to SS Alluvion, or risk {RiskBonusWaves} more waves (x{RiskRewardMultiplier:0} points, defeat keeps only half).";
+                    : $"Vertical slice complete: {TotalWaves} waves. Extract to SS Alluvion, or retire after {RiskBonusWaves} more waves (x{RiskRewardMultiplier:0.1} retention).";
         }
         if (_riskButton is not null)
         {

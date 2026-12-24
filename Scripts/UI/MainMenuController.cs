@@ -14,7 +14,6 @@ namespace Sinerys.Vision.UI
         private Button _campaignButton = null!;
         private Button _hordeButton = null!;
         private Button _pveButton = null!;
-        private Button _pvpveButton = null!;
         private Button _hubButton = null!;
         private Button _exitButton = null!;
         private Button _optionsButton = null!;
@@ -33,7 +32,6 @@ namespace Sinerys.Vision.UI
             _campaignButton = GetNode<Button>("CampaignButton");
             _hordeButton = GetNode<Button>("HordeButton");
             _pveButton = GetNode<Button>("PvEButton");
-            _pvpveButton = GetNode<Button>("PvPvEButton");
             _hubButton = GetNode<Button>("ShelterButton");
             _exitButton = GetNode<Button>("ExitButton");
             _optionsButton = GetNode<Button>("OptionsButton");
@@ -51,7 +49,6 @@ namespace Sinerys.Vision.UI
             _campaignButton.Pressed += OnCampaignPressed;
             _hordeButton.Pressed += OnHordePressed;
             _pveButton.Pressed += OnPvEPressed;
-            _pvpveButton.Pressed += OnPvPvEPressed;
             _hubButton.Pressed += OnHubPressed;
             _exitButton.Pressed += OnExitPressed;
             _optionsButton.Pressed += OnOptionsPressed;
@@ -64,7 +61,7 @@ namespace Sinerys.Vision.UI
                 new[]
                 {
                     _createPilotButton, _campaignButton, _hordeButton, _pveButton,
-                    _pvpveButton, _hubButton, _hostButton, _joinButton, _inviteButton,
+                    _hubButton, _hostButton, _joinButton, _inviteButton,
                     _localButton, _optionsButton, _exitButton
                 },
                 _createPilotButton);
@@ -95,11 +92,6 @@ namespace Sinerys.Vision.UI
         private void OnHordePressed()
         {
             Launch(GameModeLaunch.Horde);
-        }
-
-        private void OnPvPvEPressed()
-        {
-            Launch(GameModeLaunch.PvPvE);
         }
 
         private void OnPvEPressed()

@@ -95,6 +95,20 @@ public partial class CombatFeedbackController : Node
         _hitPulse = Mathf.Clamp(_hitPulse + intensity, 0.0f, 1.5f);
     }
 
+    public void TriggerFailedParryPenalty(float durationSeconds = 0.25f)
+    {
+        float clampedDuration = Mathf.Clamp(durationSeconds, 0.01f, 0.25f);
+        TriggerHitPulse(0.45f);
+        TriggerMuzzleRecoil(0.2f, Vector3.Left);
+        TriggerParryMicroHitstop(clampedDuration, Vector3.Back, 0.15f);
+    }
+
+    public void TriggerLastHitFeedback()
+    {
+        TriggerHitPulse(1.0f);
+        TriggerParryMicroHitstop(0.05f, Vector3.Back, 0.45f);
+    }
+
     /// <summary>
     /// Requests caller-owned micro-hitstop/grace and applies camera recoil without changing parry timing.
     /// </summary>

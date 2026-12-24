@@ -18,6 +18,8 @@ public partial class BountyManager : Node
     private const string RewardPrefix = Prefix + "rewarded:";
     private readonly SemaphoreSlim _progressGate = new(1, 1);
     private readonly List<BountyDefinition> _dailyBounties = new(3);
+    private readonly Dictionary<string, int> _pendingProgress = new(6);
+    private readonly Dictionary<string, int> _pendingWaveProgress = new(3);
     private SaveManager? _saveManager;
     private static BountyManager? _instance;
 
@@ -132,30 +134,98 @@ public partial class BountyManager : Node
                 continue;
             }
 
-            int previous = GetValue(ProgressPrefix + definition.Id);
-            int next = objective == BountyObjective.Wave
-                ? Math.Max(previous, amount)
-                : (int)Math.Min(definition.TargetAmount, (long)previous + amount);
-            bool completed = next >= definition.TargetAmount;
-            var data = _saveManager?.CurrentData
-                ?? throw new InvalidOperationException("Bounty save data is unavailable.");
-            data.PowerUpsInventory[ProgressPrefix + definition.Id] = next;
-            if (completed)
-                data.PowerUpsInventory[CompletedPrefix + definition.Id] = 1;
+            string progressKey = ProgressPrefix + definition.Id;
+            if (objective == BountyObjective.Wave)
+                _pendingWaveProgress[progressKey] =
+                    Math.Max(_pendingWaveProgress.TryGetValue(progressKey, out int waveValue) ? waveValue : 0, amount);
+            else
+                _pendingProgress[progressKey] =
+                    (_pendingProgress.TryGetValue(progressKey, out int pendingValue) ? pendingValue : 0) + amount;
+        }
+    }
 
-            if (_saveManager is null || !await _saveManager.SaveGameAsync())
+    public async Task<bool> FlushPendingProgressAsync()
+    {
+        await _progressGate.WaitAsync();
+        try
+        {
+            if (_pendingProgress.Count == 0 && _pendingWaveProgress.Count == 0)
+                return true;
+
+            SaveManager saveManager = _saveManager
+                ?? throw new InvalidOperationException("Bounty save data is unavailable.");
+            Dictionary<string, int> inventory = saveManager.CurrentData.PowerUpsInventory;
+            var previousValues = new Dictionary<string, int>(_pendingProgress.Count + _pendingWaveProgress.Count);
+            var changedDefinitions = new List<BountyDefinition>(_dailyBounties.Count);
+
+            foreach (KeyValuePair<string, int> pending in _pendingProgress)
             {
-                data.PowerUpsInventory[ProgressPrefix + definition.Id] = previous;
-                if (completed)
-                    data.PowerUpsInventory.Remove(CompletedPrefix + definition.Id);
-                GD.PushError($"[BountyManager] Could not save progress for '{definition.Id}'.");
-                continue;
+                BountyDefinition? definition = FindAcceptedDefinitionForProgressKey(pending.Key);
+                if (definition is null)
+                    continue;
+                BountyDefinition current = definition.Value;
+                int previous = GetValue(pending.Key);
+                int next = (int)Math.Min(current.TargetAmount, (long)previous + pending.Value);
+                previousValues[pending.Key] = previous;
+                inventory[pending.Key] = next;
+                changedDefinitions.Add(current);
+                if (next >= current.TargetAmount)
+                    inventory[CompletedPrefix + current.Id] = 1;
             }
 
-            EmitSignal(SignalName.BountyChanged, definition.Id, next, true, completed);
-            if (completed)
-                await ClaimRewardAsync(definition);
+            foreach (KeyValuePair<string, int> pending in _pendingWaveProgress)
+            {
+                BountyDefinition? definition = FindAcceptedDefinitionForProgressKey(pending.Key);
+                if (definition is null)
+                    continue;
+                BountyDefinition current = definition.Value;
+                int previous = GetValue(pending.Key);
+                int next = Math.Max(previous, pending.Value);
+                previousValues[pending.Key] = previous;
+                inventory[pending.Key] = next;
+                changedDefinitions.Add(current);
+                if (next >= current.TargetAmount)
+                    inventory[CompletedPrefix + current.Id] = 1;
+            }
+
+            if (!await saveManager.SaveGameAsync())
+            {
+                foreach (KeyValuePair<string, int> previous in previousValues)
+                    inventory[previous.Key] = previous.Value;
+                foreach (BountyDefinition definition in changedDefinitions)
+                    inventory.Remove(CompletedPrefix + definition.Id);
+                GD.PushError("[BountyManager] Could not save pending bounty progress.");
+                return false;
+            }
+
+            _pendingProgress.Clear();
+            _pendingWaveProgress.Clear();
+            foreach (BountyDefinition definition in changedDefinitions)
+            {
+                int next = GetValue(ProgressPrefix + definition.Id);
+                bool completed = next >= definition.TargetAmount;
+                EmitSignal(SignalName.BountyChanged, definition.Id, next, true, completed);
+                if (completed)
+                    await ClaimRewardAsync(definition);
+            }
+            return true;
         }
+        finally
+        {
+            _progressGate.Release();
+        }
+    }
+
+    private BountyDefinition? FindAcceptedDefinitionForProgressKey(string progressKey)
+    {
+        foreach (BountyDefinition definition in _dailyBounties)
+        {
+            if (progressKey == ProgressPrefix + definition.Id &&
+                GetValue(AcceptedPrefix + definition.Id) == 1 &&
+                GetValue(CompletedPrefix + definition.Id) == 0)
+                return definition;
+        }
+        return null;
     }
 
     private async Task EnsureDailyBountiesAsync()

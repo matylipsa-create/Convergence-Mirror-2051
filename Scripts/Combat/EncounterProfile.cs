@@ -24,7 +24,7 @@ public readonly record struct EncounterProfile(
 public static class EncounterProfiles
 {
     public const int CampaignBossCount = 7;
-    public const int CampaignWavesPerBoss = 5;
+    public const int CampaignWavesPerBoss = 20;
     public const int HordeTotalWaves = 20;
     public const int HordeBossWave = 20;
     public const int HordeBossInterval = 10;

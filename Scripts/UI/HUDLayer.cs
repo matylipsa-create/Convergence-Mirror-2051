@@ -1059,19 +1059,11 @@ public partial class HUDLayer : CanvasLayer
                 Keycode: Key.F3
             })
         {
-            _debugTelemetryEnabled = !_debugTelemetryEnabled;
+            _debugTelemetryEnabled = false;
             if (_debugTelemetryLabel is not null)
             {
-                _debugTelemetryLabel.Visible = _debugTelemetryEnabled;
-                if (_debugTelemetryEnabled)
-                {
-                    OnDebugTelemetryTimeout();
-                    _debugTelemetryTimer?.Start();
-                }
-                else
-                {
-                    _debugTelemetryTimer?.Stop();
-                }
+                _debugTelemetryLabel.Visible = false;
+                _debugTelemetryTimer?.Stop();
             }
             UpdatePresentationProcessState();
             GetViewport().SetInputAsHandled();

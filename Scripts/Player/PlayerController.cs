@@ -41,7 +41,7 @@ public partial class PlayerController :
     private const string GravitySetting = "physics/3d/default_gravity";
     private const string CameraCycleAction = "camera_cycle";
     private const string TacticalCameraAction = "tactical_camera";
-    private const float ParryMicroHitstopSeconds = 0.035f;
+    private const float ParryMicroHitstopSeconds = 0.05f;
     private const string MedkitAction = "medkit";
     private const string ArmorPatchAction = "armor_patch";
     private const string TacticalLidarAction = "tactical_lidar";
@@ -2111,6 +2111,7 @@ public partial class PlayerController :
                 _isParrying = false;
                 _parryTimer = 0.0f;
                 AIOrchestrator.Instance?.CombatPatterns?.RecordFailedParry(this);
+                _combatFeedback?.TriggerFailedParryPenalty(0.25f);
                 GD.Print("[Player] Ventana de parry cerrada sin bloqueo.");
             }
         }

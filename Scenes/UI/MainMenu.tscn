@@ -244,26 +244,6 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 text = "02    HORDA"
 alignment = 0
 
-[node name="PvPvEButton" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -205.0
-offset_top = -84.0
-offset_right = 205.0
-offset_bottom = -50.0
-theme_override_colors/font_color = Color(0.91, 0.95, 0.98, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
-text = "03    DUELO VS BOTS"
-alignment = 0
-
 [node name="PvEButton" type="Button" parent="."]
 layout_mode = 1
 anchors_preset = 8
@@ -281,7 +261,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_button")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
-text = "04    PvE // EXPLORACIÓN LIBRE"
+text = "03    PvE // EXPLORACIÓN LIBRE"
 alignment = 0
 
 [node name="ShelterButton" type="Button" parent="."]

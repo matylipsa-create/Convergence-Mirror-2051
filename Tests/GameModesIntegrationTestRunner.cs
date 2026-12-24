@@ -36,8 +36,6 @@ public partial class GameModesIntegrationTestRunner : Node
         RunTest("Boss countdown timing resolves at T-minus five", TestBossCountdownSchedule);
         RunTest("Encounter retry reset preserves persistent flags", TestEncounterRetryReset);
         RunTest("Environment rules resolve deterministic branches and bias", TestEnvironmentRules);
-        RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
-        RunTest("PvPvE fall eliminates the practice player", TestPvPvEFallElimination);
         RunTest("Terrain visual is radius-limited without changing collision", TestTerrainVisualRadius);
         RunTest("Tactical commands use shared gameplay actions", TestSharedGameplayActions);
 
@@ -49,16 +47,17 @@ public partial class GameModesIntegrationTestRunner : Node
 
     private void TestEncounterProfiles()
     {
-        EncounterProfile campaign = EncounterProfiles.CampaignMission("boss_fixed_1", 5);
+        EncounterProfile campaign = EncounterProfiles.CampaignMission("boss_fixed_1", EncounterProfiles.CampaignWavesPerBoss);
         EncounterProfile horde = EncounterProfiles.Horde;
         Assert(campaign.StageCount == 7 &&
-               campaign.WaveCount == EncounterProfiles.CampaignWavesPerBoss &&
+               campaign.WaveCount == 20 &&
                EncounterProfiles.BossForWave(campaign, campaign.WaveCount) == "boss_fixed_1" &&
                EncounterProfiles.BossForWave(campaign, 3) == "elite_enforcer",
             "Campaign profile must preserve the seven fixed bosses and its shared wave schedule.");
         Assert(horde.WaveCount == 20 &&
                EncounterProfiles.BossForWave(horde, 10) == "elite_enforcer" &&
                EncounterProfiles.BossForWave(horde, 20) == "elite_colossus" &&
+               HordeModeController.RiskRewardMultiplier == 0.3f &&
                horde.UsesSharedAi &&
                horde.UsesClosedCorridors &&
                horde.UsesStructures &&
