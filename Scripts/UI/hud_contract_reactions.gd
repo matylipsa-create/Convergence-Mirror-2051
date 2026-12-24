@@ -1,13 +1,19 @@
 extends Node
 
 var _bridge: Node
+var _orchestrator: Node
 var _hud_layer: Node
 var _status_label: Label
 var _talkback_label: Label
 var _network_label: Label
 var _combat_state_label: Label
+var _state_word_label: Label
+var _killfeed_label: Label
 var _talkback_tween: Tween
 var _combat_state_tween: Tween
+var _killfeed_lines: Array[String] = ["", "", "", ""]
+var _killfeed_head: int = 0
+var _killfeed_count: int = 0
 var _form_state: int = 0
 var _harpoon_mode: int = 0
 var _aegis_deployed: bool = false
@@ -23,6 +29,11 @@ func _ready() -> void:
 	if _hud_layer != null:
 		_connect_once(_hud_layer, &"MantisRequested", _on_mantis_requested)
 	_build_labels()
+	_orchestrator = get_node_or_null("/root/Orchestrator")
+	if _orchestrator != null:
+		_connect_once(_orchestrator, &"PresentationStateWordChanged", _on_state_word_changed)
+		_connect_once(_orchestrator, &"CombatDeathPublished", _on_combat_death_published)
+		_connect_once(_orchestrator, &"GameEventRaised", _on_orchestrator_game_event)
 	var player: Node = get_tree().get_first_node_in_group("Player")
 	if player != null:
 		_bind_bridge(player.get_node_or_null("FrontContractBridge"))
@@ -70,7 +81,17 @@ func _exit_tree() -> void:
 	_disconnect_if_connected(get_tree(), &"node_added", _on_node_added)
 	if _hud_layer != null:
 		_disconnect_if_connected(_hud_layer, &"MantisRequested", _on_mantis_requested)
+	_unbind_orchestrator()
 	_unbind_bridge()
+
+func _unbind_orchestrator() -> void:
+	if not is_instance_valid(_orchestrator):
+		_orchestrator = null
+		return
+	_disconnect_if_connected(_orchestrator, &"PresentationStateWordChanged", _on_state_word_changed)
+	_disconnect_if_connected(_orchestrator, &"CombatDeathPublished", _on_combat_death_published)
+	_disconnect_if_connected(_orchestrator, &"GameEventRaised", _on_orchestrator_game_event)
+	_orchestrator = null
 
 func _unbind_bridge() -> void:
 	if not is_instance_valid(_bridge):
@@ -161,6 +182,67 @@ func _build_labels() -> void:
 	_combat_state_label = overlay.get_node_or_null("CombatStateLabel") as Label
 	if _combat_state_label == null:
 		push_warning("HUDContractReactions: CombatStateLabel no disponible.")
+
+	_state_word_label = Label.new()
+	_state_word_label.text = "STATE // CHAR 0000 / SYS 00 / META 00"
+	_state_word_label.position = Vector2(12.0, 256.0)
+	_state_word_label.add_theme_font_size_override("font_size", 10)
+	_state_word_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
+	_state_word_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(_state_word_label)
+
+	_killfeed_label = Label.new()
+	_killfeed_label.text = ""
+	_killfeed_label.position = Vector2(12.0, 272.0)
+	_killfeed_label.add_theme_font_size_override("font_size", 11)
+	_killfeed_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.31))
+	_killfeed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(_killfeed_label)
+
+func _on_state_word_changed(state_word: int) -> void:
+	var word: int = state_word & 0xFFFFFFFF
+	var character_id: int = (word >> 16) & 0xFFFF
+	var system_id: int = (word >> 8) & 0xFF
+	var player_meta: int = word & 0xFF
+	if _state_word_label != null:
+		_state_word_label.text = "STATE // CHAR %04X / SYS %02X / META %02X" % [
+			character_id, system_id, player_meta
+		]
+
+func _on_combat_death_published(
+	actor_id: int,
+	killer_id: int,
+	is_last_hit: bool,
+	wave_idx: int
+) -> void:
+	var hit_text: String = " // LAST HIT" if is_last_hit else ""
+	_push_killfeed_line("KILL %04X // BY %04X // WAVE %02d%s" % [
+		actor_id, killer_id, wave_idx, hit_text
+	])
+
+func _on_orchestrator_game_event(event_name: StringName, payload: Variant) -> void:
+	if event_name != &"boss_kill_award" or typeof(payload) != TYPE_DICTIONARY:
+		return
+	var award: Dictionary = payload
+	var wave_idx: int = int(award.get("waveIdx", 0))
+	_push_killfeed_line("BOSS KILL AWARD // WAVE %02d" % wave_idx)
+
+func _push_killfeed_line(line: String) -> void:
+	_killfeed_lines[_killfeed_head] = line
+	_killfeed_head = (_killfeed_head + 1) % _killfeed_lines.size()
+	_killfeed_count = mini(_killfeed_count + 1, _killfeed_lines.size())
+	_render_killfeed()
+
+func _render_killfeed() -> void:
+	if _killfeed_label == null:
+		return
+	var text: String = ""
+	for offset: int in range(_killfeed_count):
+		var line_index: int = (_killfeed_head - 1 - offset + _killfeed_lines.size()) % _killfeed_lines.size()
+		if not text.is_empty():
+			text += "\n"
+		text += _killfeed_lines[line_index]
+	_killfeed_label.text = text
 
 func _show_feedback(message: String, color: Color) -> void:
 	if _talkback_label == null:

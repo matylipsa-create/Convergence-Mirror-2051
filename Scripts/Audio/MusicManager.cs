@@ -32,6 +32,7 @@ public partial class MusicManager : Node
     private AudioStreamPlayer? _percussionPlayer;
     private AudioStreamPlayer? _distortionPlayer;
     private MusicCueTranslator? _cueTranslator;
+    private ZoneBinder? _zoneBinder;
     private float _tension;
     private float _combatIntensity;
     private float _bossIntensity;
@@ -55,12 +56,15 @@ public partial class MusicManager : Node
         _intensityPlayer = GetNode<AudioStreamPlayer>("IntensityLayer");
         _percussionPlayer = GetNode<AudioStreamPlayer>("PercussionLayer");
         _distortionPlayer = GetNode<AudioStreamPlayer>("DistortionLayer");
+        ZoneBinder zoneBinder = GetNode<ZoneBinder>("ZoneBinder");
+        _zoneBinder = zoneBinder;
         AddToGroup("MusicManagers");
 
         ConfigurePlayer(_ambientPlayer, AmbientTrack);
         ConfigurePlayer(_intensityPlayer, IntensityTrack);
         ConfigurePlayer(_percussionPlayer, PercussionTrack);
         ConfigurePlayer(_distortionPlayer, DistortionTrack);
+        zoneBinder.ApplyZoneId(zoneBinder.DefaultZoneId);
 
         _cueTranslator = GetNode<MusicCueTranslator>("/root/Orchestrator/MusicCueTranslator");
         _cueTranslator.CueRaised += OnMusicCueRaised;
@@ -117,6 +121,13 @@ public partial class MusicManager : Node
     public void SetCombatIntensity(float value)
     {
         _combatIntensity = Mathf.Clamp(value, 0.0f, 1.0f);
+    }
+
+    public void SetZoneId(int zoneId)
+    {
+        ZoneBinder zoneBinder = _zoneBinder
+            ?? throw new InvalidOperationException("MusicManager zone binder is not initialized.");
+        zoneBinder.ApplyZoneId(zoneId);
     }
 
     public void SetBossIntensity(float value)

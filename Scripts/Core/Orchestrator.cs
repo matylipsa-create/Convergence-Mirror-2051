@@ -29,7 +29,18 @@ public partial class Orchestrator : Node
 	[Signal]
 	public delegate void PermanentBossRewardPublishedEventHandler(string payloadJson);
 
+	[Signal]
+	public delegate void PresentationStateWordChangedEventHandler(long stateWord);
+
+	[Signal]
+	public delegate void CombatDeathPublishedEventHandler(int actorId, int killerId, bool isLastHit, int waveIdx);
+
+	[Signal]
+	public delegate void BossKillAwardEventHandler(int actorId, int killerId, int waveIdx);
+
 	private static readonly StringName CrisisTensionParameter = new("crisis_tension");
+	private static readonly StringName ZoneChangedEvent = new("world.zone_changed");
+	private static readonly StringName BossKillAwardEvent = new("boss_kill_award");
 	private readonly List<ShaderMaterial> _tensionMaterials = new();
 	private float _crisisTension;
 	private int _points;
@@ -37,7 +48,9 @@ public partial class Orchestrator : Node
 	private SynerisDaemon? _daemon;
 	private SynerisDirector? _director;
 	private CampaignDirector? _campaign;
+	private CombatPresentationRelay? _combatPresentationRelay;
 	private bool _realtimeSignalsConnected;
+	private uint _stateWord;
 	public string LastMissionResultJson { get; private set; } = string.Empty;
 	public string LastPermanentBossRewardJson { get; private set; } = string.Empty;
 
@@ -50,6 +63,7 @@ public partial class Orchestrator : Node
 	public float CrisisTension => _crisisTension;
 	public int Points => _points;
 	public int Scrap => _scrap;
+	public uint StateWord => _stateWord;
 	public SynerisDirector? Director => _director;
 	public CampaignDirector? Campaign => _campaign;
 
@@ -58,11 +72,12 @@ public partial class Orchestrator : Node
 		_daemon = GetNodeOrNull<SynerisDaemon>("SynerisDaemon");
 		_director = GetNodeOrNull<SynerisDirector>("SynerisDirector");
 		_campaign = GetNodeOrNull<CampaignDirector>("CampaignDirector");
+		_combatPresentationRelay = GetNodeOrNull<CombatPresentationRelay>("CombatPresentationRelay");
 
-		if (_daemon is null || _director is null || _campaign is null)
+		if (_daemon is null || _director is null || _campaign is null || _combatPresentationRelay is null)
 		{
 			throw new InvalidOperationException(
-				"Orchestrator requires SynerisDaemon, SynerisDirector, and CampaignDirector child nodes.");
+				"Orchestrator requires SynerisDaemon, SynerisDirector, CampaignDirector, and CombatPresentationRelay child nodes.");
 		}
 
 		BindCampaignSystems(_campaign);
@@ -194,6 +209,82 @@ public partial class Orchestrator : Node
 		}
 
 		EmitSignal(SignalName.GameEventRaised, eventName, payload);
+	}
+
+	public static uint PackStateWord(ushort characterId, byte systemId, byte playerMeta) =>
+		((uint)characterId << 16) | ((uint)systemId << 8) | playerMeta;
+
+	public void SetPresentationStateWord(ushort characterId, byte systemId, byte playerMeta)
+	{
+		_stateWord = PackStateWord(characterId, systemId, playerMeta);
+	}
+
+	public bool EnqueueCombatDeath(
+		int actorId,
+		int killerId,
+		bool isLastHit,
+		int waveIdx,
+		bool isBoss = false)
+	{
+		if (actorId is < 0 or > ushort.MaxValue)
+			throw new ArgumentOutOfRangeException(nameof(actorId));
+		if (killerId is < 0 or > ushort.MaxValue)
+			throw new ArgumentOutOfRangeException(nameof(killerId));
+		if (waveIdx is < 0 or > byte.MaxValue)
+			throw new ArgumentOutOfRangeException(nameof(waveIdx));
+
+		CombatPresentationRelay relay = _combatPresentationRelay
+			?? throw new InvalidOperationException("Combat presentation relay is not initialized.");
+		return relay.TryEnqueueDeath(
+			(ushort)actorId,
+			(ushort)killerId,
+			isLastHit,
+			(byte)waveIdx,
+			isBoss);
+	}
+
+	public void PublishZoneChanged(int zoneId)
+	{
+		if (zoneId is < 0 or > 2)
+			throw new ArgumentOutOfRangeException(nameof(zoneId));
+
+		RaiseGameEvent(ZoneChangedEvent, Variant.From(zoneId));
+	}
+
+	internal void PublishPresentationStateWord(uint stateWord)
+	{
+		EmitSignal(SignalName.PresentationStateWordChanged, (long)stateWord);
+	}
+
+	internal void PublishCombatDeath(
+		ushort actorId,
+		ushort killerId,
+		bool isLastHit,
+		byte waveIdx)
+	{
+		EmitSignal(
+			SignalName.CombatDeathPublished,
+			(int)actorId,
+			(int)killerId,
+			isLastHit,
+			(int)waveIdx);
+	}
+
+	internal void PublishBossKillAward(ushort actorId, ushort killerId, byte waveIdx)
+	{
+		EmitSignal(
+			SignalName.BossKillAward,
+			(int)actorId,
+			(int)killerId,
+			(int)waveIdx);
+
+		Godot.Collections.Dictionary payload = new()
+		{
+			["actorId"] = (int)actorId,
+			["killerId"] = (int)killerId,
+			["waveIdx"] = (int)waveIdx
+		};
+		RaiseGameEvent(BossKillAwardEvent, payload);
 	}
 
 	public void PublishCombatPatternDecision(string decisionJson)

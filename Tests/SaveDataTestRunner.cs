@@ -865,6 +865,8 @@ public partial class SaveDataTestRunner : Node
 		{
 			binder.Free();
 		}
+
+		await Task.CompletedTask;
 	}
 
 	private async Task TestAlluvionSaveData()
@@ -908,6 +910,8 @@ public partial class SaveDataTestRunner : Node
 		Assert(SaveChecksum.Verify(checksummed), "Alluvion checksum did not verify.");
 		checksummed.Alluvion.Intensity = 0.3f;
 		Assert(!SaveChecksum.Verify(checksummed), "Changing Alluvion data did not invalidate its checksum.");
+
+		await Task.CompletedTask;
 	}
 
 	private static void Assert(bool condition, string message)

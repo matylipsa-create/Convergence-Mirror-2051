@@ -21,6 +21,7 @@ public sealed class WorldEventScheduler
 		long next = state.NextEventUnixSeconds > 0
 			? state.NextEventUnixSeconds
 			: utcUnixSeconds + IntervalSeconds;
+		state.NextEventUnixSeconds = next;
 
 		if (utcUnixSeconds >= next)
 		{

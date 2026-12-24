@@ -249,6 +249,7 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
     private PixelArtRenderer? _pixelArtRenderer;
     private int _originalMaxParticles;
     private bool _hasOriginalParticleLimit;
+    private bool _isShutdown;
     private PerformanceProfile _hardwareProfile = PerformanceProfile.Boost60;
     private long _reservedBossTextureBytes;
     private long _branchCA;
@@ -285,6 +286,7 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 
     public void InitializeSynapse()
     {
+        _isShutdown = false;
         ConfigureVisualStyle();
         _inkParticleSystem = GetNodeOrNull<InkParticleSystem>("/root/InkParticleSystem");
         HardwareCapabilityDetector? hardware = GetNodeOrNull<HardwareCapabilityDetector>(
@@ -585,9 +587,18 @@ public partial class ArtbinderSynapseAgent : Node, ISynapseAgent
 
     public void ShutdownSynapse()
     {
-        _player?.SetHorrorVisualJitter(0.0f);
+        if (_isShutdown)
+            return;
+
+        _isShutdown = true;
+        if (_player is not null && !_player.IsTeardownStarted)
+            _player.SetHorrorVisualJitter(0.0f);
         _player = null;
-        _hordeController?.SetPerformanceEnemyLimit(ArtbinderRules.NormalEnemyLimit);
+        if (_hordeController is not null &&
+            GodotObject.IsInstanceValid(_hordeController))
+        {
+            _hordeController.SetPerformanceEnemyLimit(ArtbinderRules.NormalEnemyLimit);
+        }
         _hordeController = null;
         RestoreInkParticleLimit();
         UnloadAllBossSprites();
