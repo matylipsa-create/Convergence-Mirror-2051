@@ -8,6 +8,37 @@ public readonly record struct WorldEventSnapshot(
 	string BossId,
 	long NextUnixSeconds);
 
+public static class BossCountdownSchedule
+{
+	public const long WarningSeconds = 5 * 60;
+	public const long WarningToleranceSeconds = 5;
+
+	public static long SecondsUntilNextCallback(long targetUnixSeconds, long utcUnixSeconds)
+	{
+		if (targetUnixSeconds <= 0)
+			throw new ArgumentOutOfRangeException(nameof(targetUnixSeconds));
+		if (utcUnixSeconds < 0)
+			throw new ArgumentOutOfRangeException(nameof(utcUnixSeconds));
+
+		long remaining = targetUnixSeconds - utcUnixSeconds;
+		return remaining > WarningSeconds
+			? remaining - WarningSeconds
+			: Math.Max(0L, remaining);
+	}
+
+	public static bool IsWarningDue(long targetUnixSeconds, long utcUnixSeconds)
+	{
+		if (targetUnixSeconds <= 0)
+			throw new ArgumentOutOfRangeException(nameof(targetUnixSeconds));
+		if (utcUnixSeconds < 0)
+			throw new ArgumentOutOfRangeException(nameof(utcUnixSeconds));
+
+		long remaining = targetUnixSeconds - utcUnixSeconds;
+		return remaining <= WarningSeconds &&
+			remaining >= WarningSeconds - WarningToleranceSeconds;
+	}
+}
+
 public sealed class WorldEventScheduler
 {
 	public const long IntervalSeconds = 4 * 60 * 60;

@@ -10,6 +10,7 @@ namespace Convergence.World;
 public partial class BreachEventManager : Node
 {
     private const string StatePath = "user://breach_event_state.txt";
+    private const string BossId = "elite_colossus";
 
     [Export(PropertyHint.Range, "1,1440,1")]
     public float EventIntervalMinutes { get; set; } = 30.0f;

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using ConquerOfDarkness;
+using Convergence.Combat;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Payloads;
 using Sinerys.Vision.Vehicles;
@@ -78,7 +79,9 @@ namespace Sinerys.Vision.Campaign
                 throw new InvalidDataException($"Boss roster '{bossRosterPath}' contains invalid JSON.", exception);
             }
 
-            if (roster.SchemaVersion != 1 || roster.BossTypes is null || roster.BossTypes.Count != 7)
+            if (roster.SchemaVersion != 1 ||
+                roster.BossTypes is null ||
+                roster.BossTypes.Count != EncounterProfiles.CampaignBossCount)
                 throw new InvalidDataException("Boss roster must use schema version 1 and contain seven bosses.");
 
             var campaign = new CampaignJSON
@@ -116,7 +119,7 @@ namespace Sinerys.Vision.Campaign
                     Description = boss.MechanicDescription,
                     Type = "Boss",
                     Difficulty = index + 1,
-                    WaveCount = 5,
+                    WaveCount = EncounterProfiles.CampaignWavesPerBoss,
                     EnemyTypes = boss.MinionTypes.ToList(),
                     BossId = boss.Id,
                     CampaignNode = nodeId.ToString(),

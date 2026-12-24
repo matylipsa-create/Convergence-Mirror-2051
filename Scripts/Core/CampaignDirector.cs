@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using ConquerOfDarkness.Campaign;
 using ConquerOfDarkness.Narrative;
 using ConquerOfDarkness.Social;
 using ConquerOfDarkness.World;
+using ConquerOfDarkness.Core;
+using Convergence.Systems;
 using Godot;
+using Sinerys.Core.Persistence;
 
 namespace ConquerOfDarkness;
 
@@ -35,8 +39,13 @@ public partial class CampaignDirector : Node
     private readonly List<string> _missionHistory = new();
     private readonly List<string> _availableRecruits = new(RecruitmentPool);
     private static CampaignDirector? _instance;
+    private const string WorldEventBossId = "world_boss:mirror_horde";
     private int _nextRecruitId = 1;
     private int _missionNumber;
+    private readonly WorldEventScheduler _worldEventScheduler = new();
+    private SaveManager? _saveManager;
+    private Timer? _worldBossScheduleTimer;
+    private long _announcedWorldBossTargetUnixSeconds;
 
     public static CampaignDirector? Instance => _instance;
 
@@ -116,16 +125,141 @@ public partial class CampaignDirector : Node
         }
 
         Orchestrator.Instance?.BindCampaignSystems(this);
+        _saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
+            ?? throw new InvalidOperationException("CampaignDirector requires the active SaveManager.");
+        _saveManager.GameLoaded += OnWorldEventSaveLoaded;
+        _worldBossScheduleTimer = new Timer
+        {
+            Name = "WorldBossScheduleTimer",
+            OneShot = true
+        };
+        _worldBossScheduleTimer.Timeout += OnWorldBossScheduleTimerTimeout;
+        AddChild(_worldBossScheduleTimer);
         EnsureStartingSquad();
         LoadCampaign();
+        ScheduleWorldBossTimer();
     }
 
     public override void _ExitTree()
     {
+        if (_saveManager is not null && GodotObject.IsInstanceValid(_saveManager))
+            _saveManager.GameLoaded -= OnWorldEventSaveLoaded;
+        if (_worldBossScheduleTimer is not null &&
+            GodotObject.IsInstanceValid(_worldBossScheduleTimer))
+        {
+            _worldBossScheduleTimer.Timeout -= OnWorldBossScheduleTimerTimeout;
+            _worldBossScheduleTimer.Stop();
+        }
         if (_instance == this)
         {
             _instance = null;
         }
+    }
+
+    public async Task<bool> CloseActiveWorldBoss()
+    {
+        SaveManager saveManager = _saveManager
+            ?? throw new InvalidOperationException("CampaignDirector has no active SaveManager.");
+        WorldEventSaveData state = saveManager.CurrentData.WorldEvent;
+        if (!state.WorldBossActive)
+            return false;
+
+        _worldEventScheduler.CloseActiveWorldBoss(state);
+        if (!await saveManager.SaveGameAsync())
+        {
+            GD.PushError("[CampaignDirector] Could not persist the closed world boss event.");
+            return false;
+        }
+
+        _announcedWorldBossTargetUnixSeconds = 0;
+        ScheduleWorldBossTimer();
+        return true;
+    }
+
+    private void OnWorldEventSaveLoaded(int slot)
+    {
+        if (slot == 1)
+            ScheduleWorldBossTimer();
+    }
+
+    private void ScheduleWorldBossTimer()
+    {
+        SaveManager saveManager = _saveManager
+            ?? throw new InvalidOperationException("CampaignDirector has no active SaveManager.");
+        Timer timer = _worldBossScheduleTimer
+            ?? throw new InvalidOperationException("World boss schedule timer is not initialized.");
+        timer.Stop();
+
+        long now = checked((long)Time.GetUnixTimeFromSystem());
+        WorldEventSaveData state = saveManager.CurrentData.WorldEvent;
+        WorldEventSnapshot snapshot = _worldEventScheduler.Evaluate(state, now);
+        if (snapshot.IsActive)
+        {
+            EventBus.Instance.EmitWorldEventChanged(snapshot);
+            return;
+        }
+
+        if (TryPublishWorldBossCountdown(state, now))
+        {
+            timer.Start(Math.Max(0.1, state.NextEventUnixSeconds - now));
+            return;
+        }
+
+        long delay = BossCountdownSchedule.SecondsUntilNextCallback(
+            state.NextEventUnixSeconds,
+            now);
+        if (delay > 0)
+            timer.Start(delay);
+    }
+
+    private async void OnWorldBossScheduleTimerTimeout()
+    {
+        SaveManager saveManager = _saveManager
+            ?? throw new InvalidOperationException("CampaignDirector has no active SaveManager.");
+        WorldEventSaveData state = saveManager.CurrentData.WorldEvent;
+        if (state.WorldBossActive)
+            return;
+
+        long now = checked((long)Time.GetUnixTimeFromSystem());
+        long target = state.NextEventUnixSeconds;
+        Timer timer = _worldBossScheduleTimer
+            ?? throw new InvalidOperationException("World boss schedule timer is not initialized.");
+        if (TryPublishWorldBossCountdown(state, now))
+        {
+            timer.Start(Math.Max(0.1, target - now));
+            return;
+        }
+
+        if (now < target)
+        {
+            timer.Start(target - now);
+            return;
+        }
+
+        WorldEventSnapshot snapshot = _worldEventScheduler.Evaluate(state, now);
+        if (!snapshot.IsActive)
+            throw new InvalidOperationException("World boss schedule reached its target without activating.");
+
+        EventBus.Instance.EmitWorldEventChanged(snapshot);
+        if (!await saveManager.SaveGameAsync())
+            GD.PushError("[CampaignDirector] Could not persist the activated world boss event.");
+        _announcedWorldBossTargetUnixSeconds = 0;
+    }
+
+    internal bool TryPublishWorldBossCountdown(WorldEventSaveData state, long utcUnixSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        long target = state.NextEventUnixSeconds;
+        if (!BossCountdownSchedule.IsWarningDue(target, utcUnixSeconds))
+            return false;
+
+        if (_announcedWorldBossTargetUnixSeconds != target)
+        {
+            _announcedWorldBossTargetUnixSeconds = target;
+            EventBus.Instance.EmitBossCountdownDue(WorldEventBossId, target);
+        }
+
+        return true;
     }
 
     public Godot.Collections.Array<Godot.Collections.Dictionary> GetSquadSnapshot()

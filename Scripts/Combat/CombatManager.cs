@@ -1,8 +1,14 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using ConquerOfDarkness;
+using ConquerOfDarkness.Core;
 using Convergence.Core;
+using Convergence.Binders;
+using Convergence.Combat;
+using Convergence.Modes.Horde;
 using Sinerys.Vision.Campaign;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.Core.Resilience;
@@ -35,6 +41,17 @@ namespace Sinerys.Vision.Combat
         private static CombatManager? _instance;
         private GlobalManager? _globalManager;
         private readonly ConquerOfDarkness.EnemyFactory _enemyFactory = new();
+        private readonly List<EnemyController> _activeEnemies = new();
+        private readonly Vector3[] _campaignSpawnOffsets =
+        {
+            new(12.0f, 0.0f, 0.0f),
+            new(-12.0f, 0.0f, 0.0f),
+            new(0.0f, 0.0f, 12.0f),
+            new(0.0f, 0.0f, -12.0f)
+        };
+        private CombatPatternBinder? _combatPatternBinder;
+        private CombatPatternDecision _combatPatternDecision;
+        private HordeLootAndScoringSystem? _lootAndScoringSystem;
         public static CombatManager Instance =>
             _instance is { } instance && GodotObject.IsInstanceValid(instance)
                 ? instance
@@ -71,23 +88,25 @@ namespace Sinerys.Vision.Combat
         public int TotalWaves { get; private set; } = 3;
         public int EnemiesRemaining { get; private set; } = 0;
         public int EnemiesKilledThisWave { get; private set; } = 0;
+        public EncounterProfile CurrentEncounterProfile { get; private set; }
 
         private List<WaveData> _waves = new();
         private float _waveTimer = 0f;
         private float _spawnTimer = 0f;
-        private List<EnemyEntity> _activeEnemies = new();
         private readonly CircuitBreaker _spawnCircuitBreaker = new("combat-enemy-spawn");
         private Action? _spawnPendingEnemyAction;
         private SceneTree? _bossPreloadTree;
+        private bool _campaignPreloadFrameSubscribed;
         private string _pendingEnemyType = string.Empty;
-        private string _campaignBossPreloadId = string.Empty;
-        private int _bossPreloadStage;
-        private bool _campaignBossPreloadPending;
+        private string[] _campaignPreloadIds = Array.Empty<string>();
+        private int _campaignPreloadIndex;
+        private bool _campaignPreloadPending;
         private bool _spawnCircuitOpenReported;
         private int _missionStartingScore;
         private bool _missionResultHandled;
         private string _currentWaveBossId = string.Empty;
         private bool _waveBossSpawned;
+        private int _nextCampaignSpawnOffset;
 
         public override void _EnterTree()
         {
@@ -109,6 +128,12 @@ namespace Sinerys.Vision.Combat
             _spawnPendingEnemyAction = SpawnPendingEnemy;
             _globalManager = GetNode<GlobalManager>("/root/GlobalManager");
             _globalManager.StateChanged += OnStateChanged;
+            _combatPatternBinder = AIOrchestrator.Instance?.CombatPatterns;
+            if (_combatPatternBinder is not null)
+            {
+                _combatPatternBinder.DecisionChanged += OnCombatPatternDecisionChanged;
+                _combatPatternDecision = _combatPatternBinder.CurrentDecision;
+            }
             if (_globalManager.CurrentState == GameState.Combat)
                 InitializeCombat(_globalManager.CurrentMissionIndex);
             GD.Print("[CombatManager] Ready — Serious Sam-style portal combat system.");
@@ -117,6 +142,9 @@ namespace Sinerys.Vision.Combat
         public override void _ExitTree()
         {
             StopCampaignBossPreload();
+            if (_combatPatternBinder is not null)
+                _combatPatternBinder.DecisionChanged -= OnCombatPatternDecisionChanged;
+            _combatPatternBinder = null;
             if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
                 _globalManager.StateChanged -= OnStateChanged;
             _enemyFactory.Dispose();
@@ -137,17 +165,26 @@ namespace Sinerys.Vision.Combat
             StopCampaignBossPreload();
             var mission = JSONSyncManager.Instance?.GetMission(missionIndex);
             if (mission == null) return;
-            if (!string.IsNullOrEmpty(mission.BossId) &&
-                mission.BossId.StartsWith("boss_", StringComparison.OrdinalIgnoreCase))
-                StartCampaignBossPreload(mission.BossId);
+            CurrentEncounterProfile = EncounterProfiles.CampaignMission(
+                mission.BossId,
+                mission.WaveCount);
+            StartCampaignEncounterPreload(mission);
 
             TotalWaves = mission.WaveCount;
             int difficulty = GlobalManager.Instance.CampaignDifficulty;
             CurrentWave = 0;
-            _activeEnemies.Clear();
+            ClearActiveEnemies();
             _waves.Clear();
+            _waveTimer = 0.0f;
+            _spawnTimer = 0.0f;
+            _nextCampaignSpawnOffset = 0;
+            EnemiesRemaining = 0;
+            EnemiesKilledThisWave = 0;
+            _currentWaveBossId = string.Empty;
+            _waveBossSpawned = false;
             _missionStartingScore = GlobalManager.Instance.PlayerScore;
             _missionResultHandled = false;
+            Orchestrator.Instance?.ClearEncounterLatches();
 
             for (int i = 0; i < TotalWaves; i++)
             {
@@ -157,9 +194,7 @@ namespace Sinerys.Vision.Combat
                     EnemyTypes = mission.EnemyTypes,
                     EnemyCount = (5 + i * 3) * difficulty,
                     SpawnInterval = Mathf.Max(0.2f, (1.5f - i * 0.2f) / Mathf.Sqrt(difficulty)),
-                    BossId = (i == TotalWaves - 1 && !string.IsNullOrEmpty(mission.BossId))
-                        ? mission.BossId
-                        : i % 3 == 2 ? "elite_enforcer" : ""
+                    BossId = EncounterProfiles.BossForWave(CurrentEncounterProfile, i + 1)
                 });
             }
 
@@ -167,14 +202,44 @@ namespace Sinerys.Vision.Combat
             GD.Print($"[CombatManager] Mission {missionIndex + 1} initialized — {TotalWaves} waves.");
         }
 
-        private void StartCampaignBossPreload(string bossId)
+        private void StartCampaignEncounterPreload(MissionData mission)
         {
-            _campaignBossPreloadId = bossId;
-            _campaignBossPreloadPending = true;
-            _bossPreloadStage = 0;
+            _enemyFactory.LoadCatalog();
+            HashSet<string> ids = new(StringComparer.Ordinal);
+            foreach (string enemyType in mission.EnemyTypes)
+            {
+                if (string.IsNullOrWhiteSpace(enemyType))
+                    throw new InvalidDataException("Campaign mission contains an empty enemy type.");
+                if (_enemyFactory.GetData(enemyType) is null)
+                    throw new InvalidDataException(
+                        $"Campaign enemy profile '{enemyType}' is missing from the shared catalog.");
+                ids.Add(enemyType);
+            }
+
+            if (!string.IsNullOrEmpty(CurrentEncounterProfile.SupportBossId) &&
+                CurrentEncounterProfile.BossInterval > 0 &&
+                TotalWaves >= CurrentEncounterProfile.BossInterval)
+            {
+                ids.Add(CurrentEncounterProfile.SupportBossId);
+            }
+            if (!string.IsNullOrEmpty(CurrentEncounterProfile.FixedBossId))
+            {
+                if (_enemyFactory.GetData(CurrentEncounterProfile.FixedBossId) is null)
+                    throw new InvalidDataException(
+                        $"Campaign boss profile '{CurrentEncounterProfile.FixedBossId}' is missing from the shared catalog.");
+                ids.Add(CurrentEncounterProfile.FixedBossId);
+            }
+
+            _campaignPreloadIds = ids.ToArray();
+            Array.Sort(_campaignPreloadIds, StringComparer.Ordinal);
+            _campaignPreloadIndex = 0;
+            _campaignPreloadPending = _campaignPreloadIds.Length > 0;
+            if (!_campaignPreloadPending)
+                return;
+
             SceneTree tree = GetTree();
             _bossPreloadTree = tree;
-            tree.ProcessFrame += AdvanceCampaignBossPreload;
+            ScheduleCampaignPreloadFrame(tree);
         }
 
         private void AdvanceCampaignBossPreload()
@@ -183,49 +248,58 @@ namespace Sinerys.Vision.Combat
             if (tree is null)
                 return;
 
-            tree.ProcessFrame -= AdvanceCampaignBossPreload;
+            UnscheduleCampaignPreloadFrame(tree);
             if (!IsInsideTree())
             {
                 StopCampaignBossPreload();
                 return;
             }
 
-            switch (_bossPreloadStage)
+            if (_campaignPreloadIndex < _campaignPreloadIds.Length)
             {
-                case 0:
-                    _enemyFactory.LoadEnemyCatalog();
-                    _bossPreloadStage = 1;
-                    break;
-                case 1:
-                    _enemyFactory.LoadBossCatalog();
-                    _bossPreloadStage = 2;
-                    break;
-                case 2:
-                    if (_enemyFactory.TryPreload(_campaignBossPreloadId))
-                    {
-                        _campaignBossPreloadPending = false;
-                        _bossPreloadTree = null;
-                        return;
-                    }
-                    break;
-                default:
-                    throw new InvalidOperationException(
-                        $"Unsupported campaign boss preload stage '{_bossPreloadStage}'.");
+                string enemyId = _campaignPreloadIds[_campaignPreloadIndex];
+                if (_enemyFactory.TryPreload(enemyId))
+                    _campaignPreloadIndex++;
+            }
+            else
+            {
+                _campaignPreloadPending = false;
+                _bossPreloadTree = null;
+                return;
             }
 
+            ScheduleCampaignPreloadFrame(tree);
+        }
+
+        private void ScheduleCampaignPreloadFrame(SceneTree tree)
+        {
+            if (_campaignPreloadFrameSubscribed)
+                throw new InvalidOperationException("Campaign preload callback is already scheduled.");
+
+            _campaignPreloadFrameSubscribed = true;
             tree.ProcessFrame += AdvanceCampaignBossPreload;
+        }
+
+        private void UnscheduleCampaignPreloadFrame(SceneTree tree)
+        {
+            if (!_campaignPreloadFrameSubscribed)
+                return;
+
+            _campaignPreloadFrameSubscribed = false;
+            tree.ProcessFrame -= AdvanceCampaignBossPreload;
         }
 
         private void StopCampaignBossPreload()
         {
-            if (_bossPreloadTree is not null)
+            if (_bossPreloadTree is not null && _campaignPreloadFrameSubscribed)
             {
                 _bossPreloadTree.ProcessFrame -= AdvanceCampaignBossPreload;
-                _bossPreloadTree = null;
+                _campaignPreloadFrameSubscribed = false;
             }
-            _campaignBossPreloadPending = false;
-            _campaignBossPreloadId = string.Empty;
-            _bossPreloadStage = 0;
+            _bossPreloadTree = null;
+            _campaignPreloadPending = false;
+            _campaignPreloadIds = Array.Empty<string>();
+            _campaignPreloadIndex = 0;
         }
 
         public void SetPhase(CombatPhase phase)
@@ -244,7 +318,7 @@ namespace Sinerys.Vision.Combat
             switch (CurrentPhase)
             {
                 case CombatPhase.PortalOpening:
-                    if (_campaignBossPreloadPending)
+                    if (_campaignPreloadPending)
                         break;
                     _waveTimer += (float)delta;
                     if (_waveTimer >= 2.0f)
@@ -268,7 +342,7 @@ namespace Sinerys.Vision.Combat
                     _spawnTimer += (float)delta;
                     if (CurrentWave - 1 < _waves.Count)
                     {
-                        var wave = _waves[CurrentWave - 1];
+                        WaveData wave = _waves[CurrentWave - 1];
                         if (_spawnTimer >= wave.SpawnInterval && EnemiesKilledThisWave + _activeEnemies.Count < wave.EnemyCount)
                         {
                             if (wave.EnemyTypes.Count == 0)
@@ -361,10 +435,21 @@ namespace Sinerys.Vision.Combat
 
         private void SpawnEnemy(string enemyType)
         {
-            if (enemyType.StartsWith("boss_", StringComparison.OrdinalIgnoreCase))
-                SpawnCampaignBoss(enemyType);
+            EnemyController enemy = _enemyFactory.Create(enemyType)
+                ?? throw new InvalidOperationException(
+                    $"Campaign enemy profile '{enemyType}' could not be instantiated.");
+            Node3D sceneRoot = GetTree().CurrentScene as Node3D
+                ?? throw new InvalidOperationException("Campaign combat requires a 3D mission scene.");
+            enemy.Destroyed += OnCampaignEnemyDestroyed;
+            sceneRoot.AddChild(enemy);
 
-            var enemy = new EnemyEntity(enemyType);
+            Vector3 origin = GetTree().GetFirstNodeInGroup("Player") is Node3D player
+                ? player.GlobalPosition
+                : Vector3.Zero;
+            Vector3 offset = _campaignSpawnOffsets[_nextCampaignSpawnOffset];
+            _nextCampaignSpawnOffset = (_nextCampaignSpawnOffset + 1) % _campaignSpawnOffsets.Length;
+            enemy.GlobalPosition = origin + offset;
+            enemy.ApplyCombatPatternDecision(_combatPatternDecision);
             _activeEnemies.Add(enemy);
             EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
             GD.Print($"[CombatManager] Spawned {enemyType} — active: {_activeEnemies.Count}");
@@ -372,33 +457,53 @@ namespace Sinerys.Vision.Combat
 
         private void SpawnPendingEnemy() => SpawnEnemy(_pendingEnemyType);
 
-        private void SpawnCampaignBoss(string bossId)
+        private void OnCampaignEnemyDestroyed()
         {
-            Node sceneRoot = GetTree().CurrentScene
-                ?? throw new InvalidOperationException("A campaign boss requires an active mission scene.");
-            ConquerOfDarkness.EnemyController boss = _enemyFactory.Create(bossId)
-                ?? throw new InvalidOperationException(
-                    $"Campaign boss profile '{bossId}' could not be instantiated.");
+            for (int index = _activeEnemies.Count - 1; index >= 0; index--)
+            {
+                EnemyController enemy = _activeEnemies[index];
+                if (!GodotObject.IsInstanceValid(enemy) || enemy.CurrentHealth > 0.0f)
+                    continue;
 
-            boss.Destroyed += () => KillEnemy(bossId);
-            sceneRoot.AddChild(boss);
-
-            Vector3 spawnPosition = new(0.0f, 0.0f, -12.0f);
-            if (GetTree().GetFirstNodeInGroup("Player") is Node3D player)
-                spawnPosition = player.GlobalPosition - player.GlobalBasis.Z * 12.0f;
-            boss.GlobalPosition = spawnPosition;
-            GD.Print($"[CombatManager] Instantiated campaign boss profile '{bossId}'.");
+                enemy.Destroyed -= OnCampaignEnemyDestroyed;
+                _activeEnemies.RemoveAt(index);
+                ProcessCampaignKill(enemy.GetEnemyId(), enemy.GlobalPosition, enemy.GetInstanceId());
+            }
         }
 
         public void KillEnemy(string enemyType)
         {
-            int index = _activeEnemies.FindIndex(e => e.EnemyType == enemyType);
-            if (index >= 0)
-                _activeEnemies.RemoveAt(index);
-            EnemiesKilledThisWave++;
-            EnemiesRemaining = GetCurrentWaveTarget() - EnemiesKilledThisWave;
+            ProcessCampaignKill(enemyType, Vector3.Zero, 0);
+        }
+
+        private void ProcessCampaignKill(string enemyType, Vector3 deathPosition, ulong actorInstanceId)
+        {
+            EnemiesKilledThisWave = Math.Min(GetCurrentWaveTarget(), EnemiesKilledThisWave + 1);
+            EnemiesRemaining = Math.Max(0, GetCurrentWaveTarget() - EnemiesKilledThisWave);
             EmitSignal(SignalName.EnemyKilled, enemyType);
-            GlobalManager.Instance.PlayerScore += 100;
+            HordeLootAndScoringSystem scoring = _lootAndScoringSystem
+                ?? throw new InvalidOperationException(
+                    "Campaign combat has no shared loot and scoring system bound.");
+            int previousScore = scoring.CurrentScore;
+            scoring.OnEnemyKilled(100, deathPosition);
+            GlobalManager.Instance.PlayerScore += scoring.CurrentScore - previousScore;
+
+            int killerId = GetTree().GetFirstNodeInGroup("Player") is Node player
+                ? (int)(player.GetInstanceId() & ushort.MaxValue)
+                : 0;
+            bool isBoss = string.Equals(enemyType, _currentWaveBossId, StringComparison.Ordinal);
+            Orchestrator orchestrator = Orchestrator.Instance
+                ?? throw new InvalidOperationException("Campaign combat requires the presentation orchestrator.");
+            if (!orchestrator.EnqueueCombatDeath(
+                    (int)(actorInstanceId & ushort.MaxValue),
+                    killerId,
+                    EnemiesRemaining == 0,
+                    Math.Clamp(CurrentWave, 0, byte.MaxValue),
+                    isBoss))
+            {
+                GD.PushError("[CombatManager] Combat presentation queue is full; kill feedback was dropped.");
+            }
+
             if (enemyType == _currentWaveBossId && !string.IsNullOrEmpty(_currentWaveBossId))
                 RecordLeaderReward(enemyType);
 
@@ -453,7 +558,7 @@ namespace Sinerys.Vision.Combat
                     GlobalManager.Instance.MissionCompleted(GlobalManager.Instance.CurrentMissionIndex);
                 else
                 {
-                    GlobalManager.Instance.SetMode(GameMode.FFTCampaign);
+                    GlobalManager.Instance.SetMode(Sinerys.Vision.Core.GameMode.FFTCampaign);
                     GlobalManager.Instance.SetState(GameState.CampaignMap);
                 }
                 SceneTransitionManager.Instance.TransitionToNpcDialogue();
@@ -463,13 +568,57 @@ namespace Sinerys.Vision.Combat
         private void CleanupCombat()
         {
             StopCampaignBossPreload();
-            _activeEnemies.Clear();
+            ClearActiveEnemies();
+            _lootAndScoringSystem = null;
             _waves.Clear();
             CurrentWave = 0;
             EnemiesRemaining = 0;
             EnemiesKilledThisWave = 0;
+            _currentWaveBossId = string.Empty;
+            _waveBossSpawned = false;
+            _waveTimer = 0.0f;
+            _spawnTimer = 0.0f;
+            Orchestrator.Instance?.ClearEncounterLatches();
             SetPhase(CombatPhase.WaitingForPortal);
             _missionResultHandled = false;
+        }
+
+        public void BindEncounterScoring(HordeLootAndScoringSystem scoring)
+        {
+            ArgumentNullException.ThrowIfNull(scoring);
+            if (!CurrentEncounterProfile.UsesSharedLootScoring)
+                throw new InvalidOperationException("The current encounter profile does not use shared scoring.");
+            if (_lootAndScoringSystem is not null && _lootAndScoringSystem != scoring)
+                throw new InvalidOperationException("A different scoring system is already bound to this encounter.");
+            _lootAndScoringSystem = scoring;
+        }
+
+        public void UnbindEncounterScoring(HordeLootAndScoringSystem scoring)
+        {
+            if (_lootAndScoringSystem == scoring)
+                _lootAndScoringSystem = null;
+        }
+
+        private void ClearActiveEnemies()
+        {
+            foreach (EnemyController enemy in _activeEnemies)
+            {
+                if (!GodotObject.IsInstanceValid(enemy))
+                    continue;
+                enemy.Destroyed -= OnCampaignEnemyDestroyed;
+                enemy.QueueFree();
+            }
+            _activeEnemies.Clear();
+        }
+
+        private void OnCombatPatternDecisionChanged(CombatPatternDecision decision)
+        {
+            _combatPatternDecision = decision;
+            foreach (EnemyController enemy in _activeEnemies)
+            {
+                if (GodotObject.IsInstanceValid(enemy))
+                    enemy.ApplyCombatPatternDecision(decision);
+            }
         }
     }
 }

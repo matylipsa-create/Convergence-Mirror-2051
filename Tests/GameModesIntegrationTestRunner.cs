@@ -1,7 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using ConquerOfDarkness.Core;
+using ConquerOfDarkness.Contracts;
 using Convergence.Binders;
+using Convergence.Combat;
+using Convergence.Systems;
 using Godot;
+using Sinerys.Core.Persistence;
 using Sinerys.Systems;
 using Sinerys.Vision.Modes.Horde;
 using Sinerys.Vision.Modes.PvPvE;
@@ -25,7 +30,11 @@ public partial class GameModesIntegrationTestRunner : Node
         bool hadSavedGame = Godot.FileAccess.FileExists(savePath);
         string savedGame = ReadUserFile(savePath, hadSavedGame);
 
-        RunTest("Horde manager forwards wave events", TestHordeEvents);
+        await RunTestAsync("Horde manager forwards wave events", TestHordeEvents);
+        RunTest("Campaign and Horde share encounter profiles", TestEncounterProfiles);
+        RunTest("Campaign and Horde share closed passage geometry", TestSharedPassageGeometry);
+        RunTest("Boss countdown timing resolves at T-minus five", TestBossCountdownSchedule);
+        RunTest("Encounter retry reset preserves persistent flags", TestEncounterRetryReset);
         RunTest("Environment rules resolve deterministic branches and bias", TestEnvironmentRules);
         RunTest("PvPvE manager forwards team and match events", TestPvPvEEvents);
         RunTest("PvPvE fall eliminates the practice player", TestPvPvEFallElimination);
@@ -38,7 +47,114 @@ public partial class GameModesIntegrationTestRunner : Node
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
-    private void TestHordeEvents()
+    private void TestEncounterProfiles()
+    {
+        EncounterProfile campaign = EncounterProfiles.CampaignMission("boss_fixed_1", 5);
+        EncounterProfile horde = EncounterProfiles.Horde;
+        Assert(campaign.StageCount == 7 &&
+               campaign.WaveCount == EncounterProfiles.CampaignWavesPerBoss &&
+               EncounterProfiles.BossForWave(campaign, campaign.WaveCount) == "boss_fixed_1" &&
+               EncounterProfiles.BossForWave(campaign, 3) == "elite_enforcer",
+            "Campaign profile must preserve the seven fixed bosses and its shared wave schedule.");
+        Assert(horde.WaveCount == 20 &&
+               EncounterProfiles.BossForWave(horde, 10) == "elite_enforcer" &&
+               EncounterProfiles.BossForWave(horde, 20) == "elite_colossus" &&
+               horde.UsesSharedAi &&
+               horde.UsesClosedCorridors &&
+               horde.UsesStructures &&
+               horde.UsesSharedLootScoring,
+            "Horde profile must retain shared combat systems and its 20-wave boss schedule.");
+    }
+
+    private void TestSharedPassageGeometry()
+    {
+        EncounterProfile campaign = EncounterProfiles.CampaignMission("boss_fixed_1", 5);
+        var geometry = new Node3D { Name = "CampMapGeometry" };
+        try
+        {
+            EncounterArenaBuilder.BuildClosedStructures(
+                geometry,
+                campaign,
+                new BoxMesh { Size = Vector3.One },
+                new StandardMaterial3D(),
+                new StandardMaterial3D());
+
+            StaticBody3D left = geometry.GetNode<StaticBody3D>(
+                "VIPRescueDefenseBuilding/VIPEastEntranceLeft");
+            StaticBody3D right = geometry.GetNode<StaticBody3D>(
+                "VIPRescueDefenseBuilding/VIPEastEntranceRight");
+            CollisionShape3D leftCollision = left.GetNode<CollisionShape3D>("CollisionShape3D");
+            BoxShape3D leftShape = leftCollision.Shape as BoxShape3D
+                ?? throw new InvalidOperationException("VIP passage wall has no box collision.");
+            float clearWidth = Mathf.Abs(left.Position.Z - right.Position.Z) - leftShape.Size.Z;
+            Assert(Mathf.IsEqualApprox(clearWidth, EncounterArenaBuilder.PassageClearWidth),
+                "The shared building entrance must preserve the 4.5m clear passage.");
+            Assert(geometry.GetNodeOrNull<StaticBody3D>("VIPPlazaCorridorNorth") is not null &&
+                   geometry.GetNodeOrNull<StaticBody3D>("ResourceSideCorridorEast") is not null,
+                "Shared campaign geometry must include the closed plaza and side corridors.");
+        }
+        finally
+        {
+            geometry.Free();
+        }
+    }
+
+    private void TestBossCountdownSchedule()
+    {
+        const long now = 1_700_000_000;
+        long target = now + WorldEventScheduler.IntervalSeconds;
+        Assert(
+            BossCountdownSchedule.SecondsUntilNextCallback(target, now) ==
+                WorldEventScheduler.IntervalSeconds - BossCountdownSchedule.WarningSeconds &&
+            BossCountdownSchedule.IsWarningDue(
+                target,
+                target - BossCountdownSchedule.WarningSeconds),
+            "World boss scheduler must signal the five-minute warning and schedule its target.");
+
+        CampaignDirector director = CampaignDirector.Instance
+            ?? throw new InvalidOperationException("CampaignDirector autoload is unavailable.");
+        var state = new WorldEventSaveData { NextEventUnixSeconds = target };
+        int emitted = 0;
+        void OnCountdown(string bossId, long targetUnixSeconds) => emitted++;
+        EventBus.Instance.OnBossCountdownDue += OnCountdown;
+        try
+        {
+            Assert(director.TryPublishWorldBossCountdown(state, target - 300) &&
+                   director.TryPublishWorldBossCountdown(state, target - 300) &&
+                   emitted == 1,
+                "Active campaign director must emit the countdown once per scheduled target.");
+        }
+        finally
+        {
+            EventBus.Instance.OnBossCountdownDue -= OnCountdown;
+        }
+    }
+
+    private void TestEncounterRetryReset()
+    {
+        Orchestrator orchestrator = Orchestrator.Instance
+            ?? throw new InvalidOperationException("Orchestrator autoload is unavailable.");
+        uint originalWord = orchestrator.StateWord;
+        try
+        {
+            orchestrator.SetPresentationFlag(BooleanAtlasMasks.HpCritLatch, enabled: true);
+            orchestrator.SetPresentationFlag(BooleanAtlasMasks.LastHitTrophy, enabled: true);
+            orchestrator.ClearEncounterLatches();
+            Assert((orchestrator.StateWord & BooleanAtlasMasks.EncounterLatchMask) == 0 &&
+                   (orchestrator.StateWord & BooleanAtlasMasks.PersistentMetaMask) ==
+                   BooleanAtlasMasks.PersistentMetaMask,
+                "Retry reset must clear encounter latches while retaining persistent meta flags.");
+        }
+        finally
+        {
+            orchestrator.SetPresentationStateWord(
+                (ushort)(originalWord >> BooleanAtlasMasks.CharacterIdShift),
+                (byte)(originalWord >> BooleanAtlasMasks.SystemIdShift),
+                (byte)originalWord);
+        }
+    }
+
+    private async Task TestHordeEvents()
     {
         Assert(HordeModeController.GetEnemyCountForWave(1) == 50 &&
                HordeModeController.GetEnemyCountForWave(5) == 50 &&
@@ -76,8 +192,11 @@ public partial class GameModesIntegrationTestRunner : Node
             horde = scene.Instantiate<HordeModeController>();
             AddChild(horde);
 
-            Assert(horde.TotalWaves == HordeModeController.VerticalSliceWaveCap,
-                "Horde vertical slice must be capped at four waves.");
+            for (int frame = 0; frame < 300 && horde.CurrentWave == 0; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            Assert(horde.TotalWaves == EncounterProfiles.HordeTotalWaves,
+                "Horde must use the shared 20-wave encounter profile.");
             TestHordePhysicalLayout(horde);
             int performanceLimit = horde.DynamicMaximumConcurrentEnemies;
             horde.SetDynamicSpawnMultiplier(1.5f);
@@ -546,6 +665,21 @@ public partial class GameModesIntegrationTestRunner : Node
         try
         {
             test();
+            GD.Print($"[PASS] {name}");
+        }
+        catch (Exception exception)
+        {
+            _failures++;
+            GD.PushError($"[FAIL] {name}: {exception}");
+        }
+    }
+
+    private async Task RunTestAsync(string name, Func<Task> test)
+    {
+        _tests++;
+        try
+        {
+            await test();
             GD.Print($"[PASS] {name}");
         }
         catch (Exception exception)

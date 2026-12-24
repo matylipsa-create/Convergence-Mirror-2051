@@ -29,6 +29,8 @@ public partial class EventBus : Node
     [Signal]
     public delegate void WorldEventChangedEventHandler(bool active, string bossId, int nextUnixSeconds);
     [Signal]
+    public delegate void BossCountdownDueEventHandler(string bossId, long targetUnixSeconds);
+    [Signal]
     public delegate void PlayerProfileChangedEventHandler(string profileJson);
     [Signal]
     public delegate void HordeWaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -57,6 +59,7 @@ public partial class EventBus : Node
     public event Action<int, string>? OnHordeBossSpawned;
     public event Action<string>? OnHordePermanentBossRewardGranted;
     public event Action<WorldEventSnapshot>? OnWorldEventChanged;
+    public event Action<string, long>? OnBossCountdownDue;
     public event Action<HordeWavePlan>? OnHordePlanChanged;
     public event Action<AegisTalkback>? OnAegisTalkback;
     public event Action<PlayerProfileSaveData>? OnPlayerProfileChanged;
@@ -156,6 +159,16 @@ public partial class EventBus : Node
             snapshot.IsActive,
             snapshot.BossId,
             snapshot.NextUnixSeconds > int.MaxValue ? int.MaxValue : (int)snapshot.NextUnixSeconds);
+    }
+
+    public void EmitBossCountdownDue(string bossId, long targetUnixSeconds)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(bossId);
+        if (targetUnixSeconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(targetUnixSeconds));
+
+        OnBossCountdownDue?.Invoke(bossId, targetUnixSeconds);
+        EmitSignal(SignalName.BossCountdownDue, bossId, targetUnixSeconds);
     }
 
     public void EmitHordePlanChanged(HordeWavePlan plan)

@@ -7,6 +7,7 @@ using ConquerOfDarkness;
 using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Data.DTOs;
 using Convergence.Binders;
+using Convergence.Combat;
 using Convergence.Core;
 using Convergence.Modes.Horde;
 using Convergence.Player;
@@ -22,17 +23,9 @@ namespace Sinerys.Vision.Modes.Horde;
 
 public partial class HordeModeController : Node3D
 {
-    // Scope alignment (4-wave slice vs 20-wave design):
-    //   VerticalSliceWaveCap (4) is the shipped session length for the
-    //   vertical slice; DefaultTotalWaves (20) is the full-design target
-    //   the wave table (GetEnemyCountForWave/GetDifficultyForWave) and the
-    //   Colossus final-wave identity are authored against. Raising
-    //   TotalWaves to 20 is a one-line change once the slice leaves
-    //   tuning, and every system below (extraction, risk +5, boss identity
-    //   at wave 20, environment blocks) already keys off these constants.
     public const int MaximumWave = 1000;
-    public const int VerticalSliceWaveCap = 4;
-    public const int DefaultTotalWaves = 20;
+    public const int VerticalSliceWaveCap = EncounterProfiles.HordeTotalWaves;
+    public const int DefaultTotalWaves = EncounterProfiles.HordeTotalWaves;
     public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 2;
     public const int RiskBonusWaves = 5;
@@ -60,13 +53,13 @@ public partial class HordeModeController : Node3D
     private const int PrewarmedBossEnemies = 4;
     private const float MaximumSpawnMultiplier = 2.5f;
     private const float LodRefreshInterval = 0.25f;
-    private const int LeaderWaveInterval = 10;
     private const int PermanentBossInterval = 100;
     private const string CampFloorTexturePath = "res://Assets/lightweight/texture_08_64x64.png";
     private const float CampFloorUvScale = 20.0f;
     private const float CampFloorGridStrength = 0.85f;
-    private const string BossEnemyId = "elite_enforcer";
-    private const string ColossusEnemyId = "elite_colossus";
+    private const int LeaderWaveInterval = EncounterProfiles.HordeBossInterval;
+    private const string BossEnemyId = EncounterProfiles.HordeSupportBossId;
+    private const string ColossusEnemyId = EncounterProfiles.HordeFinalBossId;
     private static readonly StringName SpawnWithinBudgetDeferredMethod =
         new(nameof(SpawnWithinBudgetDeferred));
 
@@ -121,6 +114,7 @@ public partial class HordeModeController : Node3D
     private string[] _catalogEnemyIds = Array.Empty<string>();
     private Node3D? _enemiesRoot;
     private Node3D? _player;
+    private Action? _scheduledEnemyPrewarmCallback;
     private MeshInstance3D? _campFloorVisualSource;
     private StandardMaterial3D? _campFloorMaterial;
     private PlayerCenteredTerrainVisual? _campTerrainVisual;
@@ -204,7 +198,7 @@ public partial class HordeModeController : Node3D
     [Signal]
     public delegate void PermanentBossRewardGrantedEventHandler(string payloadJson);
 
-    [Export(PropertyHint.Range, "4,4,1")]
+    [Export(PropertyHint.Range, "20,20,1")]
     public int TotalWaves { get; set; } = VerticalSliceWaveCap;
 
     public int CurrentWave { get; private set; }
@@ -264,7 +258,7 @@ public partial class HordeModeController : Node3D
     {
         if (TotalWaves != VerticalSliceWaveCap)
             throw new InvalidOperationException(
-                $"{nameof(TotalWaves)} is fixed at {VerticalSliceWaveCap} for the vertical slice.");
+                $"{nameof(TotalWaves)} must match the shared Horde encounter profile ({VerticalSliceWaveCap}).");
 
         _combatPatternBinder = AIOrchestrator.Instance?.CombatPatterns;
         AIOrchestrator.Instance?.Artbinder?.BindHordeController(this);
@@ -593,22 +587,21 @@ public partial class HordeModeController : Node3D
         PersistProgress();
         EmitSignal(SignalName.WaveStarted, CurrentWave, _waveEnemyCount, Difficulty);
         EventBus.Instance.EmitHordeWaveStarted(CurrentWave, _waveEnemyCount, Difficulty);
+        string scheduledBossId = GetScheduledBossId(CurrentWave);
+        bool isBossWave = !string.IsNullOrEmpty(scheduledBossId);
         EventBus.Instance.EmitHordePlanChanged(new HordeWavePlan(
             CurrentWave,
             _waveEnemyCount,
             CurrentSliceBiomeId,
-            IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves,
+            isBossWave,
             _campaignDirector.GetSendaIndex(CurrentWave)));
 
-        if (IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves)
+        if (isBossWave)
         {
-            string bossId = CurrentWave == DefaultTotalWaves ? ColossusEnemyId : BossEnemyId;
-            EmitSignal(SignalName.BossSpawned, CurrentWave, bossId);
-            EventBus.Instance.EmitHordeBossSpawned(CurrentWave, bossId);
+            EmitSignal(SignalName.BossSpawned, CurrentWave, scheduledBossId);
+            EventBus.Instance.EmitHordeBossSpawned(CurrentWave, scheduledBossId);
         }
-        string introThreatId = IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves
-            ? CurrentWave == DefaultTotalWaves ? ColossusEnemyId : BossEnemyId
-            : "horde";
+        string introThreatId = isBossWave ? scheduledBossId : "horde";
         _stageIntroCard?.TryPlay(
             CurrentSliceBiomeId,
             introThreatId,
@@ -662,6 +655,8 @@ public partial class HordeModeController : Node3D
     {
         _awaitingExtractionChoice = false;
         _runEnded = true;
+        Orchestrator.Instance?.ClearEncounterLatches();
+        GlobalManager.Instance.OpenSSAlluvion();
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
         UpdateHordeHud();
         SceneTransitionManager.Instance.TransitionToSSAlluvion();
@@ -815,10 +810,7 @@ public partial class HordeModeController : Node3D
         _completionSavePending = false;
         _awaitingExtractionChoice = false;
         _riskRunActive = false;
-        _runEnded = true;
-        AIOrchestrator.Instance?.StateMachine?.StartExtraction();
-        UpdateHordeHud();
-        SceneTransitionManager.Instance.TransitionToSSAlluvion();
+        ReturnToSSAlluvion();
     }
 
     public bool DeployDefense(string defenseType, Vector3 position)
@@ -932,8 +924,12 @@ public partial class HordeModeController : Node3D
             perimeterMaterial,
             sharedBoxMesh);
 
-        BuildVipRescueBuilding(geometry, sharedBoxMesh, rescueMaterial);
-        BuildResourceRiskBuilding(geometry, sharedBoxMesh, resourceMaterial);
+        EncounterArenaBuilder.BuildClosedStructures(
+            geometry,
+            EncounterProfiles.Horde,
+            sharedBoxMesh,
+            rescueMaterial,
+            resourceMaterial);
 
         // HordeCamp ships with no DirectionalLight3D and an empty (default
         // black) WorldEnvironment, so the shaded floor rendered pitch black.
@@ -1564,8 +1560,12 @@ public partial class HordeModeController : Node3D
                 if (!GodotObject.IsInstanceValid(enemy) || enemy.CurrentHealth > 0.0f)
                     continue;
 
-                bool leaderDefeated = enemy.GetEnemyId() == BossEnemyId ||
-                    (enemy.GetEnemyId() == ColossusEnemyId && CurrentWave == DefaultTotalWaves);
+                string scheduledBossId = GetScheduledBossId(CurrentWave);
+                bool leaderDefeated = !string.IsNullOrEmpty(scheduledBossId) &&
+                    enemy.GetEnemyId() == scheduledBossId;
+                bool isLastHit = _pendingEnemies == 0 &&
+                    _activeEnemies.Count == 1 &&
+                    _performanceHeldEnemies.Count == 0;
                 _lastKill = enemy.GetEnemyId();
                 Vector3 deathPosition = enemy.GlobalPosition;
                 enemy.Destroyed -= OnEnemyDestroyed;
@@ -1577,6 +1577,20 @@ public partial class HordeModeController : Node3D
                 (_lootAndScoring
                     ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
                     .OnEnemyKilled(100, deathPosition);
+                Orchestrator orchestrator = Orchestrator.Instance
+                    ?? throw new InvalidOperationException("Horde combat requires the presentation orchestrator.");
+                int killerId = _player is PlayerController player
+                    ? (int)(player.GetInstanceId() & ushort.MaxValue)
+                    : 0;
+                if (!orchestrator.EnqueueCombatDeath(
+                        (int)(enemy.GetInstanceId() & ushort.MaxValue),
+                        killerId,
+                        isLastHit,
+                        Math.Clamp(CurrentWave, 0, byte.MaxValue),
+                        leaderDefeated))
+                {
+                    GD.PushError("[HordeMode] Combat presentation queue is full; kill feedback was dropped.");
+                }
                 _pendingScrapMaterial++;
                 await BountyManager.Instance.RecordKillAsync();
                 if (_pendingScrapMaterial >= 10 &&
@@ -1739,9 +1753,8 @@ public partial class HordeModeController : Node3D
                 // Doubled reward is banked; extraction is the only sane
                 // exit left (a second risk run is never offered).
                 _riskRunActive = false;
-                _runEnded = true;
-                AIOrchestrator.Instance?.StateMachine?.StartExtraction();
-                SceneTransitionManager.Instance.TransitionToSSAlluvion();
+                ReturnToSSAlluvion();
+                return;
             }
             else
             {
@@ -1838,13 +1851,18 @@ public partial class HordeModeController : Node3D
 
     private string GetEnemyIdForSpawn(int spawnIndex)
     {
-        if (CurrentWave == DefaultTotalWaves &&
+        string scheduledBossId = GetScheduledBossId(CurrentWave);
+        if (scheduledBossId == ColossusEnemyId &&
             spawnIndex >= GetConfiguredBaseEnemyCount(CurrentWave))
-            return ColossusEnemyId;
-        if (CurrentWave != DefaultTotalWaves &&
-            (IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves) &&
+        {
+            return scheduledBossId;
+        }
+        if (!string.IsNullOrEmpty(scheduledBossId) &&
+            scheduledBossId != ColossusEnemyId &&
             spawnIndex == 0)
-            return BossEnemyId;
+        {
+            return scheduledBossId;
+        }
         int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
         int eliteCount = GetConfiguredEliteCount(CurrentWave);
         if (spawnIndex >= baseCount && spawnIndex < baseCount + eliteCount)
@@ -2155,7 +2173,7 @@ public partial class HordeModeController : Node3D
         if (!_campFloorTextureLoadRequested)
             GD.PushWarning($"[HordeMode] Could not start floor texture load (error: {textureRequest}); using flat albedo.");
 
-        tree.ProcessFrame += LoadBreachDirectorRulesAfterTransitionFrame;
+        ScheduleEnemyPrewarmCallback(LoadBreachDirectorRulesAfterTransitionFrame);
     }
 
     private void LoadBreachDirectorRulesAfterTransitionFrame()
@@ -2164,7 +2182,7 @@ public partial class HordeModeController : Node3D
         if (tree is null)
             return;
 
-        tree.ProcessFrame -= LoadBreachDirectorRulesAfterTransitionFrame;
+        UnscheduleEnemyPrewarmCallback(LoadBreachDirectorRulesAfterTransitionFrame);
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2181,7 +2199,7 @@ public partial class HordeModeController : Node3D
         _breachDirector.DistortionTriggered -= OnBreachDistortionTriggered;
         _breachDirector.DistortionTriggered += OnBreachDistortionTriggered;
         AddChild(_breachDirector);
-        tree.ProcessFrame += LoadEnemyCatalogAfterTransitionFrame;
+        ScheduleEnemyPrewarmCallback(LoadEnemyCatalogAfterTransitionFrame);
     }
 
     private void LoadEnemyCatalogAfterTransitionFrame()
@@ -2190,7 +2208,7 @@ public partial class HordeModeController : Node3D
         if (tree is null)
             return;
 
-        tree.ProcessFrame -= LoadEnemyCatalogAfterTransitionFrame;
+        UnscheduleEnemyPrewarmCallback(LoadEnemyCatalogAfterTransitionFrame);
         if (!IsInsideTree())
         {
             _enemyPrewarmTree = null;
@@ -2200,7 +2218,7 @@ public partial class HordeModeController : Node3D
         EnemyFactory factory = _enemyFactory
             ?? throw new InvalidOperationException("Enemy factory is not initialized.");
         factory.LoadEnemyCatalog();
-        tree.ProcessFrame += LoadBossCatalogAfterTransitionFrame;
+        ScheduleEnemyPrewarmCallback(LoadBossCatalogAfterTransitionFrame);
     }
 
     private void LoadBossCatalogAfterTransitionFrame()
@@ -2209,7 +2227,7 @@ public partial class HordeModeController : Node3D
         if (tree is null)
             return;
 
-        tree.ProcessFrame -= LoadBossCatalogAfterTransitionFrame;
+        UnscheduleEnemyPrewarmCallback(LoadBossCatalogAfterTransitionFrame);
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2220,7 +2238,7 @@ public partial class HordeModeController : Node3D
             ?? throw new InvalidOperationException("Enemy factory is not initialized."))
             .LoadBossCatalog();
         ValidateEnemyProfiles();
-        tree.ProcessFrame += PollHordeResources;
+        ScheduleEnemyPrewarmCallback(PollHordeResources);
     }
 
     private void PollHordeResources()
@@ -2228,6 +2246,7 @@ public partial class HordeModeController : Node3D
         SceneTree? tree = _enemyPrewarmTree;
         if (tree is null)
             return;
+        UnscheduleEnemyPrewarmCallback(PollHordeResources);
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2240,7 +2259,7 @@ public partial class HordeModeController : Node3D
                 ResourceLoader.LoadThreadedGetStatus("res://Scenes/Player/Player.tscn");
             if (playerStatus == ResourceLoader.ThreadLoadStatus.InProgress)
             {
-                tree.ProcessFrame += PollHordeResources;
+                ScheduleEnemyPrewarmCallback(PollHordeResources);
                 return;
             }
             if (playerStatus != ResourceLoader.ThreadLoadStatus.Loaded ||
@@ -2258,7 +2277,7 @@ public partial class HordeModeController : Node3D
                 ResourceLoader.LoadThreadedGetStatus(CampFloorTexturePath);
             if (textureStatus == ResourceLoader.ThreadLoadStatus.InProgress)
             {
-                tree.ProcessFrame += PollHordeResources;
+                ScheduleEnemyPrewarmCallback(PollHordeResources);
                 return;
             }
             if (textureStatus == ResourceLoader.ThreadLoadStatus.Loaded)
@@ -2292,7 +2311,7 @@ public partial class HordeModeController : Node3D
             _campFloorVisualSource
                 ?? throw new InvalidOperationException("Horde camp floor visual was not initialized."));
         InitializeEnvironmentBinder();
-        tree.ProcessFrame += PreloadNextEnemyScene;
+        ScheduleEnemyPrewarmCallback(PreloadNextEnemyScene);
     }
 
     private void PreloadNextEnemyScene()
@@ -2300,7 +2319,7 @@ public partial class HordeModeController : Node3D
         SceneTree? tree = _enemyPrewarmTree;
         if (tree is null)
             return;
-        tree.ProcessFrame -= PreloadNextEnemyScene;
+        UnscheduleEnemyPrewarmCallback(PreloadNextEnemyScene);
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2309,7 +2328,7 @@ public partial class HordeModeController : Node3D
 
         if (_enemyScenePreloadIndex >= HordeEnemySceneIds.Length)
         {
-            tree.ProcessFrame += PrewarmNextEnemy;
+            ScheduleEnemyPrewarmCallback(PrewarmNextEnemy);
             return;
         }
 
@@ -2318,7 +2337,7 @@ public partial class HordeModeController : Node3D
         if (factory.TryPreload(HordeEnemySceneIds[_enemyScenePreloadIndex]))
             _enemyScenePreloadIndex++;
 
-        tree.ProcessFrame += PreloadNextEnemyScene;
+        ScheduleEnemyPrewarmCallback(PreloadNextEnemyScene);
     }
 
     private void PrewarmNextEnemy()
@@ -2326,6 +2345,7 @@ public partial class HordeModeController : Node3D
         SceneTree? tree = _enemyPrewarmTree;
         if (tree is null)
             return;
+        UnscheduleEnemyPrewarmCallback(PrewarmNextEnemy);
         if (!IsInsideTree())
         {
             StopStaggeredEnemyPoolPrewarm();
@@ -2336,8 +2356,7 @@ public partial class HordeModeController : Node3D
         int totalPrewarmCount = hordePrewarmCount + PrewarmedBossEnemies;
         if (_enemyPrewarmIndex >= totalPrewarmCount)
         {
-            tree.ProcessFrame -= PrewarmNextEnemy;
-            tree.ProcessFrame += StartWaveAfterEnemyPrewarm;
+            ScheduleEnemyPrewarmCallback(StartWaveAfterEnemyPrewarm);
             return;
         }
 
@@ -2348,17 +2367,19 @@ public partial class HordeModeController : Node3D
         _enemyPrewarmIndex++;
         if (_enemyPrewarmIndex == totalPrewarmCount)
         {
-            tree.ProcessFrame -= PrewarmNextEnemy;
-            tree.ProcessFrame += StartWaveAfterEnemyPrewarm;
+            ScheduleEnemyPrewarmCallback(StartWaveAfterEnemyPrewarm);
         }
+        else
+            ScheduleEnemyPrewarmCallback(PrewarmNextEnemy);
     }
 
     private void StartWaveAfterEnemyPrewarm()
     {
         SceneTree? tree = _enemyPrewarmTree;
         if (tree is not null)
+            UnscheduleEnemyPrewarmCallback(StartWaveAfterEnemyPrewarm);
+        if (tree is not null)
         {
-            tree.ProcessFrame -= StartWaveAfterEnemyPrewarm;
             _enemyPrewarmTree = null;
         }
 
@@ -2371,14 +2392,34 @@ public partial class HordeModeController : Node3D
         if (_enemyPrewarmTree is null)
             return;
 
-        _enemyPrewarmTree.ProcessFrame -= LoadEnemyCatalogAfterTransitionFrame;
-        _enemyPrewarmTree.ProcessFrame -= LoadBreachDirectorRulesAfterTransitionFrame;
-        _enemyPrewarmTree.ProcessFrame -= LoadBossCatalogAfterTransitionFrame;
-        _enemyPrewarmTree.ProcessFrame -= PollHordeResources;
-        _enemyPrewarmTree.ProcessFrame -= PreloadNextEnemyScene;
-        _enemyPrewarmTree.ProcessFrame -= PrewarmNextEnemy;
-        _enemyPrewarmTree.ProcessFrame -= StartWaveAfterEnemyPrewarm;
+        if (_scheduledEnemyPrewarmCallback is { } callback)
+        {
+            _enemyPrewarmTree.ProcessFrame -= callback;
+            _scheduledEnemyPrewarmCallback = null;
+        }
         _enemyPrewarmTree = null;
+    }
+
+    private void ScheduleEnemyPrewarmCallback(Action callback)
+    {
+        SceneTree tree = _enemyPrewarmTree
+            ?? throw new InvalidOperationException("Enemy prewarm has no active SceneTree.");
+        if (_scheduledEnemyPrewarmCallback is not null)
+            throw new InvalidOperationException("An enemy prewarm callback is already scheduled.");
+
+        _scheduledEnemyPrewarmCallback = callback;
+        tree.ProcessFrame += callback;
+    }
+
+    private void UnscheduleEnemyPrewarmCallback(Action callback)
+    {
+        if (_scheduledEnemyPrewarmCallback != callback)
+            return;
+
+        SceneTree? tree = _enemyPrewarmTree;
+        _scheduledEnemyPrewarmCallback = null;
+        if (tree is not null)
+            tree.ProcessFrame -= callback;
     }
 
     private EnemyController AcquireEnemy(string enemyId)
@@ -2482,8 +2523,13 @@ public partial class HordeModeController : Node3D
         return PermanentUpgradeIds[upgradeIndex];
     }
 
-    private static bool IsLeaderWave(int wave) =>
-        wave > 0 && wave % LeaderWaveInterval == 0;
+    private static string GetScheduledBossId(int wave)
+    {
+        EncounterProfile profile = EncounterProfiles.Horde;
+        return wave < 1 || wave > profile.WaveCount
+            ? string.Empty
+            : EncounterProfiles.BossForWave(profile, wave);
+    }
 
     private void BuildHordeHud()
     {

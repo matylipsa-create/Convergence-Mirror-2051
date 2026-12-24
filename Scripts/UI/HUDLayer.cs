@@ -1,5 +1,6 @@
 using System;
 using ConquerOfDarkness.Contracts;
+using ConquerOfDarkness.Core;
 using Convergence.Modes.Horde;
 using Godot;
 
@@ -77,19 +78,28 @@ public partial class HUDLayer : CanvasLayer
     private ProgressBar? _aegisSyncProgress;
     private ProgressBar? _comboWindowProgress;
     private Orchestrator? _orchestrator;
+    private EventBus? _eventBus;
     private ShelterManagementPanel? _shelterPanel;
     private HordeLootAndScoringSystem? _hudScoringSystem;
     private bool _restoreCapturedMouse;
     private PlayerController? _hudPlayer;
+    private CombatFeedbackController? _hudCombatFeedback;
     private SceneTree? _sceneTree;
+    private readonly LayeredRigPiece?[] _layeredRigPieces = new LayeredRigPiece?[3];
     private byte _lastBooleanIndicators;
     private bool _hasBooleanIndicators;
     private bool _aegisWasPerfectWindow;
     private bool _debugTelemetryEnabled;
     private bool _eventBannerHighPriority;
+    private bool _rigParryActive;
+    private bool _rigHitstopActive;
+    private bool _rigIsFase2;
+    private string _lastBossCountdownId = string.Empty;
+    private long _lastBossCountdownTargetUnixSeconds;
     private float _eventBannerRemaining;
     private float _comboWindowRemaining;
     private Timer? _debugTelemetryTimer;
+    private Timer? _rigReactionTimer;
 
     public override void _Ready()
     {
@@ -208,6 +218,8 @@ public partial class HUDLayer : CanvasLayer
         };
         statusPanel.AddChild(_aegisSyncProgress);
 
+        _eventBus = EventBus.Instance;
+        _eventBus.OnBossCountdownDue += OnBossCountdownDue;
         BuildPresentationChannels();
         _shelterPanel.Closed += OnShelterClosed;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
@@ -230,7 +242,7 @@ public partial class HUDLayer : CanvasLayer
         OnPointsChanged(_orchestrator.Points, _orchestrator.Scrap);
         OnPresentationStateWordChanged(_orchestrator.StateWord);
         if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
-            BindPlayer(player);
+            Callable.From(() => BindPlayer(player)).CallDeferred();
         if (GetTree().GetFirstNodeInGroup(HordeLootAndScoringSystem.HordeGroupName)
             is HordeLootAndScoringSystem scoringSystem)
         {
@@ -274,6 +286,16 @@ public partial class HUDLayer : CanvasLayer
             _mantisButton.Pressed -= ToggleMantisVision;
         }
 
+        if (_eventBus is not null && GodotObject.IsInstanceValid(_eventBus))
+            _eventBus.OnBossCountdownDue -= OnBossCountdownDue;
+
+        if (_rigReactionTimer is not null &&
+            GodotObject.IsInstanceValid(_rigReactionTimer))
+        {
+            _rigReactionTimer.Timeout -= OnRigReactionTimeout;
+            _rigReactionTimer.Stop();
+        }
+
         if (_shelterPanel is not null && GodotObject.IsInstanceValid(_shelterPanel))
         {
             _shelterPanel.Closed -= OnShelterClosed;
@@ -284,6 +306,12 @@ public partial class HUDLayer : CanvasLayer
             _hudPlayer.DamageTaken -= OnPlayerDamageTaken;
             _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
             _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
+            _hudPlayer.ParrySucceeded -= OnPlayerParrySucceeded;
+        }
+        if (_hudCombatFeedback is not null &&
+            GodotObject.IsInstanceValid(_hudCombatFeedback))
+        {
+            _hudCombatFeedback.MicroHitstopRequested -= OnMicroHitstopRequested;
         }
         if (_hudScoringSystem is not null &&
             GodotObject.IsInstanceValid(_hudScoringSystem))
@@ -332,9 +360,19 @@ public partial class HUDLayer : CanvasLayer
             _hudPlayer.DamageTaken -= OnPlayerDamageTaken;
             _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
             _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
+            _hudPlayer.ParrySucceeded -= OnPlayerParrySucceeded;
+        }
+        if (_hudCombatFeedback is not null &&
+            GodotObject.IsInstanceValid(_hudCombatFeedback))
+        {
+            _hudCombatFeedback.MicroHitstopRequested -= OnMicroHitstopRequested;
         }
 
         _hudPlayer = player;
+        _hudCombatFeedback = player.GetNodeOrNull<CombatFeedbackController>(
+            "CombatFeedbackController")
+            ?? throw new InvalidOperationException(
+                "PlayerController must provide its CombatFeedbackController before HUD binding.");
         SetConsumables(
             player.CurrentMedkits,
             player.CurrentArmorPatches,
@@ -349,6 +387,8 @@ public partial class HUDLayer : CanvasLayer
         player.DamageTaken += OnPlayerDamageTaken;
         player.AegisSlotChanged += OnAegisSlotChanged;
         player.AegisSyncWindowChanged += OnAegisSyncWindowChanged;
+        player.ParrySucceeded += OnPlayerParrySucceeded;
+        _hudCombatFeedback.MicroHitstopRequested += OnMicroHitstopRequested;
         player.PublishAegisHudState();
     }
 
@@ -566,6 +606,7 @@ public partial class HUDLayer : CanvasLayer
         _lastHitTrophyIndicatorLabel.Visible = lastHitTrophy;
 
         bool isFase2 = (flags & BooleanAtlasMasks.IsFase2) != 0;
+        _rigIsFase2 = isFase2;
         _flowIndicator!.Color = isFase2
             ? new Color(0.76f, 0.96f, 1.0f)
             : surge
@@ -574,11 +615,59 @@ public partial class HUDLayer : CanvasLayer
         _flowChannelLabel!.Text = isFase2
             ? "FLOW // OVERDRIVE"
             : surge ? "FLOW // SURGE" : "FLOW // STANDBY";
+        ApplyLayeredRigReaction(Vector2.Zero);
 
         if (lastHitTrophy &&
             (previousFlags & BooleanAtlasMasks.LastHitTrophy) == 0)
         {
             ShowEventBanner("LAST HIT", highPriority: true);
+        }
+    }
+
+    private void OnBossCountdownDue(string bossId, long targetUnixSeconds)
+    {
+        if (bossId == _lastBossCountdownId &&
+            targetUnixSeconds == _lastBossCountdownTargetUnixSeconds)
+        {
+            return;
+        }
+
+        _lastBossCountdownId = bossId;
+        _lastBossCountdownTargetUnixSeconds = targetUnixSeconds;
+        ShowEventBanner("BOSS EN 5 MIN", highPriority: true, durationSeconds: 4.0f);
+    }
+
+    private void OnPlayerParrySucceeded()
+    {
+        _rigParryActive = true;
+        _rigReactionTimer?.Start(0.18);
+        ApplyLayeredRigReaction(new Vector2(0.0f, -2.5f));
+    }
+
+    private void OnMicroHitstopRequested(float durationSeconds)
+    {
+        _rigHitstopActive = true;
+        _rigReactionTimer?.Start(Mathf.Clamp(durationSeconds + 0.06f, 0.07f, 0.14f));
+        float impulse = Mathf.Clamp(durationSeconds * 40.0f, 1.0f, 3.2f);
+        ApplyLayeredRigReaction(new Vector2(-impulse, 0.0f));
+    }
+
+    private void OnRigReactionTimeout()
+    {
+        _rigParryActive = false;
+        _rigHitstopActive = false;
+        ApplyLayeredRigReaction(Vector2.Zero);
+    }
+
+    private void ApplyLayeredRigReaction(Vector2 impulse)
+    {
+        for (int index = 0; index < _layeredRigPieces.Length; index++)
+        {
+            _layeredRigPieces[index]?.SetCombatReaction(
+                _rigParryActive,
+                _rigHitstopActive,
+                _rigIsFase2,
+                impulse);
         }
     }
 
@@ -653,6 +742,11 @@ public partial class HUDLayer : CanvasLayer
 
     private void BuildPresentationChannels()
     {
+        Texture2D rigAtlas = GD.Load<Texture2D>(
+            "res://Assets/Tiles/texture_08_128x128.png")
+            ?? throw new InvalidOperationException("The shared HUD rig atlas could not be loaded.");
+        BuildLayeredRigOverlay(rigAtlas);
+
         var channelRoot = new Control
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -779,6 +873,80 @@ public partial class HUDLayer : CanvasLayer
         };
         _debugTelemetryTimer.Timeout += OnDebugTelemetryTimeout;
         AddChild(_debugTelemetryTimer);
+    }
+
+    private void BuildLayeredRigOverlay(Texture2D atlas)
+    {
+        Vector2 viewportSize = GetViewport().GetVisibleRect().Size;
+        Vector2 center = new(viewportSize.X - 202.0f, viewportSize.Y * 0.5f);
+        Rect2 region = new(Vector2.Zero, atlas.GetSize());
+        Vector2 pivot = atlas.GetSize() * 0.5f;
+
+        _layeredRigPieces[0] = CreateLayeredRigPiece(
+            "AegisRigBaseLayer",
+            atlas,
+            region,
+            pivot,
+            center + new Vector2(0.0f, -16.0f),
+            new Vector2(0.24f, 0.045f),
+            3,
+            0.65f,
+            new Color(0.16f, 0.48f, 0.52f, 0.8f));
+        _layeredRigPieces[1] = CreateLayeredRigPiece(
+            "AegisRigTorsoLayer",
+            atlas,
+            region,
+            pivot,
+            center,
+            new Vector2(0.28f, 0.045f),
+            4,
+            1.0f,
+            new Color(0.22f, 0.65f, 0.67f, 0.9f));
+        _layeredRigPieces[2] = CreateLayeredRigPiece(
+            "AegisVisorOverlay",
+            atlas,
+            region,
+            pivot,
+            center + new Vector2(0.0f, 16.0f),
+            new Vector2(0.18f, 0.045f),
+            5,
+            1.4f,
+            new Color(0.52f, 0.88f, 0.9f, 0.95f));
+
+        _rigReactionTimer = new Timer
+        {
+            Name = "LayeredRigReactionTimer",
+            OneShot = true
+        };
+        _rigReactionTimer.Timeout += OnRigReactionTimeout;
+        AddChild(_rigReactionTimer);
+    }
+
+    private LayeredRigPiece CreateLayeredRigPiece(
+        string pieceName,
+        Texture2D atlas,
+        Rect2 region,
+        Vector2 pivot,
+        Vector2 position,
+        Vector2 scale,
+        int zIndex,
+        float parallaxFactor,
+        Color modulate)
+    {
+        var piece = new LayeredRigPiece
+        {
+            Name = pieceName,
+            Atlas = atlas,
+            AtlasRegion = region,
+            Pivot = pivot,
+            LayerZIndex = zIndex,
+            ParallaxFactor = parallaxFactor,
+            Position = position,
+            Scale = scale,
+            Modulate = modulate
+        };
+        AddChild(piece);
+        return piece;
     }
 
     private float GetComboDecayDuration() =>

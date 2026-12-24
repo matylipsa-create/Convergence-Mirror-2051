@@ -1,5 +1,7 @@
 using Godot;
 using ConquerOfDarkness;
+using Convergence.Combat;
+using Convergence.Modes.Horde;
 using Sinerys.Vision.Core;
 using Sinerys.Vision.World;
 
@@ -16,6 +18,7 @@ namespace Sinerys.Vision.Combat
         private CanvasLayer _pauseLayer = null!;
         private Control _pauseRoot = null!;
         private OptionsController? _pauseOptions;
+        private HordeLootAndScoringSystem? _lootAndScoring;
         private float _lastDisplayedHealth = float.NaN;
         private int _lastDisplayedScore = int.MinValue;
         private int _lastDisplayedWave = int.MinValue;
@@ -26,6 +29,38 @@ namespace Sinerys.Vision.Combat
         {
             _combatManager = CombatManager.Instance;
             _globalManager = GlobalManager.Instance;
+            EncounterProfile profile = _combatManager.CurrentEncounterProfile;
+            if (profile.UsesClosedCorridors && profile.UsesStructures)
+            {
+                var geometry = new Node3D { Name = "CampMapGeometry" };
+                AddChild(geometry);
+                EncounterArenaBuilder.BuildClosedStructures(
+                    geometry,
+                    profile,
+                    new BoxMesh { Size = Vector3.One },
+                    new StandardMaterial3D
+                    {
+                        AlbedoColor = new Color(0.32f, 0.35f, 0.29f),
+                        Roughness = 1.0f
+                    },
+                    new StandardMaterial3D
+                    {
+                        AlbedoColor = new Color(0.34f, 0.27f, 0.18f),
+                        Roughness = 1.0f
+                    });
+            }
+
+            if (profile.UsesSharedLootScoring)
+            {
+                _lootAndScoring = new HordeLootAndScoringSystem
+                {
+                    Name = "HordeLootAndScoringSystem"
+                };
+                AddChild(_lootAndScoring);
+                _lootAndScoring.InitializeSynapse();
+                _combatManager.BindEncounterScoring(_lootAndScoring);
+            }
+
             PackedScene playerScene = GD.Load<PackedScene>("res://Scenes/Player/Player.tscn")
                 ?? throw new System.InvalidOperationException("Combat level requires the Player scene.");
             _player = playerScene.Instantiate<ConquerOfDarkness.PlayerController>();
@@ -80,6 +115,12 @@ namespace Sinerys.Vision.Combat
             }
             if (_globalManager is not null && GodotObject.IsInstanceValid(_globalManager))
                 _globalManager.StateChanged -= OnGlobalStateChanged;
+            if (_lootAndScoring is not null && GodotObject.IsInstanceValid(_lootAndScoring))
+            {
+                if (_combatManager is not null && GodotObject.IsInstanceValid(_combatManager))
+                    _combatManager.UnbindEncounterScoring(_lootAndScoring);
+                _lootAndScoring.ShutdownSynapse();
+            }
         }
 
         public override void _Process(double delta)
