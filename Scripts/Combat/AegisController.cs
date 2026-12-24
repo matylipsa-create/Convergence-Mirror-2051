@@ -58,6 +58,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
     private MeshInstance3D _bodyMesh = null!;
     private ShaderMaterial _rampageMaterial = null!;
+    private Node3D _visualRoot = null!;
     private Camera3D _camera = null!;
     private GambitSystem _gambitSystem = null!;
     private AegisCoreSystem _coreSystem = null!;
@@ -72,17 +73,30 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     private float _enemyRefreshRemaining;
     private float _gambitRefreshRemaining;
     private float _weaponCooldownRemaining;
+    private float _baseSpeed;
+    private float _baseRampageSpeed;
+    private Vector3 _baseVisualScale;
+    private float _syncDamageMultiplier = 1.0f;
+    private float _syncArmorMultiplier = 1.0f;
+    private int _currentSyncSlotIndex = -1;
     private bool _isRampage;
     private bool _isDefeated;
     private bool _isPiloted;
     private bool _isWeaponEquipped;
     private bool _pendingPilotedWeaponFire;
+    private Node3D? _pilotedWeaponTargetRoot;
     private bool _holsterEventsSubscribed;
 
     public bool IsRampage => _isRampage;
     public bool IsRampageActive => _isRampage;
     public bool IsDefeated => _isDefeated;
     public bool IsPiloted => _isPiloted;
+    public int CurrentSyncSlotIndex => _currentSyncSlotIndex;
+    public string CurrentSyncSlotName =>
+        _currentSyncSlotIndex >= 0
+            ? AegisSyncSlotCatalog.GetSlot(_currentSyncSlotIndex).Label
+            : string.Empty;
+    internal Camera3D FeedbackCamera => _camera;
     public FormState CurrentPilotPresetState =>
         _pilot is not null && GodotObject.IsInstanceValid(_pilot)
             ? _pilot.CurrentSymbiosisState
@@ -96,8 +110,9 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
     internal float WeaponCooldownRemaining => _weaponCooldownRemaining;
     public GambitAction CurrentCoreGambit => _currentGambit;
     public float TotalMassKg => _loadoutStats.TotalMassKg;
-    public float WeaponDamage => DefaultWeaponDamage * _loadoutStats.WeaponDamageMultiplier;
-    public float ArmorRating => _loadoutStats.ArmorRating;
+    public float WeaponDamage =>
+        DefaultWeaponDamage * _loadoutStats.WeaponDamageMultiplier * _syncDamageMultiplier;
+    public float ArmorRating => _loadoutStats.ArmorRating * _syncArmorMultiplier;
 
     public override void _Ready()
     {
@@ -110,6 +125,10 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         _rampageMaterial = _bodyMesh.MaterialOverride as ShaderMaterial
             ?? throw new InvalidOperationException(
                 $"{nameof(AegisController)} requires a ShaderMaterial on '{VisualPath}'.");
+        _visualRoot = GetNodeOrNull<Node3D>("VisualRoot")
+            ?? throw new InvalidOperationException(
+                $"{nameof(AegisController)} requires a Node3D at 'VisualRoot'.");
+        _baseVisualScale = _visualRoot.Scale;
         _camera = GetNodeOrNull<Camera3D>(CameraPath)
             ?? throw new InvalidOperationException(
                 $"{nameof(AegisController)} requires a Camera3D at '{CameraPath}'.");
@@ -131,6 +150,9 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         CurrentHp = MaxHp * healthRatio;
         Speed *= coreProfile.MobilityMultiplier * _loadoutStats.MobilityMultiplier;
         RampageSpeed *= coreProfile.MobilityMultiplier * _loadoutStats.MobilityMultiplier;
+        _baseSpeed = Speed;
+        _baseRampageSpeed = RampageSpeed;
+        ApplySyncSlot(AegisSyncSlotCatalog.GetSlot(0));
 
         _gambitSystem = new GambitSystem { Name = "CoreGambitSystem" };
         AddChild(_gambitSystem);
@@ -301,15 +323,20 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         return _pilot.CycleFusedAegisPreset(this);
     }
 
-    internal void RequestPilotedWeaponFire()
+    internal void RequestPilotedWeaponFire(Node3D targetRoot)
     {
         if (!_isPiloted || _isRampage || _isDefeated)
+            return;
+
+        ArgumentNullException.ThrowIfNull(targetRoot);
+        if (!GodotObject.IsInstanceValid(targetRoot) || !targetRoot.IsInsideTree())
             return;
 
         if (_isWeaponEquipped ||
             _weaponHolsterBinder?.CurrentState ==
                 Convergence.Binders.MechaWeaponHolsterState.Deploying)
         {
+            _pilotedWeaponTargetRoot = targetRoot;
             _pendingPilotedWeaponFire = true;
         }
     }
@@ -321,6 +348,8 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
 
         if (_isPiloted)
             TryUnfusePilot();
+        _pendingPilotedWeaponFire = false;
+        _pilotedWeaponTargetRoot = null;
         _pilot = null;
     }
 
@@ -360,7 +389,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         if (_isRampage || _isDefeated || amount == 0.0f)
             return;
 
-        float effectiveDamage = amount * 100.0f / (100.0f + _loadoutStats.ArmorRating);
+        float effectiveDamage = amount * 100.0f / (100.0f + ArmorRating);
         CurrentHp = Mathf.Max(0.0f, CurrentHp - effectiveDamage);
         if (CurrentHp <= 0.0f)
         {
@@ -368,6 +397,66 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
             EmitSignal(SignalName.HpDepleted);
             TriggerRampageProtocol();
         }
+    }
+
+    public void ApplySyncSlot(in AegisSyncSlotDefinition slot)
+    {
+        if (_isRampage || _isDefeated)
+            throw new InvalidOperationException("A.E.G.I.S. sync slots cannot change during rampage or defeat.");
+        if ((uint)slot.Index >= 3)
+            throw new ArgumentOutOfRangeException(nameof(slot));
+
+        _currentSyncSlotIndex = slot.Index;
+        _syncDamageMultiplier = slot.DamageMultiplier;
+        _syncArmorMultiplier = slot.ArmorMultiplier;
+        Speed = _baseSpeed * slot.MobilityMultiplier;
+        RampageSpeed = _baseRampageSpeed * slot.MobilityMultiplier;
+        _visualRoot.Scale = _baseVisualScale * slot.CompanionVisualScale;
+        _rampageMaterial.SetShaderParameter("rampage_primary", slot.PalettePrimary);
+        _rampageMaterial.SetShaderParameter("rampage_secondary", slot.PaletteSecondary);
+    }
+
+    public bool TryEntryStrikeAssist(float damage, float rangeMeters)
+    {
+        if (!float.IsFinite(damage) || damage <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(damage));
+        if (!float.IsFinite(rangeMeters) || rangeMeters <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(rangeMeters));
+        if (_isRampage || _isDefeated || !IsInsideTree())
+            return false;
+
+        RefreshNearestEnemies(EnemyRefreshIntervalSeconds);
+        Node3D? target = _nearestEnemyToPilot ?? _nearestEnemy;
+        float rangeSquared = rangeMeters * rangeMeters;
+        if (target is not null &&
+            (!GodotObject.IsInstanceValid(target) ||
+             !target.IsInsideTree() ||
+             GlobalPosition.DistanceSquaredTo(target.GlobalPosition) > rangeSquared))
+        {
+            target = _nearestEnemy;
+        }
+        if (target is null ||
+            !GodotObject.IsInstanceValid(target) ||
+            !target.IsInsideTree() ||
+            GlobalPosition.DistanceSquaredTo(target.GlobalPosition) > rangeSquared)
+        {
+            return false;
+        }
+
+        FaceDirection(target.GlobalPosition - GlobalPosition);
+        Node? current = target;
+        while (current is not null)
+        {
+            if (current is IDamageReceiver receiver && current != this)
+            {
+                receiver.ApplyDamage(damage);
+                return true;
+            }
+
+            current = current.GetParent();
+        }
+
+        return false;
     }
 
     public void TriggerRampageProtocol()
@@ -609,6 +698,7 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
             Convergence.Binders.MechaWeaponHolsterState.Stowing)
         {
             _pendingPilotedWeaponFire = false;
+            _pilotedWeaponTargetRoot = null;
         }
     }
 
@@ -617,11 +707,28 @@ public partial class AegisController : CharacterBody3D, IDamageReceiver, IGambit
         if (_weaponCooldownRemaining > 0.0f)
             return;
 
+        Node3D? requestedTargetRoot = _pilotedWeaponTargetRoot;
+        PlayerController? pilot = _pilot;
+        if (requestedTargetRoot is null ||
+            !GodotObject.IsInstanceValid(requestedTargetRoot) ||
+            !requestedTargetRoot.IsInsideTree() ||
+            pilot is null ||
+            !GodotObject.IsInstanceValid(pilot) ||
+            !pilot.IsInsideTree())
+        {
+            _pendingPilotedWeaponFire = false;
+            _pilotedWeaponTargetRoot = null;
+            return;
+        }
+
+        Node3D targetRoot = pilot.ResolveAegisTargetRootForFire();
+        _pilotedWeaponTargetRoot = targetRoot;
         Vector3 origin = _camera.GlobalPosition;
         Vector3 destination = origin - _camera.GlobalBasis.Z * 80.0f;
         var query = PhysicsRayQueryParameters3D.Create(origin, destination);
         query.CollisionMask = CollisionMask;
-        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        CollisionObject3D collisionRoot = targetRoot as CollisionObject3D ?? this;
+        query.Exclude = new Godot.Collections.Array<Rid> { collisionRoot.GetRid() };
         Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0)
         {

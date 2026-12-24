@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -15,6 +16,8 @@ public sealed class NpcPopulationCatalog
     {
         PropertyNameCaseInsensitive = true
     };
+    private static readonly ConcurrentDictionary<string, byte> LoggedCatalogPaths =
+        new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, NpcPopulationProfile> _profiles;
 
@@ -72,7 +75,8 @@ public sealed class NpcPopulationCatalog
                 throw new InvalidDataException($"Population catalog contains duplicate id '{profile.Id}'.");
         }
 
-        GD.Print($"[NpcPopulationCatalog] Loaded {profiles.Count} population profiles.");
+        if (LoggedCatalogPaths.TryAdd(path, 0))
+            GD.Print($"[NpcPopulationCatalog] Loaded {profiles.Count} population profiles from '{path}'.");
         return new NpcPopulationCatalog(profiles);
     }
 

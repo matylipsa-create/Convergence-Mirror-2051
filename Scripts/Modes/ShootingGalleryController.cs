@@ -12,7 +12,9 @@ public partial class ShootingGalleryController : Control
     private const int TargetCount = 4;
     private const float SpeedRoundSeconds = 45.0f;
     private const float PrecisionRoundSeconds = 90.0f;
-    private readonly List<Button> _targets = new(TargetCount);
+    private const int MaximumRoundSeconds = 90;
+    private static readonly string[] TimerDisplayText = CreateTimerDisplayText();
+    private readonly List<TargetPiece> _targets = new(TargetCount);
     private readonly List<Button> _focusButtons = new();
     private readonly RandomNumberGenerator _random = new();
     private Input.MouseModeEnum _previousMouseMode;
@@ -33,6 +35,7 @@ public partial class ShootingGalleryController : Control
     private int _bestStreak;
     private bool _roundFinished;
     private int _lastDisplayedSeconds = int.MinValue;
+    private Vector2 _aimPosition;
 
     public override void _Ready()
     {
@@ -41,7 +44,8 @@ public partial class ShootingGalleryController : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _random.Randomize();
         BuildInterface();
-        UiNavigation.Configure(this, _focusButtons, _targets[0]);
+        _aimPosition = GetViewportRect().Size * 0.5f;
+        UiNavigation.Configure(this, _focusButtons, _restartButton);
         CallDeferred(nameof(PositionTargets));
         GD.Print($"[ShootingGallery] Aim training ready: {TargetCount} moving targets.");
     }
@@ -61,7 +65,10 @@ public partial class ShootingGalleryController : Control
         if (displayedSeconds != _lastDisplayedSeconds)
         {
             _lastDisplayedSeconds = displayedSeconds;
-            _timerLabel.Text = $"TIME  {displayedSeconds:00}";
+            _timerLabel.Text = TimerDisplayText[Mathf.Clamp(
+                displayedSeconds,
+                0,
+                MaximumRoundSeconds)];
         }
         if (_timeRemaining <= 0.0f)
             FinishRound("TIME UP");
@@ -70,26 +77,56 @@ public partial class ShootingGalleryController : Control
     public override void _Input(InputEvent @event)
     {
         if (@event is InputEventMouseMotion)
+        {
+            _aimPosition = ((InputEventMouseMotion)@event).Position;
             QueueRedraw();
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_roundFinished || !@event.IsActionPressed("fire"))
+        if (_roundFinished)
+            return;
+
+        if (@event is InputEventMouseButton
+            {
+                ButtonIndex: MouseButton.Left,
+                Pressed: true
+            } mouseButton)
         {
+            ResolveShot(mouseButton.Position);
+            GetViewport().SetInputAsHandled();
             return;
         }
 
-        _shotsFired++;
-        _streak = 0;
-        _feedbackLabel.Text = "MISS";
-        _feedbackLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.28f, 0.3f));
-        UpdateStats();
+        if (@event is InputEventKey { Echo: true })
+            return;
+
+        if (@event.IsActionPressed("ui_left"))
+            _aimPosition.X -= 20.0f;
+        else if (@event.IsActionPressed("ui_right"))
+            _aimPosition.X += 20.0f;
+        else if (@event.IsActionPressed("ui_up"))
+            _aimPosition.Y -= 20.0f;
+        else if (@event.IsActionPressed("ui_down"))
+            _aimPosition.Y += 20.0f;
+        else if (@event is InputEventJoypadMotion motion)
+            UpdateJoypadAim(motion);
+
+        _aimPosition = _aimPosition.Clamp(Vector2.Zero, GetViewportRect().Size);
+        if (@event.IsActionPressed("fire"))
+        {
+            ResolveShot(_aimPosition);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        QueueRedraw();
     }
 
     public override void _Draw()
     {
-        Vector2 center = GetLocalMousePosition();
+        Vector2 center = _aimPosition;
         const float radius = 11.0f;
         const float gap = 4.0f;
         DrawLine(center + new Vector2(-radius, 0), center + new Vector2(-gap, 0), _crosshairColor, 2.0f);
@@ -181,12 +218,33 @@ public partial class ShootingGalleryController : Control
         };
         AddChild(_arena);
 
+        Texture2D texture = GD.Load<Texture2D>("res://Assets/Tiles/texture_08_128x128.png")
+            ?? throw new InvalidOperationException("The Shooting Gallery target atlas could not be loaded.");
+        var targetAtlas = new AtlasTexture
+        {
+            Atlas = texture,
+            Region = new Rect2(Vector2.Zero, new Vector2(64.0f, 64.0f))
+        };
+        int[] laneByTarget = { 2, 1, 0, 2 };
+        float[] laneSizes = { 64.0f, 82.0f, 104.0f };
+        float[] laneSpeeds = { 0.72f, 1.0f, 1.35f };
+        Color[] laneTints =
+        {
+            new(0.58f, 0.86f, 0.92f),
+            new(0.74f, 0.96f, 0.91f),
+            new(0.95f, 0.82f, 0.58f)
+        };
         for (int index = 0; index < TargetCount; index++)
         {
-            Button target = CreateTarget(index + 1);
-            target.Pressed += () => OnTargetHit(target);
-            target.MouseEntered += () => SetCrosshairTargetState(true);
-            target.MouseExited += () => SetCrosshairTargetState(false);
+            int lane = laneByTarget[index];
+            var target = new TargetPiece();
+            target.Configure(
+                index + 1,
+                lane,
+                laneSizes[lane],
+                laneSpeeds[lane],
+                targetAtlas,
+                laneTints[lane]);
             _targets.Add(target);
             _arena.AddChild(target);
         }
@@ -219,41 +277,6 @@ public partial class ShootingGalleryController : Control
         footer.AddChild(_feedbackLabel);
     }
 
-    private static Button CreateTarget(int number)
-    {
-        var target = new Button
-        {
-            Text = $"O\n{number:00}",
-            CustomMinimumSize = new Vector2(94.0f, 94.0f),
-            Size = new Vector2(94.0f, 94.0f),
-            FocusMode = FocusModeEnum.None
-        };
-        target.AddThemeFontSizeOverride("font_size", 20);
-        target.AddThemeColorOverride("font_color", new Color("#D9F7FF"));
-        target.AddThemeColorOverride("font_hover_color", Colors.White);
-        target.AddThemeStyleboxOverride("normal", CreateTargetStyle(new Color("#142E3B"), new Color("#44C7D9")));
-        target.AddThemeStyleboxOverride("hover", CreateTargetStyle(new Color("#1C5361"), Colors.White));
-        target.AddThemeStyleboxOverride("pressed", CreateTargetStyle(new Color("#FF6A52"), new Color("#FFD27A")));
-        return target;
-    }
-
-    private static StyleBoxFlat CreateTargetStyle(Color background, Color border)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = background,
-            BorderColor = border,
-            BorderWidthLeft = 3,
-            BorderWidthTop = 3,
-            BorderWidthRight = 3,
-            BorderWidthBottom = 3,
-            CornerRadiusTopLeft = 44,
-            CornerRadiusTopRight = 44,
-            CornerRadiusBottomLeft = 44,
-            CornerRadiusBottomRight = 44
-        };
-    }
-
     private void PositionTargets()
     {
         if (_arena.Size.X <= 0.0f || _arena.Size.Y <= 0.0f)
@@ -262,35 +285,66 @@ public partial class ShootingGalleryController : Control
             return;
         }
 
-        foreach (Button target in _targets)
+        foreach (TargetPiece target in _targets)
             MoveTarget(target, false);
     }
 
-    private void MoveTarget(Button target, bool animate)
+    private void MoveTarget(TargetPiece target, bool animate)
     {
-        const float targetSize = 94.0f;
-        float maxX = Mathf.Max(0.0f, _arena.Size.X - targetSize);
-        float maxY = Mathf.Max(0.0f, _arena.Size.Y - targetSize);
+        float maxX = Mathf.Max(0.0f, _arena.Size.X - target.Size.X);
+        float maxY = Mathf.Max(0.0f, _arena.Size.Y - target.Size.Y);
         Vector2 position = new(
             _random.RandfRange(0.0f, maxX),
             _random.RandfRange(0.0f, maxY));
 
         if (!animate)
         {
+            target.SetTravelDirection(Vector2.Zero, 0.0f);
             target.Position = position;
             return;
         }
 
+        Vector2 travel = position - target.Position;
+        float duration = 0.12f / target.RelocationSpeed;
+        target.SetTravelDirection(travel, duration);
         var tween = CreateTween();
-        tween.TweenProperty(target, "position", position, 0.12);
+        tween.TweenProperty(target, "position", position, duration);
     }
 
-    private void OnTargetHit(Button target)
+    private void ResolveShot(Vector2 viewportPosition)
     {
-        if (_roundFinished || target.Disabled)
+        if (_roundFinished)
             return;
 
         _shotsFired++;
+        TargetPiece? hitTarget = null;
+        for (int index = _targets.Count - 1; index >= 0; index--)
+        {
+            TargetPiece candidate = _targets[index];
+            if (candidate.ContainsViewportPoint(viewportPosition))
+            {
+                hitTarget = candidate;
+                break;
+            }
+        }
+
+        if (hitTarget is not null)
+        {
+            OnTargetHit(hitTarget);
+            return;
+        }
+
+        _streak = 0;
+        _feedbackLabel.Text = "MISS";
+        _feedbackLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.28f, 0.3f));
+        UpdateStats();
+    }
+
+    private void OnTargetHit(TargetPiece target)
+    {
+        if (_roundFinished || !target.Visible)
+            return;
+
         _hits++;
         _streak++;
         _bestStreak = Math.Max(_bestStreak, _streak);
@@ -298,9 +352,6 @@ public partial class ShootingGalleryController : Control
         _score += points;
         _feedbackLabel.Text = $"+{points}  //  HIT";
         _feedbackLabel.AddThemeColorOverride("font_color", new Color("#6DFFC7"));
-        target.Modulate = new Color(0.6f, 1.0f, 0.8f);
-        var tween = CreateTween();
-        tween.TweenProperty(target, "modulate", Colors.White, 0.1);
         MoveTarget(target, true);
         _statusLabel.Text = $"BEST STREAK {_bestStreak}  //  HIT THE MOVING TARGETS";
         UpdateStats();
@@ -316,8 +367,8 @@ public partial class ShootingGalleryController : Control
         _streak = 0;
         _bestStreak = 0;
         _roundFinished = false;
-        foreach (Button target in _targets)
-            target.Disabled = false;
+        foreach (TargetPiece target in _targets)
+            target.Visible = true;
         _lastDisplayedSeconds = Mathf.CeilToInt(duration);
         _timerLabel.Text = $"TIME  {_lastDisplayedSeconds:00}";
         _statusLabel.Text = "Round started. Hit targets as quickly and accurately as you can.";
@@ -329,8 +380,8 @@ public partial class ShootingGalleryController : Control
     private void FinishRound(string reason)
     {
         _roundFinished = true;
-        foreach (Button target in _targets)
-            target.Disabled = true;
+        foreach (TargetPiece target in _targets)
+            target.Visible = false;
         _statusLabel.Text =
             $"{reason}  //  SCORE {_score}  //  BEST STREAK {_bestStreak}  //  ACCURACY {GetAccuracy():0.0}%";
         _feedbackLabel.Text = "ROUND COMPLETE";
@@ -338,14 +389,33 @@ public partial class ShootingGalleryController : Control
         GD.Print($"[ShootingGallery] {reason}: score={_score}, hits={_hits}, shots={_shotsFired}, accuracy={GetAccuracy():0.0}%.");
     }
 
-    private void SetCrosshairTargetState(bool overTarget)
+    private void UpdateJoypadAim(InputEventJoypadMotion motion)
     {
-        _crosshairColor = overTarget ? new Color(1.0f, 0.35f, 0.25f) : Colors.White;
-        QueueRedraw();
+        const float axisDeadZone = 0.18f;
+        const float aimStep = 12.0f;
+        if (motion.Axis is JoyAxis.RightX or JoyAxis.LeftX)
+        {
+            if (Mathf.Abs(motion.AxisValue) > axisDeadZone)
+                _aimPosition.X += motion.AxisValue * aimStep;
+        }
+        else if (motion.Axis is JoyAxis.RightY or JoyAxis.LeftY &&
+                 Mathf.Abs(motion.AxisValue) > axisDeadZone)
+        {
+            _aimPosition.Y += motion.AxisValue * aimStep;
+        }
     }
+
 
     private float GetAccuracy() =>
         _shotsFired > 0 ? 100.0f * _hits / _shotsFired : 0.0f;
+
+    private static string[] CreateTimerDisplayText()
+    {
+        var labels = new string[MaximumRoundSeconds + 1];
+        for (int seconds = 0; seconds < labels.Length; seconds++)
+            labels[seconds] = $"TIME  {seconds:00}";
+        return labels;
+    }
 
     private void UpdateStats()
     {

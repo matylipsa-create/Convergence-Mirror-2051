@@ -1,0 +1,61 @@
+{
+  "syncWindowSeconds": 0.72,
+  "perfectWindowStartSeconds": 0.22,
+  "perfectWindowEndSeconds": 0.44,
+  "assistCooldownSeconds": 0.85,
+  "slotCycleCooldownSeconds": 0.16,
+  "assistRangeMeters": 5.5,
+  "assistDamage": 24.0,
+  "assistHitstopSeconds": 0.035,
+  "paletteSets": [
+    {
+      "primary": "#00E5FF",
+      "secondary": "#1A1A1E"
+    },
+    {
+      "primary": "#D4AF37",
+      "secondary": "#2E4A62"
+    }
+  ],
+  "slots": [
+    {
+      "index": 0,
+      "id": "light",
+      "label": "Ligero",
+      "height": 3.5,
+      "speed": 10.0,
+      "scale": 1.75,
+      "mobilityMultiplier": 1.12,
+      "damageMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "companionVisualScale": 0.9,
+      "paletteSet": 0
+    },
+    {
+      "index": 1,
+      "id": "medium",
+      "label": "Medio",
+      "height": 4.8,
+      "speed": 8.5,
+      "scale": 2.4,
+      "mobilityMultiplier": 1.0,
+      "damageMultiplier": 1.0,
+      "armorMultiplier": 1.0,
+      "companionVisualScale": 1.0,
+      "paletteSet": 1
+    },
+    {
+      "index": 2,
+      "id": "heavy",
+      "label": "Pesado",
+      "height": 6.0,
+      "speed": 7.0,
+      "scale": 3.0,
+      "mobilityMultiplier": 0.88,
+      "damageMultiplier": 1.15,
+      "armorMultiplier": 1.15,
+      "companionVisualScale": 1.1,
+      "paletteSet": 0
+    }
+  ]
+}

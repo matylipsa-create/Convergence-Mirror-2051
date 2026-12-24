@@ -24,16 +24,24 @@ public partial class SymbiosisController : Node
         float Height,
         float Speed,
         float Scale,
-        string Description);
+        string Description,
+        Color PalettePrimary,
+        Color PaletteSecondary,
+        float MobilityMultiplier,
+        float DamageMultiplier,
+        float ArmorMultiplier);
 
-    private static readonly IReadOnlyDictionary<FormState, FormProfile> Profiles =
-        new Dictionary<FormState, FormProfile>
-        {
-            [FormState.PilotHuman] = new(2.0f, 6.0f, 1.0f, "Piloto humano. Frágil pero ágil."),
-            [FormState.AegisLight] = new(3.5f, 10.0f, 1.75f, "AEGIS Ligero. Velocidad y precisión."),
-            [FormState.AegisMedium] = new(4.8f, 8.5f, 2.4f, "AEGIS Medio. Equilibrio táctico."),
-            [FormState.AegisHeavy] = new(6.0f, 7.0f, 3.0f, "AEGIS Pesado. Poder bruto y resistencia.")
-        };
+    private static readonly FormProfile PilotProfile =
+        new(
+            2.0f,
+            6.0f,
+            1.0f,
+            "Piloto humano. Frágil pero ágil.",
+            new Color(0.08f, 0.83f, 0.78f),
+            new Color(0.025f, 0.035f, 0.055f),
+            1.0f,
+            1.0f,
+            1.0f);
 
     [Export]
     public FormState CurrentState { get; private set; } = FormState.PilotHuman;
@@ -75,9 +83,11 @@ public partial class SymbiosisController : Node
     public float MovementSpeedMultiplier { get; private set; } = 1.0f;
     public bool HasIntegratedHarpoon => _harpoonHits > 0;
     public int IntegratedHarpoonCount => _harpoonHits;
+    public int AegisSlotIndex => AegisSyncSlotCatalog.GetSlotIndex(CurrentState);
 
     public override void _Ready()
     {
+        AegisSyncSlotCatalog.EnsureLoaded();
         _playerBody = GetNodeOrNull<PlayerController>(PlayerBodyPath)
             ?? throw new InvalidOperationException($"Symbiosis player path '{PlayerBodyPath}' is invalid.");
         _formVisual = GetNodeOrNull<Node3D>(FormVisualPath)
@@ -124,8 +134,7 @@ public partial class SymbiosisController : Node
 
     public void TransformTo(FormState newState)
     {
-        if (!Profiles.ContainsKey(newState))
-            throw new ArgumentOutOfRangeException(nameof(newState));
+        _ = GetProfile(newState);
         if (newState == CurrentState)
             return;
 
@@ -151,13 +160,8 @@ public partial class SymbiosisController : Node
     {
         get
         {
-            return CurrentState switch
-            {
-                FormState.AegisLight => 1,
-                FormState.AegisMedium => 2,
-                FormState.AegisHeavy => 3,
-                _ => 0
-            };
+            int slotIndex = AegisSlotIndex;
+            return slotIndex < 0 ? 0 : slotIndex + 1;
         }
     }
 
@@ -165,29 +169,20 @@ public partial class SymbiosisController : Node
     {
         get
         {
-            return CurrentState switch
-            {
-                FormState.AegisLight => "Liviano",
-                FormState.AegisMedium => "Medio",
-                FormState.AegisHeavy => "Pesado",
-                _ => "Piloto"
-            };
+            int slotIndex = AegisSlotIndex;
+            return slotIndex < 0 ? "Piloto" : AegisSyncSlotCatalog.GetSlot(slotIndex).Label;
         }
     }
 
     public bool CycleAegisPreset()
     {
-        FormState nextState = CurrentState switch
-        {
-            FormState.PilotHuman => FormState.AegisLight,
-            FormState.AegisLight => FormState.AegisMedium,
-            FormState.AegisMedium => FormState.AegisHeavy,
-            FormState.AegisHeavy => FormState.AegisLight,
-            _ => throw new InvalidOperationException($"Unsupported A.E.G.I.S. preset state: {CurrentState}.")
-        };
-        TransformTo(nextState);
+        int nextSlotIndex = (AegisSlotIndex + 1) % 3;
+        TransformTo(AegisSyncSlotCatalog.GetSlot(nextSlotIndex).Form);
         return true;
     }
+
+    public void ApplyAegisSyncSlot(in AegisSyncSlotDefinition slot) =>
+        TransformTo(slot.Form);
 
     public void OnHarpoonHit(Vector3 harpoonPosition)
     {
@@ -198,18 +193,25 @@ public partial class SymbiosisController : Node
         AnimateHarpoonIntegration(harpoonPosition, _harpoonHits);
         FindHordeLootSystem()?.OnHarpoonCombo();
         EmitSignal(SignalName.HarpoonIntegrated, _harpoonHits);
-        GD.Print("[Symbiosis] Harpoon impact absorbed into the A.E.G.I.S. chassis.");
     }
 
     private void ApplyForm(FormState state, bool animate, FormState previousState)
     {
-        FormProfile profile = Profiles[state];
+        FormProfile profile = GetProfile(state);
         Node3D formVisual = _formVisual
             ?? throw new InvalidOperationException("Symbiosis visual is unavailable.");
         VoxelAnimator voxelAnimator = _voxelAnimator
             ?? throw new InvalidOperationException("Symbiosis animator is unavailable.");
-        MovementSpeedMultiplier = profile.Speed / Profiles[FormState.PilotHuman].Speed;
-        _playerBody!.ApplySymbiosisProfile(profile.Height, profile.Scale);
+        PlayerController playerBody = _playerBody
+            ?? throw new InvalidOperationException("Symbiosis player body is unavailable.");
+        MovementSpeedMultiplier = profile.Speed / PilotProfile.Speed;
+        _inkMaterial?.SetShaderParameter("emission_color", profile.PalettePrimary);
+        _inkMaterial?.SetShaderParameter("shadow_color", profile.PaletteSecondary);
+        playerBody.ApplyAegisSlotLoadout(
+            profile.DamageMultiplier,
+            profile.MobilityMultiplier,
+            profile.ArmorMultiplier);
+        playerBody.ApplySymbiosisProfile(profile.Height, profile.Scale);
         voxelAnimator.SetAnimating(false);
         bool retracting = animate && state == FormState.PilotHuman;
         formVisual.Visible = state != FormState.PilotHuman || retracting;
@@ -265,8 +267,12 @@ public partial class SymbiosisController : Node
         }
 
         ApplyFormVisibility();
-        GD.Print($"[Symbiosis] Fusion: {profile.Description}");
-        GD.Print($"[Symbiosis] Scale: {profile.Scale:F2} | Height: {profile.Height:F1}m | Speed: {profile.Speed:F1}");
+        if (state != previousState)
+        {
+            GD.Print(
+                $"[Symbiosis] {profile.Description}: scale={profile.Scale:F2}, " +
+                $"height={profile.Height:F1}m, speed={profile.Speed:F1}.");
+        }
         EmitSignal(SignalName.FormChanged, (int)state, profile.Height, profile.Speed);
     }
 
@@ -359,6 +365,25 @@ public partial class SymbiosisController : Node
     {
         foreach (MeshInstance3D attachment in _harpoonAttachments)
             attachment.Visible = CurrentState != FormState.PilotHuman;
+    }
+
+    private static FormProfile GetProfile(FormState state)
+    {
+        if (state == FormState.PilotHuman)
+            return PilotProfile;
+
+        int slotIndex = AegisSyncSlotCatalog.GetSlotIndex(state);
+        AegisSyncSlotDefinition slot = AegisSyncSlotCatalog.GetSlot(slotIndex);
+        return new FormProfile(
+            slot.Height,
+            slot.Speed,
+            slot.Scale,
+            $"AEGIS {slot.Label}.",
+            slot.PalettePrimary,
+            slot.PaletteSecondary,
+            slot.MobilityMultiplier,
+            slot.DamageMultiplier,
+            slot.ArmorMultiplier);
     }
 
     private HordeLootAndScoringSystem? FindHordeLootSystem()

@@ -145,8 +145,7 @@ public partial class HordeModeController : Node3D
     private P2PNetworkManager? _networkManager;
     private BreachDirective _currentDirective = new(1.0f, 40, false, 0.0f);
     private Button? _nextWaveButton;
-    private PanelContainer? _sliceVignettePanel;
-    private Label? _sliceVignetteLabel;
+    private StageIntroCard? _stageIntroCard;
     private int _pendingEnemies;
     private int _spawnedInWave;
     private int _waveEnemyCount;
@@ -582,8 +581,6 @@ public partial class HordeModeController : Node3D
             return false;
         }
 
-        if (_sliceVignettePanel is not null)
-            _sliceVignettePanel.Visible = false;
         CurrentWave++;
         RefreshBreachDirective();
         _waveEnemyCount = CalculateWaveEnemyCount();
@@ -609,6 +606,16 @@ public partial class HordeModeController : Node3D
             EmitSignal(SignalName.BossSpawned, CurrentWave, bossId);
             EventBus.Instance.EmitHordeBossSpawned(CurrentWave, bossId);
         }
+        string introThreatId = IsLeaderWave(CurrentWave) || CurrentWave == TotalWaves
+            ? CurrentWave == DefaultTotalWaves ? ColossusEnemyId : BossEnemyId
+            : "horde";
+        _stageIntroCard?.TryPlay(
+            CurrentSliceBiomeId,
+            introThreatId,
+            "HORDE",
+            background: null,
+            silhouette: null,
+            visor: null);
         UnlockMutagensForWave(CurrentWave);
         UpdateHordeHud();
         SpawnWithinBudget();
@@ -2558,29 +2565,8 @@ public partial class HordeModeController : Node3D
         extractionLayout.AddChild(_riskButton);
         layout.AddChild(_extractionPanel);
 
-        _sliceVignettePanel = new PanelContainer
-        {
-            Name = "SliceVignettePlaceholder",
-            Visible = false,
-            AnchorLeft = 0.5f,
-            AnchorTop = 0.45f,
-            AnchorRight = 0.5f,
-            AnchorBottom = 0.45f,
-            OffsetLeft = -250.0f,
-            OffsetTop = -42.0f,
-            OffsetRight = 250.0f,
-            OffsetBottom = 42.0f,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _sliceVignetteLabel = new Label
-        {
-            Text = "VIGNETTE PLACEHOLDER",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        _sliceVignettePanel.AddChild(_sliceVignetteLabel);
-        layer.AddChild(_sliceVignettePanel);
+        _stageIntroCard = new StageIntroCard { Name = "StageIntroCard" };
+        AddChild(_stageIntroCard);
         UiNavigation.ConfigureAllButtons(layer, _nextWaveButton);
         UpdateHordeHud();
     }
@@ -2623,16 +2609,6 @@ public partial class HordeModeController : Node3D
         EnvironmentDecision decision = environmentBinder.ProcessWaveCompleted(completedWave);
         if (decision.ShouldApply)
             CurrentSliceBiomeId = environmentBinder.CurrentBiomeId;
-
-        if (_sliceVignetteLabel is not null && _sliceVignettePanel is not null)
-        {
-            _sliceVignetteLabel.Text = completedWave == VerticalSliceWaveCap
-                ? $"VIGNETTE PLACEHOLDER // SLICE COMPLETE\nBIOME: {CurrentSliceBiomeId}  //  RETURNING TO SS ALLUVION"
-                : decision.IsBlockBoundary && decision.ShouldApply
-                    ? $"ENVIRONMENT BLOCK {decision.BlockIndex} // BIOME SHIFT: {CurrentSliceBiomeId}"
-                    : $"WAVE {completedWave} COMPLETE // ENVIRONMENT HOLD: {CurrentSliceBiomeId}";
-            _sliceVignettePanel.Visible = true;
-        }
 
     }
 

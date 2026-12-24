@@ -248,6 +248,10 @@ public partial class PlayerController :
     private Node3D? _symbiosisVisual;
     private AegisController? _aegisController;
     private double _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
+    private float _aegisSyncWindowRemaining;
+    private float _aegisSyncCooldownRemaining;
+    private float _aegisSlotCycleCooldownRemaining;
+    private bool _aegisSyncStrikeConsumed;
     private bool _isFusedWithAegis;
     private EliteColossus? _mountedElite;
     private float _hitTriggerCharge;
@@ -270,6 +274,9 @@ public partial class PlayerController :
     private float _aegisDamageMultiplier = 1.0f;
     private float _aegisMobilityMultiplier = 1.0f;
     private float _aegisDefenseMultiplier = 1.0f;
+    private float _aegisSlotDamageMultiplier = 1.0f;
+    private float _aegisSlotMobilityMultiplier = 1.0f;
+    private float _aegisSlotDefenseMultiplier = 1.0f;
     private float _baseMaxHealth;
     private float _dnaMaxHealthMultiplier = 1.0f;
     private float _dnaMovementSpeedMultiplier = 1.0f;
@@ -345,6 +352,12 @@ public partial class PlayerController :
     [Signal]
     public delegate void MentalStabilityChangedEventHandler(float stability);
 
+    [Signal]
+    public delegate void AegisSlotChangedEventHandler(int slotIndex, string slotLabel, bool companionTarget);
+
+    [Signal]
+    public delegate void AegisSyncWindowChangedEventHandler(bool active);
+
     public float Health => _health;
     public WeaponController? CurrentWeapon => _weapon;
     public bool IsDead => _isDead;
@@ -355,6 +368,54 @@ public partial class PlayerController :
         _symbiosisController?.CurrentState ?? FormState.PilotHuman;
     public string CurrentAegisPresetName =>
         _symbiosisController?.AegisPresetName ?? "Piloto";
+    public float AegisSyncWindowProgress
+    {
+        get
+        {
+            if (_aegisSyncWindowRemaining <= 0.0f)
+                return 0.0f;
+            float windowSeconds = AegisSyncSlotCatalog.Settings.WindowSeconds;
+            return Mathf.Clamp(1.0f - _aegisSyncWindowRemaining / windowSeconds, 0.0f, 1.0f);
+        }
+    }
+
+    internal void ApplyAegisSlotLoadout(float damageMultiplier, float mobilityMultiplier, float armorMultiplier)
+    {
+        if (!float.IsFinite(damageMultiplier) || damageMultiplier <= 0.0f ||
+            !float.IsFinite(mobilityMultiplier) || mobilityMultiplier <= 0.0f ||
+            !float.IsFinite(armorMultiplier) || armorMultiplier <= 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(damageMultiplier),
+                "A.E.G.I.S. slot loadout multipliers must be finite and positive.");
+        }
+
+        if (Mathf.IsEqualApprox(_aegisSlotDamageMultiplier, damageMultiplier) &&
+            Mathf.IsEqualApprox(_aegisSlotMobilityMultiplier, mobilityMultiplier) &&
+            Mathf.IsEqualApprox(_aegisSlotDefenseMultiplier, armorMultiplier))
+        {
+            return;
+        }
+
+        _aegisSlotDamageMultiplier = damageMultiplier;
+        _aegisSlotMobilityMultiplier = mobilityMultiplier;
+        _aegisSlotDefenseMultiplier = armorMultiplier;
+        if (!_teardownStarted && IsInsideTree())
+            RefreshPermanentHordeUpgrades();
+        UpdateWeaponDamage();
+    }
+    public bool IsAegisSyncPerfectWindow
+    {
+        get
+        {
+            if (_aegisSyncWindowRemaining <= 0.0f)
+                return false;
+            AegisSyncSettings settings = AegisSyncSlotCatalog.Settings;
+            float elapsed = settings.WindowSeconds - _aegisSyncWindowRemaining;
+            return elapsed >= settings.PerfectWindowStartSeconds &&
+                   elapsed <= settings.PerfectWindowEndSeconds;
+        }
+    }
     public float MentalStability => _mentalStability;
     public bool FriendlyFireVetoActive => _friendlyFireVetoActive;
     public bool TacticalLidarActive => _tacticalLidarActive;
@@ -372,7 +433,7 @@ public partial class PlayerController :
     public OperatorStats? DnaStats => _dnaStats;
     public float CurrentMovementSpeed =>
         MoveSpeed * _mutagenMoveSpeedMultiplier * _permanentMoveSpeedMultiplier *
-        _aegisMobilityMultiplier *
+        _aegisMobilityMultiplier * _aegisSlotMobilityMultiplier *
         _craftedMoveSpeedMultiplier *
         _dnaMovementSpeedMultiplier *
         (1.0f + _activeBuffs.MoveSpeedBoost) *
@@ -537,6 +598,7 @@ public partial class PlayerController :
 
     public override void _Ready()
     {
+        AegisSyncSlotCatalog.EnsureLoaded();
         if (!float.IsFinite(ParryWindowSeconds) || ParryWindowSeconds <= 0.0f ||
             !float.IsFinite(ParryCounterDamage) || ParryCounterDamage < 0.0f ||
             HitTriggerHitsRequired <= 0 ||
@@ -1146,6 +1208,7 @@ public partial class PlayerController :
         MaxHealth = (_baseMaxHealth + vitalityRank * 10.0f) *
                     _dnaMaxHealthMultiplier *
                     _aegisDefenseMultiplier *
+                    _aegisSlotDefenseMultiplier *
                     (1.0f + _activeBuffs.MaxHpBuffPercentage);
         if (vitalityRank > _appliedVitalityRank)
             _health = Mathf.Min(MaxHealth, _health + MaxHealth - previousMaxHealth);
@@ -1195,6 +1258,7 @@ public partial class PlayerController :
             _weapon.Damage = _baseWeaponDamage *
                 _mutagenDamageMultiplier *
                 _aegisDamageMultiplier *
+                _aegisSlotDamageMultiplier *
                 _permanentDamageMultiplier *
                 _shopDamageMultiplier *
                 _hordeDamageMultiplier *
@@ -1429,8 +1493,15 @@ public partial class PlayerController :
 
     public bool TryMelee()
     {
+        return TryMelee(MeleeDamage * _aegisSlotDamageMultiplier);
+    }
+
+    private bool TryMelee(float damage)
+    {
         if (_isDead)
             return false;
+        if (!float.IsFinite(damage) || damage <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(damage));
 
         AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
             this,
@@ -1454,7 +1525,7 @@ public partial class PlayerController :
         {
             if (target is IDamageReceiver receiver)
             {
-                receiver.ApplyDamage(MeleeDamage);
+                receiver.ApplyDamage(damage);
                 AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerHit(this, collider);
                 GD.Print("[Player] Corte ejecutado.");
                 return true;
@@ -1726,28 +1797,25 @@ public partial class PlayerController :
             return;
         }
 
-        if (HasPendingAegisSyncTap && @event.IsActionPressed("pause"))
+        if ((HasPendingAegisSyncTap || _aegisSyncWindowRemaining > 0.0f) &&
+            @event.IsActionPressed("pause"))
+        {
             CancelPendingAegisSync();
+            CancelAegisSyncWindow();
+        }
+
+        if (@event.IsActionPressed(TransformAction) &&
+            @event is not InputEventKey { Echo: true })
+        {
+            HandleAegisSlotAction();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
 
         if (_isFusedWithAegis)
         {
             if (@event.IsActionPressed("pause"))
                 return;
-            if (@event.IsActionPressed(TransformAction) && @event is not InputEventKey { Echo: true })
-            {
-                AegisController aegis = GetValidAegisController()
-                    ?? throw new InvalidOperationException(
-                        "A fused pilot must have a live A.E.G.I.S. controller.");
-                if (!aegis.TryCyclePilotPreset())
-                    throw new InvalidOperationException(
-                        "The fused A.E.G.I.S. could not cycle its pilot preset.");
-                // While fused, the A.E.G.I.S. model must stay hidden so the
-                // first-person view keeps showing the map and clean HUD.
-                if (_symbiosisVisual is not null)
-                    _symbiosisVisual.Visible = false;
-                GetViewport().SetInputAsHandled();
-                return;
-            }
             if ((combatIntents & PlayerCombatInputIntent.CycleHarpoonMode) != 0)
             {
                 CurrentHarpoonMode = (HarpoonMode)(((int)CurrentHarpoonMode + 1) % 3);
@@ -1763,7 +1831,7 @@ public partial class PlayerController :
                 return;
             }
             if ((combatIntents & PlayerCombatInputIntent.Fire) != 0)
-                _aegisController?.RequestPilotedWeaponFire();
+                _aegisController?.RequestPilotedWeaponFire(ResolveAegisTargetRoot());
             if ((combatIntents & PlayerCombatInputIntent.Parry) != 0)
                 StartParry();
             if (@event is not InputEventMouseMotion)
@@ -2211,6 +2279,7 @@ public partial class PlayerController :
             _symbiosisVisual.Visible = false;
         if (_camera is not null)
             _camera.Current = false;
+        _combatFeedback?.SetCameraAnchor(aegis.FeedbackCamera);
         if (_thirdPersonCamera is not null)
             _thirdPersonCamera.Current = false;
         if (_tacticalCamera is not null)
@@ -2270,6 +2339,148 @@ public partial class PlayerController :
 
     internal bool HasPendingAegisSyncTap => _aegisSyncTapTimeRemaining >= 0.0f;
 
+    public void PublishAegisHudState()
+    {
+        EmitAegisSlotChanged();
+        EmitSignal(SignalName.AegisSyncWindowChanged, _aegisSyncWindowRemaining > 0.0f);
+    }
+
+    private void HandleAegisSlotAction()
+    {
+        if (_isDead || _teardownStarted)
+            return;
+
+        AegisSyncSettings settings = AegisSyncSlotCatalog.Settings;
+        if (_aegisSyncWindowRemaining > 0.0f)
+        {
+            bool timingHit =
+                !_aegisSyncStrikeConsumed &&
+                _aegisSyncCooldownRemaining <= 0.0f &&
+                IsAegisSyncPerfectWindow &&
+                IsCombatEncounterActive();
+            _aegisSyncStrikeConsumed = true;
+            CancelAegisSyncWindow();
+            _aegisSyncCooldownRemaining = settings.AssistCooldownSeconds;
+            _aegisSlotCycleCooldownRemaining = Mathf.Max(
+                _aegisSlotCycleCooldownRemaining,
+                settings.AssistCooldownSeconds);
+
+            if (timingHit && TryPerformAegisEntryStrike(settings))
+            {
+                _combatFeedback?.TriggerHitPulse(0.85f);
+                _combatFeedback?.TriggerParryMicroHitstop(
+                    settings.AssistHitstopSeconds,
+                    Vector3.Back,
+                    0.35f);
+            }
+            return;
+        }
+
+        if (_aegisSyncCooldownRemaining > 0.0f ||
+            _aegisSlotCycleCooldownRemaining > 0.0f)
+        {
+            return;
+        }
+
+        Node3D targetRoot = ResolveAegisTargetRoot();
+        AegisController? companion = targetRoot as AegisController;
+        int currentSlot = companion?.CurrentSyncSlotIndex ??
+            _symbiosisController?.AegisSlotIndex ?? -1;
+        int nextSlotIndex = (currentSlot + 1) % 3;
+        AegisSyncSlotDefinition slot = AegisSyncSlotCatalog.GetSlot(nextSlotIndex);
+        if (companion is not null)
+        {
+            companion.ApplySyncSlot(slot);
+            if (companion.IsPiloted)
+                _symbiosisController?.ApplyAegisSyncSlot(slot);
+        }
+        else
+        {
+            SymbiosisController symbiosis = _symbiosisController
+                ?? throw new InvalidOperationException("The player has no SymbiosisController.");
+            symbiosis.ApplyAegisSyncSlot(slot);
+        }
+
+        _aegisSlotCycleCooldownRemaining = settings.SlotCycleCooldownSeconds;
+        EmitAegisSlotChanged();
+        _combatFeedback?.TriggerHitPulse(0.6f);
+
+        if (IsCombatEncounterActive())
+        {
+            _aegisSyncWindowRemaining = settings.WindowSeconds;
+            _aegisSyncStrikeConsumed = false;
+            EmitSignal(SignalName.AegisSyncWindowChanged, true);
+        }
+    }
+
+    private bool TryPerformAegisEntryStrike(AegisSyncSettings settings)
+    {
+        Node3D targetRoot = ResolveAegisTargetRoot();
+        AegisController? companion = targetRoot as AegisController;
+        return companion is not null
+            ? companion.TryEntryStrikeAssist(settings.AssistDamage, settings.AssistRangeMeters)
+            : TryMelee(settings.AssistDamage * _aegisSlotDamageMultiplier);
+    }
+
+    private Node3D ResolveAegisTargetRoot() =>
+        GetUsableAegisCompanion() is { } companion
+            ? companion
+            : this;
+
+    internal Node3D ResolveAegisTargetRootForFire() => ResolveAegisTargetRoot();
+
+    private AegisController? GetUsableAegisCompanion()
+    {
+        AegisController? companion = GetValidAegisController();
+        return companion is not null && !companion.IsRampage && !companion.IsDefeated
+            ? companion
+            : null;
+    }
+
+    private bool IsCombatEncounterActive()
+    {
+        foreach (Node node in GetTree().GetNodesInGroup("Enemies"))
+        {
+            if (node is Node3D enemy &&
+                GodotObject.IsInstanceValid(enemy) &&
+                enemy.IsInsideTree())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void EmitAegisSlotChanged()
+    {
+        AegisController? companion = GetUsableAegisCompanion();
+        if (companion is not null)
+        {
+            int slotIndex = companion.CurrentSyncSlotIndex;
+            string label = slotIndex >= 0
+                ? companion.CurrentSyncSlotName
+                : "AEGIS";
+            EmitSignal(SignalName.AegisSlotChanged, slotIndex, label, true);
+            return;
+        }
+
+        int playerSlotIndex = _symbiosisController?.AegisSlotIndex ?? -1;
+        string playerLabel = playerSlotIndex >= 0
+            ? AegisSyncSlotCatalog.GetSlot(playerSlotIndex).Label
+            : "Piloto";
+        EmitSignal(SignalName.AegisSlotChanged, playerSlotIndex, playerLabel, false);
+    }
+
+    private void CancelAegisSyncWindow()
+    {
+        if (_aegisSyncWindowRemaining <= 0.0f)
+            return;
+
+        _aegisSyncWindowRemaining = 0.0f;
+        EmitSignal(SignalName.AegisSyncWindowChanged, false);
+    }
+
     private void HandleAegisSyncPress()
     {
         if (IsAegisUnavailable())
@@ -2291,10 +2502,27 @@ public partial class PlayerController :
 
     internal void AdvanceAegisSyncWindow(double delta)
     {
-        if (!HasPendingAegisSyncTap)
-            return;
         if (!double.IsFinite(delta) || delta < 0.0 || delta > float.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(delta));
+        float step = (float)delta;
+        _aegisSyncCooldownRemaining = Mathf.Max(0.0f, _aegisSyncCooldownRemaining - step);
+        _aegisSlotCycleCooldownRemaining = Mathf.Max(
+            0.0f,
+            _aegisSlotCycleCooldownRemaining - step);
+
+        if (_aegisSyncWindowRemaining > 0.0f)
+        {
+            _aegisSyncWindowRemaining = Mathf.Max(0.0f, _aegisSyncWindowRemaining - step);
+            if (_aegisSyncWindowRemaining <= 0.0f)
+            {
+                _aegisSyncStrikeConsumed = true;
+                _aegisSyncCooldownRemaining = AegisSyncSlotCatalog.Settings.AssistCooldownSeconds;
+                EmitSignal(SignalName.AegisSyncWindowChanged, false);
+            }
+        }
+
+        if (!HasPendingAegisSyncTap)
+            return;
         if (IsAegisUnavailable())
         {
             CancelPendingAegisSync();
@@ -2314,6 +2542,8 @@ public partial class PlayerController :
     public void CancelPendingAegisSync()
     {
         _aegisSyncTapTimeRemaining = NoPendingAegisSyncTap;
+        CancelAegisSyncWindow();
+        _aegisSyncStrikeConsumed = true;
     }
 
     private void ExecuteAegisCallOrRegroup()

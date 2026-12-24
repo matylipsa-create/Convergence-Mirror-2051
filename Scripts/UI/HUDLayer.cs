@@ -1,5 +1,6 @@
 using System;
 using ConquerOfDarkness.Contracts;
+using Convergence.Modes.Horde;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -57,6 +58,14 @@ public partial class HUDLayer : CanvasLayer
     private Label? _booleanIndicatorLabel;
     private Label? _comboWindowIndicatorLabel;
     private Label? _lastHitTrophyIndicatorLabel;
+    private Label? _aegisSlotLabel;
+    private Label? _aegisSyncLabel;
+    private Label? _eventBannerLabel;
+    private Label? _comboChannelLabel;
+    private Label? _flowChannelLabel;
+    private Label? _debugTelemetryLabel;
+    private ColorRect? _eventBannerBackplate;
+    private ColorRect? _flowIndicator;
     private Label? _ammoLabel;
     private Label? _consumablesLabel;
     private ColorRect? _mantisOverlay;
@@ -65,13 +74,22 @@ public partial class HUDLayer : CanvasLayer
     private bool _mantisShaderLoadAttempted;
     private ProgressBar? _healthBar;
     private ProgressBar? _fatigueBar;
+    private ProgressBar? _aegisSyncProgress;
+    private ProgressBar? _comboWindowProgress;
     private Orchestrator? _orchestrator;
     private ShelterManagementPanel? _shelterPanel;
+    private HordeLootAndScoringSystem? _hudScoringSystem;
     private bool _restoreCapturedMouse;
     private PlayerController? _hudPlayer;
     private SceneTree? _sceneTree;
     private byte _lastBooleanIndicators;
     private bool _hasBooleanIndicators;
+    private bool _aegisWasPerfectWindow;
+    private bool _debugTelemetryEnabled;
+    private bool _eventBannerHighPriority;
+    private float _eventBannerRemaining;
+    private float _comboWindowRemaining;
+    private Timer? _debugTelemetryTimer;
 
     public override void _Ready()
     {
@@ -152,6 +170,45 @@ public partial class HUDLayer : CanvasLayer
             new Color(1.0f, 0.78f, 0.31f));
         statusPanel.AddChild(_lastHitTrophyIndicatorLabel);
 
+        _aegisSlotLabel = new Label
+        {
+            Name = "AegisActiveSlot",
+            Text = "AEGIS // PILOTO",
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _aegisSlotLabel.AddThemeFontSizeOverride("font_size", 8);
+        _aegisSlotLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(0.35f, 0.95f, 0.82f));
+        statusPanel.AddChild(_aegisSlotLabel);
+
+        _aegisSyncLabel = new Label
+        {
+            Name = "AegisSyncTimingLabel",
+            Text = "SYNC // TAP T IN THE RING",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _aegisSyncLabel.AddThemeFontSizeOverride("font_size", 8);
+        _aegisSyncLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(1.0f, 0.78f, 0.31f));
+        statusPanel.AddChild(_aegisSyncLabel);
+
+        _aegisSyncProgress = new ProgressBar
+        {
+            Name = "AegisSyncTimingRing",
+            MinValue = 0.0,
+            MaxValue = 100.0,
+            Value = 0.0,
+            ShowPercentage = false,
+            Visible = false,
+            CustomMinimumSize = new Vector2(120.0f, 7.0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        statusPanel.AddChild(_aegisSyncProgress);
+
+        BuildPresentationChannels();
         _shelterPanel.Closed += OnShelterClosed;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed += OnRifleSelected;
@@ -174,9 +231,15 @@ public partial class HUDLayer : CanvasLayer
         OnPresentationStateWordChanged(_orchestrator.StateWord);
         if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
             BindPlayer(player);
+        if (GetTree().GetFirstNodeInGroup(HordeLootAndScoringSystem.HordeGroupName)
+            is HordeLootAndScoringSystem scoringSystem)
+        {
+            BindScoringSystem(scoringSystem);
+        }
 
         _sceneTree = GetTree();
         _sceneTree.NodeAdded += OnSceneNodeAdded;
+        UpdatePresentationProcessState();
     }
 
     public override void _ExitTree()
@@ -219,6 +282,20 @@ public partial class HUDLayer : CanvasLayer
         if (_hudPlayer is not null && GodotObject.IsInstanceValid(_hudPlayer))
         {
             _hudPlayer.DamageTaken -= OnPlayerDamageTaken;
+            _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
+            _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
+        }
+        if (_hudScoringSystem is not null &&
+            GodotObject.IsInstanceValid(_hudScoringSystem))
+        {
+            _hudScoringSystem.ComboChanged -= OnComboChanged;
+            _hudScoringSystem.LootCollected -= OnLootCollected;
+        }
+        if (_debugTelemetryTimer is not null &&
+            GodotObject.IsInstanceValid(_debugTelemetryTimer))
+        {
+            _debugTelemetryTimer.Timeout -= OnDebugTelemetryTimeout;
+            _debugTelemetryTimer.Stop();
         }
 
         if (_orchestrator is null || !GodotObject.IsInstanceValid(_orchestrator))
@@ -237,6 +314,10 @@ public partial class HUDLayer : CanvasLayer
         {
             Callable.From(() => BindPlayer(player)).CallDeferred();
         }
+        else if (node is HordeLootAndScoringSystem scoringSystem)
+        {
+            Callable.From(() => BindScoringSystem(scoringSystem)).CallDeferred();
+        }
     }
 
     private void BindPlayer(PlayerController player)
@@ -244,6 +325,13 @@ public partial class HUDLayer : CanvasLayer
         if (_hudPlayer == player || !GodotObject.IsInstanceValid(player))
         {
             return;
+        }
+
+        if (_hudPlayer is not null && GodotObject.IsInstanceValid(_hudPlayer))
+        {
+            _hudPlayer.DamageTaken -= OnPlayerDamageTaken;
+            _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
+            _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
         }
 
         _hudPlayer = player;
@@ -259,6 +347,123 @@ public partial class HUDLayer : CanvasLayer
             SetAmmo(weapon.CurrentAmmo, weapon.ReserveAmmo);
         }
         player.DamageTaken += OnPlayerDamageTaken;
+        player.AegisSlotChanged += OnAegisSlotChanged;
+        player.AegisSyncWindowChanged += OnAegisSyncWindowChanged;
+        player.PublishAegisHudState();
+    }
+
+    private void BindScoringSystem(HordeLootAndScoringSystem scoringSystem)
+    {
+        if (_hudScoringSystem == scoringSystem ||
+            !GodotObject.IsInstanceValid(scoringSystem))
+        {
+            return;
+        }
+
+        if (_hudScoringSystem is not null &&
+            GodotObject.IsInstanceValid(_hudScoringSystem))
+        {
+            _hudScoringSystem.ComboChanged -= OnComboChanged;
+            _hudScoringSystem.LootCollected -= OnLootCollected;
+        }
+
+        _hudScoringSystem = scoringSystem;
+        scoringSystem.ComboChanged += OnComboChanged;
+        scoringSystem.LootCollected += OnLootCollected;
+        OnComboChanged(scoringSystem.KillStreak, scoringSystem.ComboMultiplier);
+    }
+
+    public override void _Process(double delta)
+    {
+        bool shouldProcess = false;
+        PlayerController? player = _hudPlayer;
+        ProgressBar? ring = _aegisSyncProgress;
+        if (player is not null &&
+            ring is not null &&
+            GodotObject.IsInstanceValid(player) &&
+            ring.Visible)
+        {
+            ring.Value = player.AegisSyncWindowProgress * 100.0f;
+            bool perfectWindow = player.IsAegisSyncPerfectWindow;
+            if (_aegisWasPerfectWindow != perfectWindow)
+            {
+                _aegisWasPerfectWindow = perfectWindow;
+                ring.Modulate = perfectWindow
+                    ? new Color(0.35f, 1.0f, 0.65f)
+                    : new Color(1.0f, 0.78f, 0.31f);
+                if (_aegisSyncLabel is not null)
+                    _aegisSyncLabel.Text = perfectWindow
+                        ? "SYNC // HIT NOW"
+                        : "SYNC // TAP T IN THE RING";
+            }
+
+            shouldProcess = true;
+        }
+
+        if (_eventBannerRemaining > 0.0f)
+        {
+            _eventBannerRemaining = Mathf.Max(0.0f, _eventBannerRemaining - (float)delta);
+            if (_eventBannerRemaining == 0.0f &&
+                _eventBannerBackplate is not null &&
+                _eventBannerLabel is not null)
+            {
+                _eventBannerBackplate.Visible = false;
+                _eventBannerLabel.Visible = false;
+                _eventBannerHighPriority = false;
+            }
+            else
+                shouldProcess = true;
+        }
+
+        if (_comboWindowRemaining > 0.0f && _comboWindowProgress is not null)
+        {
+            _comboWindowRemaining = Mathf.Max(0.0f, _comboWindowRemaining - (float)delta);
+            _comboWindowProgress.Value = _comboWindowRemaining /
+                GetComboDecayDuration() * 100.0f;
+            if (_comboWindowRemaining == 0.0f)
+            {
+                _comboWindowProgress.Visible = false;
+                if (_comboChannelLabel is not null)
+                    _comboChannelLabel.Visible = false;
+            }
+            else
+            {
+                shouldProcess = true;
+            }
+        }
+
+        if (!shouldProcess)
+            SetProcess(false);
+    }
+
+    private void OnAegisSlotChanged(int slotIndex, string slotLabel, bool companionTarget)
+    {
+        if (_aegisSlotLabel is null)
+            return;
+
+        string slotText = slotIndex >= 0
+            ? $"SLOT {slotIndex + 1} {slotLabel}"
+            : slotLabel;
+        _aegisSlotLabel.Text = companionTarget
+            ? $"AEGIS {slotText} // COMPANERO"
+            : $"AEGIS {slotText}";
+    }
+
+    private void OnAegisSyncWindowChanged(bool active)
+    {
+        if (_aegisSyncProgress is null || _aegisSyncLabel is null)
+            return;
+
+        _aegisSyncProgress.Visible = active;
+        _aegisSyncLabel.Visible = active;
+        _aegisSyncProgress.Value = 0.0;
+        _aegisWasPerfectWindow = false;
+        if (active)
+        {
+            _aegisSyncProgress.Modulate = new Color(1.0f, 0.78f, 0.31f);
+            _aegisSyncLabel.Text = "SYNC // TAP T IN THE RING";
+        }
+        UpdatePresentationProcessState();
     }
 
     public void SetSquadVitals(float healthPercent, float fatiguePercent)
@@ -330,6 +535,7 @@ public partial class HUDLayer : CanvasLayer
             return;
         }
 
+        byte previousFlags = _lastBooleanIndicators;
         _hasBooleanIndicators = true;
         _lastBooleanIndicators = flags;
         if (_booleanIndicatorLabel is null ||
@@ -358,6 +564,242 @@ public partial class HUDLayer : CanvasLayer
         _comboWindowIndicatorLabel.Visible = comboWindow;
         _lastHitTrophyIndicatorLabel.Text = lastHitTrophy ? "LAST HIT TROPHY" : string.Empty;
         _lastHitTrophyIndicatorLabel.Visible = lastHitTrophy;
+
+        bool isFase2 = (flags & BooleanAtlasMasks.IsFase2) != 0;
+        _flowIndicator!.Color = isFase2
+            ? new Color(0.76f, 0.96f, 1.0f)
+            : surge
+                ? new Color(1.0f, 0.55f, 0.19f)
+                : new Color(0.24f, 0.65f, 0.68f);
+        _flowChannelLabel!.Text = isFase2
+            ? "FLOW // OVERDRIVE"
+            : surge ? "FLOW // SURGE" : "FLOW // STANDBY";
+
+        if (lastHitTrophy &&
+            (previousFlags & BooleanAtlasMasks.LastHitTrophy) == 0)
+        {
+            ShowEventBanner("LAST HIT", highPriority: true);
+        }
+    }
+
+    public void ShowEventBanner(
+        string text,
+        bool highPriority,
+        float durationSeconds = 2.5f)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (!float.IsFinite(durationSeconds) || durationSeconds <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds));
+        if (_eventBannerRemaining > 0.0f &&
+            _eventBannerHighPriority &&
+            !highPriority)
+        {
+            return;
+        }
+        if (_eventBannerLabel is null || _eventBannerBackplate is null)
+            throw new InvalidOperationException("HUD presentation channels are not initialized.");
+
+        _eventBannerHighPriority = highPriority;
+        _eventBannerLabel.Text = text;
+        _eventBannerLabel.Visible = true;
+        _eventBannerBackplate.Color = highPriority
+            ? new Color(0.44f, 0.13f, 0.10f, 0.9f)
+            : new Color(0.08f, 0.31f, 0.36f, 0.88f);
+        _eventBannerLabel.AddThemeColorOverride(
+            "font_color",
+            highPriority
+                ? new Color(1.0f, 0.78f, 0.43f)
+                : new Color(0.61f, 0.94f, 1.0f));
+        _eventBannerBackplate.Visible = true;
+        _eventBannerRemaining = durationSeconds;
+        UpdatePresentationProcessState();
+    }
+
+    private void OnComboChanged(int killStreak, float multiplier)
+    {
+        if (_comboChannelLabel is null || _comboWindowProgress is null)
+            return;
+
+        if (killStreak <= 0)
+        {
+            _comboWindowRemaining = 0.0f;
+            _comboChannelLabel.Visible = false;
+            _comboWindowProgress.Visible = false;
+            UpdatePresentationProcessState();
+            return;
+        }
+
+        string rank = killStreak >= 50 ? "S"
+            : killStreak >= 35 ? "A"
+            : killStreak >= 20 ? "B"
+            : killStreak >= 10 ? "C"
+            : killStreak >= 5 ? "D+" : "D";
+        _comboChannelLabel.Text = $"COMBO {killStreak:D2} // RANK {rank} // x{multiplier:0.0}";
+        _comboChannelLabel.Visible = true;
+        _comboWindowProgress.Visible = true;
+        _comboWindowRemaining = GetComboDecayDuration();
+        _comboWindowProgress.Value = 100.0;
+        UpdatePresentationProcessState();
+    }
+
+    private void OnLootCollected(int rarity, int pointsAwarded)
+    {
+        _ = pointsAwarded;
+        if (rarity == (int)LootRarity.Epic)
+            ShowEventBanner("ITEM ÉPICO", highPriority: true);
+        else if (rarity == (int)LootRarity.Legendary)
+            ShowEventBanner("ITEM LEGENDARY", highPriority: true);
+    }
+
+    private void BuildPresentationChannels()
+    {
+        var channelRoot = new Control
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorRight = 1.0f,
+            AnchorBottom = 1.0f
+        };
+        AddChild(channelRoot);
+
+        _eventBannerBackplate = new ColorRect
+        {
+            Name = "EventBannerBackplate",
+            Visible = false,
+            Color = new Color(0.44f, 0.13f, 0.10f, 0.9f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -220.0f,
+            OffsetTop = 42.0f,
+            OffsetRight = 220.0f,
+            OffsetBottom = 82.0f
+        };
+        channelRoot.AddChild(_eventBannerBackplate);
+        _eventBannerLabel = new Label
+        {
+            Name = "EventBanner",
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -210.0f,
+            OffsetTop = 42.0f,
+            OffsetRight = 210.0f,
+            OffsetBottom = 82.0f
+        };
+        _eventBannerLabel.AddThemeFontSizeOverride("font_size", 18);
+        channelRoot.AddChild(_eventBannerLabel);
+
+        _comboChannelLabel = new Label
+        {
+            Name = "ComboChannel",
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            OffsetLeft = -300.0f,
+            OffsetTop = 0.42f * GetViewport().GetVisibleRect().Size.Y,
+            OffsetRight = -28.0f,
+            OffsetBottom = 0.42f * GetViewport().GetVisibleRect().Size.Y + 28.0f
+        };
+        _comboChannelLabel.AddThemeFontSizeOverride("font_size", 16);
+        _comboChannelLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.78f, 0.43f));
+        channelRoot.AddChild(_comboChannelLabel);
+        _comboWindowProgress = new ProgressBar
+        {
+            Name = "ComboWindowRing",
+            MinValue = 0.0,
+            MaxValue = 100.0,
+            Value = 0.0,
+            ShowPercentage = false,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            OffsetLeft = -260.0f,
+            OffsetTop = 0.42f * GetViewport().GetVisibleRect().Size.Y + 30.0f,
+            OffsetRight = -28.0f,
+            OffsetBottom = 0.42f * GetViewport().GetVisibleRect().Size.Y + 36.0f
+        };
+        channelRoot.AddChild(_comboWindowProgress);
+
+        _flowIndicator = new ColorRect
+        {
+            Name = "FlowIndicator",
+            Color = new Color(0.24f, 0.65f, 0.68f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            OffsetLeft = -14.0f,
+            OffsetTop = 0.5f * GetViewport().GetVisibleRect().Size.Y - 36.0f,
+            OffsetRight = -6.0f,
+            OffsetBottom = 0.5f * GetViewport().GetVisibleRect().Size.Y + 36.0f
+        };
+        channelRoot.AddChild(_flowIndicator);
+        _flowChannelLabel = new Label
+        {
+            Name = "FlowChannel",
+            Text = "FLOW // STANDBY",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            OffsetLeft = -176.0f,
+            OffsetTop = 0.5f * GetViewport().GetVisibleRect().Size.Y - 14.0f,
+            OffsetRight = -24.0f,
+            OffsetBottom = 0.5f * GetViewport().GetVisibleRect().Size.Y + 14.0f
+        };
+        _flowChannelLabel.AddThemeFontSizeOverride("font_size", 10);
+        _flowChannelLabel.AddThemeColorOverride("font_color", new Color(0.61f, 0.94f, 1.0f));
+        channelRoot.AddChild(_flowChannelLabel);
+
+        _debugTelemetryLabel = new Label
+        {
+            Name = "DebugTelemetry",
+            Text = string.Empty,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorTop = 1.0f,
+            AnchorBottom = 1.0f,
+            OffsetLeft = 14.0f,
+            OffsetTop = -52.0f,
+            OffsetRight = 360.0f,
+            OffsetBottom = -14.0f
+        };
+        _debugTelemetryLabel.AddThemeFontSizeOverride("font_size", 10);
+        _debugTelemetryLabel.AddThemeColorOverride("font_color", new Color(0.58f, 0.9f, 1.0f));
+        channelRoot.AddChild(_debugTelemetryLabel);
+        _debugTelemetryTimer = new Timer
+        {
+            WaitTime = 0.25,
+            OneShot = false,
+            Autostart = false
+        };
+        _debugTelemetryTimer.Timeout += OnDebugTelemetryTimeout;
+        AddChild(_debugTelemetryTimer);
+    }
+
+    private float GetComboDecayDuration() =>
+        _hudScoringSystem is { ComboDecayTime: > 0.0f } scoringSystem
+            ? scoringSystem.ComboDecayTime
+            : 3.0f;
+
+    private void UpdatePresentationProcessState() =>
+        SetProcess(
+            _eventBannerRemaining > 0.0f ||
+            _comboWindowRemaining > 0.0f ||
+            _debugTelemetryEnabled ||
+            (_aegisSyncProgress?.Visible ?? false));
+
+    private void OnDebugTelemetryTimeout()
+    {
+        if (_debugTelemetryEnabled && _debugTelemetryLabel is not null)
+        {
+            _debugTelemetryLabel.Text =
+                $"DEBUG // FPS {Engine.GetFramesPerSecond()} // COMBO {_hudScoringSystem?.KillStreak ?? 0}";
+        }
     }
 
     public void SetAmmo(int currentAmmo, int reserveAmmo)
@@ -442,6 +884,32 @@ public partial class HUDLayer : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey
+            {
+                Pressed: true,
+                Echo: false,
+                Keycode: Key.F3
+            })
+        {
+            _debugTelemetryEnabled = !_debugTelemetryEnabled;
+            if (_debugTelemetryLabel is not null)
+            {
+                _debugTelemetryLabel.Visible = _debugTelemetryEnabled;
+                if (_debugTelemetryEnabled)
+                {
+                    OnDebugTelemetryTimeout();
+                    _debugTelemetryTimer?.Start();
+                }
+                else
+                {
+                    _debugTelemetryTimer?.Stop();
+                }
+            }
+            UpdatePresentationProcessState();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (!@event.IsActionPressed("shelter_menu") ||
             @event is InputEventKey { Echo: true } ||
             _shelterPanel is null)
