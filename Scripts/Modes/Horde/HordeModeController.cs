@@ -56,6 +56,8 @@ public partial class HordeModeController : Node3D
     private const float CampPlazaSize = 44.0f;
     private const int MaximumRetainedEnemiesPerType = 12;
     private const int MaximumWaveEnemyCount = 3000;
+    private const int PrewarmedEnemiesPerHordeArchetype = 2;
+    private const int PrewarmedBossEnemies = 4;
     private const float MaximumSpawnMultiplier = 2.5f;
     private const float LodRefreshInterval = 0.25f;
     private const int LeaderWaveInterval = 10;
@@ -114,6 +116,7 @@ public partial class HordeModeController : Node3D
     private PlayerCenteredTerrainVisual? _campTerrainVisual;
     private MusicDirector? _musicDirector;
     private EnvironmentBinder? _environmentBinder;
+    private SceneTree? _enemyPrewarmTree;
     private PermanentHordeRewardPanel? _permanentRewardPanel;
     private HordeLootAndScoringSystem? _lootAndScoring;
     private HordeScoreboardController? _scoreboard;
@@ -150,6 +153,7 @@ public partial class HordeModeController : Node3D
     private int _pendingScrapMaterial;
     private int _enemyDefeatsInFlight;
     private int _riskFinalWave;
+    private int _enemyPrewarmIndex;
     private bool _firstBloodHandled;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
@@ -313,20 +317,12 @@ public partial class HordeModeController : Node3D
             _networkManager.ModeEventReceived += OnModeEventReceived;
         }
         _enemyFactory = new EnemyFactory();
-        _enemyFactory.LoadCatalog();
-        ValidateEnemyProfiles();
-        PrewarmEnemyPools();
-
-    // Auto-start Wave 1 when entering HordeCamp (replaces manual button press)
-    // This ensures gameplay begins immediately without requiring input harness
-    if (CurrentWave == 0)
-    {
-        StartNextWave();
-    }
+        StartStaggeredEnemyPoolPrewarm();
     }
 
     public override void _ExitTree()
     {
+        StopStaggeredEnemyPoolPrewarm();
         _spawningEnabled = false;
         if (_environmentBinder is not null)
         {
@@ -2131,11 +2127,87 @@ public partial class HordeModeController : Node3D
         UpdateHordeHud();
     }
 
-    private void PrewarmEnemyPools()
+    private void StartStaggeredEnemyPoolPrewarm()
     {
-        foreach (string enemyId in CombatArchetypes)
-            PrewarmEnemyPool(enemyId, 2);
-        PrewarmEnemyPool(BossEnemyId, 4);
+        _enemyPrewarmTree = GetTree();
+        _enemyPrewarmIndex = 0;
+        _enemyPrewarmTree.ProcessFrame += LoadEnemyCatalogAfterTransitionFrame;
+    }
+
+    private void LoadEnemyCatalogAfterTransitionFrame()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= LoadEnemyCatalogAfterTransitionFrame;
+        if (!IsInsideTree())
+        {
+            _enemyPrewarmTree = null;
+            return;
+        }
+
+        EnemyFactory factory = _enemyFactory
+            ?? throw new InvalidOperationException("Enemy factory is not initialized.");
+        factory.LoadCatalog();
+        ValidateEnemyProfiles();
+        tree.ProcessFrame += PrewarmNextEnemy;
+    }
+
+    private void PrewarmNextEnemy()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is null)
+            return;
+        if (!IsInsideTree())
+        {
+            StopStaggeredEnemyPoolPrewarm();
+            return;
+        }
+
+        int hordePrewarmCount = CombatArchetypes.Length * PrewarmedEnemiesPerHordeArchetype;
+        int totalPrewarmCount = hordePrewarmCount + PrewarmedBossEnemies;
+        if (_enemyPrewarmIndex >= totalPrewarmCount)
+        {
+            tree.ProcessFrame -= PrewarmNextEnemy;
+            tree.ProcessFrame += StartWaveAfterEnemyPrewarm;
+            return;
+        }
+
+        string enemyId = _enemyPrewarmIndex < hordePrewarmCount
+            ? CombatArchetypes[_enemyPrewarmIndex / PrewarmedEnemiesPerHordeArchetype]
+            : BossEnemyId;
+        PrewarmEnemyPool(enemyId, 1);
+        _enemyPrewarmIndex++;
+        if (_enemyPrewarmIndex == totalPrewarmCount)
+        {
+            tree.ProcessFrame -= PrewarmNextEnemy;
+            tree.ProcessFrame += StartWaveAfterEnemyPrewarm;
+        }
+    }
+
+    private void StartWaveAfterEnemyPrewarm()
+    {
+        SceneTree? tree = _enemyPrewarmTree;
+        if (tree is not null)
+        {
+            tree.ProcessFrame -= StartWaveAfterEnemyPrewarm;
+            _enemyPrewarmTree = null;
+        }
+
+        if (IsInsideTree() && CurrentWave == 0)
+            StartNextWave();
+    }
+
+    private void StopStaggeredEnemyPoolPrewarm()
+    {
+        if (_enemyPrewarmTree is null)
+            return;
+
+        _enemyPrewarmTree.ProcessFrame -= LoadEnemyCatalogAfterTransitionFrame;
+        _enemyPrewarmTree.ProcessFrame -= PrewarmNextEnemy;
+        _enemyPrewarmTree.ProcessFrame -= StartWaveAfterEnemyPrewarm;
+        _enemyPrewarmTree = null;
     }
 
     private EnemyController AcquireEnemy(string enemyId)

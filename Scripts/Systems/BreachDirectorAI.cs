@@ -15,6 +15,8 @@ public partial class BreachDirectorAI : Node
 {
     private const float ImaginaryNumberThreshold = 0.30f;
     private const float StableOperatorThreshold = 0.70f;
+    private const float StablePressureEnterThreshold = 0.75f;
+    private const float StablePressureExitThreshold = 0.50f;
     private const int MinimumNearbyUnits = 40;
     private const int MaximumNearbyUnits = 60;
     private static readonly BreachDirectorRulesDto DefaultRules = new()
@@ -31,6 +33,7 @@ public partial class BreachDirectorAI : Node
     public delegate void DistortionTriggeredEventHandler(float phantomUiJitter);
 
     private bool _distortionWasActive;
+    private bool _stablePressureActive;
     private BreachDirectorRulesDto _rules = DefaultRules;
 
     public void Configure(BreachDirectorRulesDto rules)
@@ -52,11 +55,27 @@ public partial class BreachDirectorAI : Node
         }
 
         _rules = rules;
+        _distortionWasActive = false;
+        _stablePressureActive = false;
     }
 
     public BreachDirective Evaluate(float mentalStability)
     {
-        BreachDirective directive = CalculateDirective(mentalStability, _rules);
+        BreachDirective calculated = CalculateDirective(mentalStability, _rules);
+        if (!_stablePressureActive && mentalStability >= StablePressureEnterThreshold)
+            _stablePressureActive = true;
+        else if (_stablePressureActive && mentalStability < StablePressureExitThreshold)
+            _stablePressureActive = false;
+
+        float spawnPressure = calculated.EnableSonicDistortion
+            ? _rules.LowStabilitySpawnPressure
+            : _stablePressureActive
+                ? _rules.StableSpawnPressure
+                : 1.0f;
+        BreachDirective directive = calculated with
+        {
+            SpawnPressureMultiplier = spawnPressure
+        };
         if (directive.EnableSonicDistortion && !_distortionWasActive)
         {
             GD.Print("[BreachDirectorAI] Imaginary threshold crossed; activating sonic distortion.");

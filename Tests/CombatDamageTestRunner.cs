@@ -414,6 +414,35 @@ public partial class CombatDamageTestRunner : Node
         AssertEqual(44, fractured.RecommendedNearbyHordeUnits, "Fractured operator recommended density");
         if (!fractured.EnableSonicDistortion || fractured.PhantomUiJitter <= 0.0f)
             throw new InvalidOperationException("Imaginary stability did not activate distortion.");
+
+        BreachDirectorAI hystereticDirector = new();
+        try
+        {
+            AssertEqual(
+                1.25f,
+                hystereticDirector.Evaluate(0.75f).SpawnPressureMultiplier,
+                "High stability did not SET stable pressure.");
+            AssertEqual(
+                1.25f,
+                hystereticDirector.Evaluate(0.50f).SpawnPressureMultiplier,
+                "Stable pressure cleared at the inclusive lower hysteresis boundary.");
+            AssertEqual(
+                1.0f,
+                hystereticDirector.Evaluate(0.49f).SpawnPressureMultiplier,
+                "Stable pressure did not RESET below the lower hysteresis boundary.");
+            AssertEqual(
+                1.0f,
+                hystereticDirector.Evaluate(0.74f).SpawnPressureMultiplier,
+                "Stable pressure SET inside the hysteresis band.");
+            AssertEqual(
+                1.25f,
+                hystereticDirector.Evaluate(0.75f).SpawnPressureMultiplier,
+                "Stable pressure did not SET again at the upper hysteresis boundary.");
+        }
+        finally
+        {
+            hystereticDirector.Free();
+        }
     }
 
     private void TestGravitationalLens()

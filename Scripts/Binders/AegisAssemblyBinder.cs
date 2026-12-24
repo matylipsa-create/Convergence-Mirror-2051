@@ -161,7 +161,7 @@ public static class AegisAssemblyRules
 
 public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 {
-    public const int MaxPartsPerCycle = 5;
+    public const int MaxPartsPerCycle = 1;
 
     private const string BaseMaterialPath = "res://Assets/Materials/AegisBase.tres";
     private readonly Dictionary<string, ShaderMaterial> _materials = new(StringComparer.OrdinalIgnoreCase);
@@ -171,7 +171,9 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
     private readonly long[] _biasA = new long[3];
     private readonly long[] _biasB = new long[3];
     private bool _initialized;
-    private float _initAccumulator;
+    private bool _assemblyDataReady;
+    private SceneTree? _assemblyStartTree;
+    private SceneTree? _assemblyBuildTree;
     private ShapeCatalog? _shapeCatalog;
     private ArtDirectionPalette? _artPalette;
     private PlayerProgressData? _progress;
@@ -218,24 +220,28 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             if (_visibilitySource is not null)
                 _visibilitySource.VisibilityChanged += OnVisibilityChanged;
         }
+
+        ScheduleAssemblyPreparation();
     }
 
 
-    public override void _Process(double delta)
+    private void BuildNextAssemblyPart()
     {
-        if (_initialized)
+        SceneTree? tree = _assemblyBuildTree;
+        if (tree is null)
             return;
-
-        _initAccumulator += (float)delta;
-        if (_initAccumulator < 0.1f) return; // Process in small chunks
-
-        // Load catalog/palette/save data/base material once (cheap JSON + resource load).
-        if (_shapeCatalog is null)
-            LoadAssemblyData();
+        if (_initialized || !_assemblyDataReady)
+        {
+            tree.ProcessFrame -= BuildNextAssemblyPart;
+            _assemblyBuildTree = null;
+            return;
+        }
 
         if (_shapeCatalog is null || _artPalette is null || _artPalette.Palette is null ||
             _progress is null || _selectedColorKey is null || _baseMaterial is null)
-            return; // Not ready yet.
+        {
+            throw new InvalidOperationException("AEGIS assembly data was not prepared before part generation.");
+        }
 
         ShapeCatalog catalog = _shapeCatalog;
         ArtDirectionPalette palette = _artPalette;
@@ -246,7 +252,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             throw new InvalidDataException($"Shape catalog '{ShapesCatalogPath}' contains no chassis parts.");
 
         int createdThisCycle = 0;
-        while (_partIndex < catalog.ChassisParts.Count && createdThisCycle < MaxPartsPerCycle)
+        if (_partIndex < catalog.ChassisParts.Count)
         {
             ChassisPart? part = catalog.ChassisParts[_partIndex];
             if (part is null)
@@ -289,10 +295,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
             _partIndex++;
             createdThisCycle++;
         }
-
-        while (_partIndex >= catalog.ChassisParts.Count &&
-               _loadoutPartIndex < _loadoutVisualPlan.Count &&
-               createdThisCycle < MaxPartsPerCycle)
+        else if (_loadoutPartIndex < _loadoutVisualPlan.Count)
         {
             AddLoadoutVisual(
                 _loadoutVisualPlan[_loadoutPartIndex],
@@ -310,15 +313,14 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         {
             _initialized = true;
             IsActive = false;
+            tree.ProcessFrame -= BuildNextAssemblyPart;
+            _assemblyBuildTree = null;
             GD.Print($"[{AgentName}] Ensambladas {_generatedParts.Count} piezas desde JSON.");
         }
-
-        _initAccumulator = 0.0f; // Reset accumulator after each chunk
     }
 
     /// <summary>
-    /// Loads the JSON catalogs, save/player data and base material once.
-    /// Cheap relative to mesh creation; safe to call from _Process.
+    /// Loads assembly data after the scene's transition frame, before incremental mesh creation.
     /// </summary>
     private void LoadAssemblyData()
     {
@@ -417,6 +419,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public override void _ExitTree()
     {
+        StopAssemblyPreparation();
         StopWatchingVisibility();
         AIOrchestrator.Instance?.UnregisterAgent(this);
     }
@@ -451,8 +454,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public void InitializeSynapse()
     {
-        // Assembly creation is driven incrementally by _Process (Boost60 pacing).
-        // Registration with the orchestrator must not block this frame.
+        ScheduleAssemblyPreparation();
     }
 
     public void SynapseProcess(double delta, GlobalTelemetry telemetry)
@@ -461,6 +463,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
 
     public void ShutdownSynapse()
     {
+        StopAssemblyPreparation();
         foreach (MeshInstance3D part in _generatedParts)
         {
             if (GodotObject.IsInstanceValid(part))
@@ -471,6 +474,7 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         _materials.Clear();
         _loadoutMeshes.Clear();
         _initialized = false;
+        _assemblyDataReady = false;
         _shapeCatalog = null;
         _artPalette = null;
         _progress = null;
@@ -489,6 +493,57 @@ public partial class AegisAssemblyBinder : Node3D, ISynapseAgent
         if (_initialized)
             ShutdownSynapse();
         InitializeSynapse();
+    }
+
+    private void ScheduleAssemblyPreparation()
+    {
+        if (_initialized ||
+            _assemblyStartTree is not null ||
+            _assemblyBuildTree is not null ||
+            !IsInsideTree())
+            return;
+
+        SceneTree tree = GetTree();
+        if (_assemblyDataReady)
+        {
+            _assemblyBuildTree = tree;
+            tree.ProcessFrame += BuildNextAssemblyPart;
+            return;
+        }
+
+        _assemblyStartTree = tree;
+        tree.ProcessFrame += PrepareAssemblyAfterTransitionFrame;
+    }
+
+    private void PrepareAssemblyAfterTransitionFrame()
+    {
+        SceneTree? tree = _assemblyStartTree;
+        if (tree is null)
+            return;
+
+        tree.ProcessFrame -= PrepareAssemblyAfterTransitionFrame;
+        _assemblyStartTree = null;
+        if (!IsInsideTree())
+            return;
+
+        LoadAssemblyData();
+        _assemblyDataReady = true;
+        _assemblyBuildTree = tree;
+        tree.ProcessFrame += BuildNextAssemblyPart;
+    }
+
+    private void StopAssemblyPreparation()
+    {
+        if (_assemblyStartTree is not null)
+        {
+            _assemblyStartTree.ProcessFrame -= PrepareAssemblyAfterTransitionFrame;
+            _assemblyStartTree = null;
+        }
+        if (_assemblyBuildTree is not null)
+        {
+            _assemblyBuildTree.ProcessFrame -= BuildNextAssemblyPart;
+            _assemblyBuildTree = null;
+        }
     }
 
     private void AddLoadoutVisual(
