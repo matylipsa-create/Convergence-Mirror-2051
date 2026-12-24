@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "state_word": {
+    "bits": 32,
+    "fields": {
+      "character_id": {
+        "shift": 16,
+        "bits": 16,
+        "mask": "0xFFFF0000"
+      },
+      "system_id": {
+        "shift": 8,
+        "bits": 8,
+        "mask": "0x0000FF00"
+      },
+      "player_meta": {
+        "shift": 0,
+        "bits": 8,
+        "mask": "0x000000FF"
+      }
+    }
+  },
+  "boolean_masks": {
+    "hp_crit_latch": {
+      "field": "player_meta",
+      "bit": 0,
+      "mask": 1
+    },
+    "hp_surge_30_10s": {
+      "field": "player_meta",
+      "bit": 1,
+      "mask": 2
+    },
+    "combo_window_ext": {
+      "field": "player_meta",
+      "bit": 2,
+      "mask": 4
+    },
+    "aegis_second_wind": {
+      "field": "player_meta",
+      "bit": 3,
+      "mask": 8
+    },
+    "last_hit_trophy": {
+      "field": "player_meta",
+      "bit": 4,
+      "mask": 16
+    },
+    "hud_overdrive_sync": {
+      "field": "player_meta",
+      "bit": 5,
+      "mask": 32
+    },
+    "is_fase2": {
+      "field": "player_meta",
+      "bit": 6,
+      "mask": 64
+    },
+    "row_ready": {
+      "field": "player_meta",
+      "bit": 7,
+      "mask": 128
+    }
+  }
+}

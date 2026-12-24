@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using ConquerOfDarkness.Campaign;
+using ConquerOfDarkness.Contracts;
 using ConquerOfDarkness.Narrative;
 using ConquerOfDarkness.Social;
 using ConquerOfDarkness.World;
@@ -217,6 +218,11 @@ public partial class Orchestrator : Node
 	public void SetPresentationStateWord(ushort characterId, byte systemId, byte playerMeta)
 	{
 		_stateWord = PackStateWord(characterId, systemId, playerMeta);
+	}
+
+	public void SetPresentationFlag(byte flagMask, bool enabled)
+	{
+		_stateWord = BooleanAtlasMasks.WithFlag(_stateWord, flagMask, enabled);
 	}
 
 	public bool EnqueueCombatDeath(

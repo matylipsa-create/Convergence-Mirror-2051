@@ -1,4 +1,5 @@
 using System;
+using ConquerOfDarkness.Contracts;
 using Godot;
 
 namespace ConquerOfDarkness;
@@ -53,6 +54,7 @@ public partial class HUDLayer : CanvasLayer
     private Label? _scrapLabel;
     private Label? _healthLabel;
     private Label? _fatigueLabel;
+    private Label? _booleanIndicatorLabel;
     private Label? _ammoLabel;
     private Label? _consumablesLabel;
     private ColorRect? _mantisOverlay;
@@ -66,6 +68,8 @@ public partial class HUDLayer : CanvasLayer
     private bool _restoreCapturedMouse;
     private PlayerController? _hudPlayer;
     private SceneTree? _sceneTree;
+    private byte _lastBooleanIndicators;
+    private bool _hasBooleanIndicators;
 
     public override void _Ready()
     {
@@ -105,6 +109,21 @@ public partial class HUDLayer : CanvasLayer
                 "HUDLayer requires valid status controls and a shelter management panel.");
         }
 
+        VBoxContainer statusPanel = GetNode<VBoxContainer>(
+            "Overlay/TopLeft_Corner/SquadStatusPanel");
+        _booleanIndicatorLabel = new Label
+        {
+            Name = "BooleanIndicators",
+            Text = string.Empty,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _booleanIndicatorLabel.AddThemeFontSizeOverride("font_size", 8);
+        _booleanIndicatorLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(0.35f, 0.95f, 0.82f));
+        statusPanel.AddChild(_booleanIndicatorLabel);
+
         _shelterPanel.Closed += OnShelterClosed;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/RifleButton").Pressed += OnRifleSelected;
@@ -120,9 +139,11 @@ public partial class HUDLayer : CanvasLayer
 
         _orchestrator.CrisisTensionChanged += OnCrisisTensionChanged;
         _orchestrator.PointsChanged += OnPointsChanged;
+        _orchestrator.PresentationStateWordChanged += OnPresentationStateWordChanged;
 
         OnCrisisTensionChanged(_orchestrator.CrisisTension);
         OnPointsChanged(_orchestrator.Points, _orchestrator.Scrap);
+        OnPresentationStateWordChanged(_orchestrator.StateWord);
         if (GetTree().GetFirstNodeInGroup("Player") is PlayerController player)
             BindPlayer(player);
 
@@ -179,6 +200,7 @@ public partial class HUDLayer : CanvasLayer
 
         _orchestrator.CrisisTensionChanged -= OnCrisisTensionChanged;
         _orchestrator.PointsChanged -= OnPointsChanged;
+        _orchestrator.PresentationStateWordChanged -= OnPresentationStateWordChanged;
     }
 
     private void OnSceneNodeAdded(Node node)
@@ -202,7 +224,7 @@ public partial class HUDLayer : CanvasLayer
             player.CurrentArmorPatches,
             Mathf.CeilToInt(player.MedkitUseTimeRemaining),
             Mathf.CeilToInt(player.ArmorPatchTimeRemaining));
-        SetSquadHealth(player.Health);
+        SetPlayerHealth(player.Health, player.MaxHealth);
         WeaponController? weapon = player.CurrentWeapon;
         if (weapon is not null)
         {
@@ -252,9 +274,61 @@ public partial class HUDLayer : CanvasLayer
         }
     }
 
+    private void SetPlayerHealth(float hp, float maxHp)
+    {
+        if (!float.IsFinite(hp) || !float.IsFinite(maxHp) || maxHp <= 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxHp),
+                "Player health and maximum health must be finite, with a positive maximum.");
+        }
+
+        SetSquadHealth(Mathf.Clamp(hp / maxHp, 0.0f, 1.0f) * 100.0f);
+    }
+
     private void OnPlayerDamageTaken(float amount, float health)
     {
-        SetSquadHealth(health);
+        if (_hudPlayer is not null)
+        {
+            SetPlayerHealth(health, _hudPlayer.MaxHealth);
+        }
+    }
+
+    private void OnPresentationStateWordChanged(long stateWord)
+    {
+        byte flags = BooleanAtlasMasks.GetPlayerMetaFlags(unchecked((uint)stateWord));
+        if (_hasBooleanIndicators && flags == _lastBooleanIndicators)
+        {
+            return;
+        }
+
+        _hasBooleanIndicators = true;
+        _lastBooleanIndicators = flags;
+        if (_booleanIndicatorLabel is null)
+        {
+            return;
+        }
+
+        bool critical = (flags & BooleanAtlasMasks.HpCritLatch) != 0;
+        bool surge = (flags & BooleanAtlasMasks.HpSurge30In10Seconds) != 0;
+        bool streak = (flags & (BooleanAtlasMasks.ComboWindowExtended |
+                                BooleanAtlasMasks.LastHitTrophy)) != 0;
+
+        _booleanIndicatorLabel.Text = critical
+            ? "HP CRITICAL"
+            : surge && streak
+                ? "SURGE // STREAK"
+                : surge
+                    ? "HP SURGE"
+                    : streak
+                        ? "COMBO STREAK"
+                        : string.Empty;
+        _booleanIndicatorLabel.Visible = _booleanIndicatorLabel.Text.Length > 0;
+        _booleanIndicatorLabel.AddThemeColorOverride(
+            "font_color",
+            critical
+                ? new Color(1.0f, 0.34f, 0.31f)
+                : new Color(0.35f, 0.95f, 0.82f));
     }
 
     public void SetAmmo(int currentAmmo, int reserveAmmo)

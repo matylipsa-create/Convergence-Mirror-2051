@@ -1,5 +1,7 @@
 extends Node
 
+const BooleanAtlasMasks = preload("res://Scripts/Contracts/boolean_atlas_masks.gd")
+
 var _bridge: Node
 var _orchestrator: Node
 var _hud_layer: Node
@@ -201,9 +203,9 @@ func _build_labels() -> void:
 
 func _on_state_word_changed(state_word: int) -> void:
 	var word: int = state_word & 0xFFFFFFFF
-	var character_id: int = (word >> 16) & 0xFFFF
-	var system_id: int = (word >> 8) & 0xFF
-	var player_meta: int = word & 0xFF
+	var character_id: int = BooleanAtlasMasks.get_character_id(word)
+	var system_id: int = BooleanAtlasMasks.get_system_id(word)
+	var player_meta: int = BooleanAtlasMasks.get_player_meta_flags(word)
 	if _state_word_label != null:
 		_state_word_label.text = "STATE // CHAR %04X / SYS %02X / META %02X" % [
 			character_id, system_id, player_meta
