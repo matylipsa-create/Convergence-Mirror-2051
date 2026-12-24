@@ -22,6 +22,18 @@ public static class BooleanAtlasMasks
 	public const byte RowReady = 1 << 7;
 
 	public const byte AllFlagsMask = byte.MaxValue;
+	public const byte EncounterLatchMask =
+		HpCritLatch |
+		HpSurge30In10Seconds |
+		ComboWindowExtended |
+		AegisSecondWind |
+		HudOverdriveSync |
+		IsFase2;
+	public const byte PersistentMetaMask = LastHitTrophy;
+	public const byte CycleMetaMask = RowReady;
+
+	public static bool IsValidFlagMask(byte flagMask) =>
+		flagMask != 0 && (flagMask & (flagMask - 1)) == 0;
 
 	public static ushort GetCharacterId(uint stateWord) =>
 		(ushort)((stateWord & CharacterIdWordMask) >> CharacterIdShift);
@@ -35,9 +47,24 @@ public static class BooleanAtlasMasks
 	public static bool IsSet(uint stateWord, byte flagMask) =>
 		(GetPlayerMetaFlags(stateWord) & flagMask) != 0;
 
+	public static uint WithHysteresis(
+		uint stateWord,
+		byte flagMask,
+		float value,
+		float setThreshold,
+		float resetThreshold)
+	{
+		ValidateHysteresis(flagMask, value, setThreshold, resetThreshold);
+		bool isSet = IsSet(stateWord, flagMask);
+		bool shouldSet = isSet
+			? value < resetThreshold
+			: value <= setThreshold;
+		return WithFlag(stateWord, flagMask, shouldSet);
+	}
+
 	public static uint WithFlag(uint stateWord, byte flagMask, bool enabled)
 	{
-		if (flagMask == 0 || (flagMask & (flagMask - 1)) != 0)
+		if (!IsValidFlagMask(flagMask))
 			throw new ArgumentOutOfRangeException(nameof(flagMask), "Exactly one boolean mask is required.");
 
 		byte playerMeta = GetPlayerMetaFlags(stateWord);
@@ -45,5 +72,37 @@ public static class BooleanAtlasMasks
 			? (byte)(playerMeta | flagMask)
 			: (byte)(playerMeta & ~flagMask);
 		return (stateWord & ~PlayerMetaWordMask) | playerMeta;
+	}
+
+	public static uint ClearFlags(uint stateWord, byte flagMask)
+	{
+		if (flagMask == 0)
+			throw new ArgumentOutOfRangeException(nameof(flagMask));
+		return stateWord & ~(uint)flagMask;
+	}
+
+	public static uint ClearEncounterLatches(uint stateWord) =>
+		ClearFlags(stateWord, EncounterLatchMask);
+
+	public static uint ResetPresentationWord(uint stateWord) =>
+		stateWord & PersistentMetaMask;
+
+	private static void ValidateHysteresis(
+		byte flagMask,
+		float value,
+		float setThreshold,
+		float resetThreshold)
+	{
+		if (!IsValidFlagMask(flagMask))
+			throw new ArgumentOutOfRangeException(nameof(flagMask), "Exactly one boolean mask is required.");
+		if (!float.IsFinite(value) ||
+			!float.IsFinite(setThreshold) ||
+			!float.IsFinite(resetThreshold) ||
+			resetThreshold <= setThreshold)
+		{
+			throw new ArgumentOutOfRangeException(
+				nameof(resetThreshold),
+				"Hysteresis values must be finite and resetThreshold must exceed setThreshold.");
+		}
 	}
 }

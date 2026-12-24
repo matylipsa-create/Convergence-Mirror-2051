@@ -1712,9 +1712,11 @@ public partial class HordeModeController : Node3D
         _completionSavePending = false;
         if (_deathExitPending)
         {
+            Orchestrator.Instance?.ClearEncounterLatches();
             await FinalizePlayerDeathAsync();
             return;
         }
+        Orchestrator.Instance?.ClearEncounterLatches();
         ApplySliceTransition(CurrentWave);
         EmitSignal(SignalName.WaveCompleted, CurrentWave);
         EventBus.Instance.EmitHordeWaveCompleted(CurrentWave);

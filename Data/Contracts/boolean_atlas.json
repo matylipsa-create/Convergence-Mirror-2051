@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "state_word": {
     "bits": 32,
     "fields": {
@@ -20,46 +20,119 @@
       }
     }
   },
+  "reset_policy": {
+    "scope_field": "scope",
+    "external_progression_flags": [
+      "gray_core_unlocked",
+      "ng3_active"
+    ],
+    "external_progression_policy": "These flags are outside state_word and are not changed by atlas reset helpers."
+  },
   "boolean_masks": {
     "hp_crit_latch": {
       "field": "player_meta",
       "bit": 0,
-      "mask": 1
+      "mask": 1,
+      "owner": "player_health",
+      "set_on": "health_ratio_at_or_below_set_threshold",
+      "reset_on": [
+        "health_ratio_at_or_above_reset_threshold",
+        "encounter_closed"
+      ],
+      "hysteresis": {
+        "direction": "low_to_set",
+        "set_threshold": 0.25,
+        "reset_threshold": 0.35
+      },
+      "scope": "encounter"
     },
     "hp_surge_30_10s": {
       "field": "player_meta",
       "bit": 1,
-      "mask": 2
+      "mask": 2,
+      "owner": "player_health",
+      "set_on": "healing_delta_at_least_30_within_10_seconds",
+      "reset_on": [
+        "ten_second_window_elapsed",
+        "encounter_closed"
+      ],
+      "hysteresis": null,
+      "scope": "encounter"
     },
     "combo_window_ext": {
       "field": "player_meta",
       "bit": 2,
-      "mask": 4
+      "mask": 4,
+      "owner": "horde_combo",
+      "set_on": "combo_window_extended",
+      "reset_on": [
+        "combo_window_expired",
+        "encounter_closed"
+      ],
+      "hysteresis": null,
+      "scope": "encounter"
     },
     "aegis_second_wind": {
       "field": "player_meta",
       "bit": 3,
-      "mask": 8
+      "mask": 8,
+      "owner": "aegis_defense",
+      "set_on": "second_wind_triggered",
+      "reset_on": [
+        "encounter_closed"
+      ],
+      "hysteresis": null,
+      "scope": "encounter"
     },
     "last_hit_trophy": {
       "field": "player_meta",
       "bit": 4,
-      "mask": 16
+      "mask": 16,
+      "owner": "combat_awards",
+      "set_on": "qualifying_last_hit_awarded",
+      "reset_on": [
+        "profile_reset"
+      ],
+      "hysteresis": null,
+      "scope": "persistent"
     },
     "hud_overdrive_sync": {
       "field": "player_meta",
       "bit": 5,
-      "mask": 32
+      "mask": 32,
+      "owner": "hud_overdrive",
+      "set_on": "overdrive_sync_started",
+      "reset_on": [
+        "overdrive_sync_ended",
+        "encounter_closed"
+      ],
+      "hysteresis": null,
+      "scope": "encounter"
     },
     "is_fase2": {
       "field": "player_meta",
       "bit": 6,
-      "mask": 64
+      "mask": 64,
+      "owner": "boss_phase",
+      "set_on": "phase_two_entered",
+      "reset_on": [
+        "boss_encounter_closed"
+      ],
+      "hysteresis": null,
+      "scope": "encounter"
     },
     "row_ready": {
       "field": "player_meta",
       "bit": 7,
-      "mask": 128
+      "mask": 128,
+      "owner": "row_progression",
+      "set_on": "row_prerequisites_met",
+      "reset_on": [
+        "row_consumed",
+        "cycle_advanced"
+      ],
+      "hysteresis": null,
+      "scope": "cycle"
     }
   }
 }

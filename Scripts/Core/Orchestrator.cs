@@ -225,6 +225,30 @@ public partial class Orchestrator : Node
 		_stateWord = BooleanAtlasMasks.WithFlag(_stateWord, flagMask, enabled);
 	}
 
+	public void SetPresentationHysteresis(
+		byte flagMask,
+		float value,
+		float setThreshold,
+		float resetThreshold)
+	{
+		_stateWord = BooleanAtlasMasks.WithHysteresis(
+			_stateWord,
+			flagMask,
+			value,
+			setThreshold,
+			resetThreshold);
+	}
+
+	public void ClearEncounterLatches()
+	{
+		_stateWord = BooleanAtlasMasks.ClearEncounterLatches(_stateWord);
+	}
+
+	public void ResetPresentationWord()
+	{
+		_stateWord = BooleanAtlasMasks.ResetPresentationWord(_stateWord);
+	}
+
 	public bool EnqueueCombatDeath(
 		int actorId,
 		int killerId,
