@@ -55,6 +55,8 @@ public partial class HUDLayer : CanvasLayer
     private Label? _healthLabel;
     private Label? _fatigueLabel;
     private Label? _booleanIndicatorLabel;
+    private Label? _comboWindowIndicatorLabel;
+    private Label? _lastHitTrophyIndicatorLabel;
     private Label? _ammoLabel;
     private Label? _consumablesLabel;
     private ColorRect? _mantisOverlay;
@@ -123,6 +125,32 @@ public partial class HUDLayer : CanvasLayer
             "font_color",
             new Color(0.35f, 0.95f, 0.82f));
         statusPanel.AddChild(_booleanIndicatorLabel);
+
+        _comboWindowIndicatorLabel = new Label
+        {
+            Name = "ComboWindowIndicator",
+            Text = string.Empty,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _comboWindowIndicatorLabel.AddThemeFontSizeOverride("font_size", 8);
+        _comboWindowIndicatorLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(0.35f, 0.95f, 0.82f));
+        statusPanel.AddChild(_comboWindowIndicatorLabel);
+
+        _lastHitTrophyIndicatorLabel = new Label
+        {
+            Name = "LastHitTrophyIndicator",
+            Text = string.Empty,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _lastHitTrophyIndicatorLabel.AddThemeFontSizeOverride("font_size", 8);
+        _lastHitTrophyIndicatorLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(1.0f, 0.78f, 0.31f));
+        statusPanel.AddChild(_lastHitTrophyIndicatorLabel);
 
         _shelterPanel.Closed += OnShelterClosed;
         GetNode<Button>("Overlay/BottomLeft_Corner/RoleSelectionButtons/LeaderButton").Pressed += OnLeaderSelected;
@@ -304,31 +332,32 @@ public partial class HUDLayer : CanvasLayer
 
         _hasBooleanIndicators = true;
         _lastBooleanIndicators = flags;
-        if (_booleanIndicatorLabel is null)
+        if (_booleanIndicatorLabel is null ||
+            _comboWindowIndicatorLabel is null ||
+            _lastHitTrophyIndicatorLabel is null)
         {
             return;
         }
 
         bool critical = (flags & BooleanAtlasMasks.HpCritLatch) != 0;
         bool surge = (flags & BooleanAtlasMasks.HpSurge30In10Seconds) != 0;
-        bool streak = (flags & (BooleanAtlasMasks.ComboWindowExtended |
-                                BooleanAtlasMasks.LastHitTrophy)) != 0;
+        bool comboWindow = (flags & BooleanAtlasMasks.ComboWindowExtended) != 0;
+        bool lastHitTrophy = (flags & BooleanAtlasMasks.LastHitTrophy) != 0;
 
         _booleanIndicatorLabel.Text = critical
             ? "HP CRITICAL"
-            : surge && streak
-                ? "SURGE // STREAK"
-                : surge
-                    ? "HP SURGE"
-                    : streak
-                        ? "COMBO STREAK"
-                        : string.Empty;
+            : surge ? "HP SURGE" : string.Empty;
         _booleanIndicatorLabel.Visible = _booleanIndicatorLabel.Text.Length > 0;
         _booleanIndicatorLabel.AddThemeColorOverride(
             "font_color",
             critical
                 ? new Color(1.0f, 0.34f, 0.31f)
                 : new Color(0.35f, 0.95f, 0.82f));
+
+        _comboWindowIndicatorLabel.Text = comboWindow ? "COMBO WINDOW EXTENDED" : string.Empty;
+        _comboWindowIndicatorLabel.Visible = comboWindow;
+        _lastHitTrophyIndicatorLabel.Text = lastHitTrophy ? "LAST HIT TROPHY" : string.Empty;
+        _lastHitTrophyIndicatorLabel.Visible = lastHitTrophy;
     }
 
     public void SetAmmo(int currentAmmo, int reserveAmmo)

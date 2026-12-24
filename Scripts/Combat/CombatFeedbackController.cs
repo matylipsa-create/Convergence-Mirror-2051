@@ -5,6 +5,8 @@ namespace ConquerOfDarkness;
 
 public partial class CombatFeedbackController : Node
 {
+    public event Action<float>? MicroHitstopRequested;
+
     [Export]
     public float ImpactMultiplier { get; set; } = 1.0f;
 
@@ -64,6 +66,24 @@ public partial class CombatFeedbackController : Node
     public void TriggerHitPulse(float intensity)
     {
         _hitPulse = Mathf.Clamp(_hitPulse + intensity, 0.0f, 1.5f);
+    }
+
+    /// <summary>
+    /// Requests caller-owned micro-hitstop/grace and applies camera recoil without changing parry timing.
+    /// </summary>
+    public void TriggerParryMicroHitstop(float durationSeconds, Vector3 recoilAxis, float recoilIntensity)
+    {
+        if (!float.IsFinite(durationSeconds) || durationSeconds <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds));
+        if (!float.IsFinite(recoilIntensity) || recoilIntensity < 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(recoilIntensity));
+        if (!float.IsFinite(recoilAxis.X) ||
+            !float.IsFinite(recoilAxis.Y) ||
+            !float.IsFinite(recoilAxis.Z))
+            throw new ArgumentOutOfRangeException(nameof(recoilAxis));
+
+        TriggerMuzzleRecoil(recoilIntensity, recoilAxis);
+        MicroHitstopRequested?.Invoke(durationSeconds);
     }
 
     public override void _Process(double delta)

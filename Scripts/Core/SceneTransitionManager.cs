@@ -20,6 +20,8 @@ namespace Sinerys.Vision.Core
         public static SceneTransitionManager Instance =>
             _instance ?? throw new System.InvalidOperationException("SceneTransitionManager is not initialized.");
 
+        public event Action<string, bool>? TransitionCompleted;
+
         private ColorRect? _overlay;
         private bool _transitioning = false;
 
@@ -41,6 +43,14 @@ namespace Sinerys.Vision.Core
 
         public void TransitionTo(string scenePath, TransitionType type = TransitionType.FadeToBlack, float duration = 0.8f)
         {
+            TryTransitionTo(scenePath, type, duration);
+        }
+
+        public bool TryTransitionTo(
+            string scenePath,
+            TransitionType type = TransitionType.FadeToBlack,
+            float duration = 0.8f)
+        {
             if (_overlay == null)
                 throw new System.InvalidOperationException("Scene transition overlay is not initialized.");
             if (string.IsNullOrWhiteSpace(scenePath))
@@ -49,10 +59,11 @@ namespace Sinerys.Vision.Core
                 throw new ArgumentOutOfRangeException(nameof(duration));
 
             if (_transitioning)
-                return;
+                return false;
             _transitioning = true;
             GD.Print($"[SceneTransitionManager] Transition → {scenePath} ({type}, {duration}s)");
             _ = TransitionToAsync(scenePath, duration);
+            return true;
         }
 
         private async Task TransitionToAsync(string scenePath, float duration)
@@ -60,6 +71,7 @@ namespace Sinerys.Vision.Core
             ColorRect overlay = _overlay
                 ?? throw new InvalidOperationException("Scene transition overlay is not initialized.");
             float halfDur = duration * 0.5f;
+            bool succeeded = false;
             try
             {
                 Error requestResult = ResourceLoader.LoadThreadedRequest(
@@ -98,6 +110,7 @@ namespace Sinerys.Vision.Core
                 Tween fadeIn = CreateTween();
                 fadeIn.TweenProperty(overlay, new NodePath("color:a"), 0.0f, halfDur);
                 await ToSignal(fadeIn, Tween.SignalName.Finished);
+                succeeded = true;
             }
             catch (Exception exception)
             {
@@ -107,6 +120,7 @@ namespace Sinerys.Vision.Core
             finally
             {
                 _transitioning = false;
+                TransitionCompleted?.Invoke(scenePath, succeeded);
             }
         }
 

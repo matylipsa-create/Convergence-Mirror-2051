@@ -10,6 +10,8 @@ var _talkback_label: Label
 var _network_label: Label
 var _combat_state_label: Label
 var _state_word_label: Label
+var _combo_window_label: Label
+var _last_hit_trophy_label: Label
 var _killfeed_label: Label
 var _talkback_tween: Tween
 var _combat_state_tween: Tween
@@ -193,6 +195,22 @@ func _build_labels() -> void:
 	_state_word_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(_state_word_label)
 
+	_combo_window_label = Label.new()
+	_combo_window_label.text = ""
+	_combo_window_label.position = Vector2(12.0, 336.0)
+	_combo_window_label.add_theme_font_size_override("font_size", 10)
+	_combo_window_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.82))
+	_combo_window_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(_combo_window_label)
+
+	_last_hit_trophy_label = Label.new()
+	_last_hit_trophy_label.text = ""
+	_last_hit_trophy_label.position = Vector2(12.0, 352.0)
+	_last_hit_trophy_label.add_theme_font_size_override("font_size", 10)
+	_last_hit_trophy_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.31))
+	_last_hit_trophy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(_last_hit_trophy_label)
+
 	_killfeed_label = Label.new()
 	_killfeed_label.text = ""
 	_killfeed_label.position = Vector2(12.0, 272.0)
@@ -210,6 +228,18 @@ func _on_state_word_changed(state_word: int) -> void:
 		_state_word_label.text = "STATE // CHAR %04X / SYS %02X / META %02X" % [
 			character_id, system_id, player_meta
 		]
+	if _combo_window_label != null:
+		var combo_window_extended: bool = BooleanAtlasMasks.is_set(
+			word, BooleanAtlasMasks.COMBO_WINDOW_EXT
+		)
+		_combo_window_label.text = "COMBO WINDOW EXTENDED" if combo_window_extended else ""
+		_combo_window_label.visible = combo_window_extended
+	if _last_hit_trophy_label != null:
+		var last_hit_trophy: bool = BooleanAtlasMasks.is_set(
+			word, BooleanAtlasMasks.LAST_HIT_TROPHY
+		)
+		_last_hit_trophy_label.text = "LAST HIT TROPHY" if last_hit_trophy else ""
+		_last_hit_trophy_label.visible = last_hit_trophy
 
 func _on_combat_death_published(
 	actor_id: int,

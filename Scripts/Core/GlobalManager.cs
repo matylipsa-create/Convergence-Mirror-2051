@@ -41,6 +41,7 @@ namespace Sinerys.Vision.Core
         private const string MainMenuScenePath = "res://Scenes/World/Main.tscn";
         private int _appliedGlobalVitalityRank;
         private string? _galleryReturnScenePath;
+        private bool _galleryReturnTransitionPending;
         public static GlobalManager Instance =>
             _instance ?? throw new System.InvalidOperationException("GlobalManager is not initialized.");
 
@@ -370,12 +371,19 @@ namespace Sinerys.Vision.Core
             string currentScenePath = GetTree().CurrentScene?.SceneFilePath ?? string.Empty;
             if (currentScenePath == ShootingGalleryScenePath)
             {
+                if (_galleryReturnTransitionPending)
+                    return;
+
                 string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
-                _galleryReturnScenePath = null;
-                if (string.Equals(returnPath, SSAlluvionScenePath, StringComparison.Ordinal))
-                    OpenSSAlluvion();
                 GD.Print($"[GlobalManager] Returning from shooting gallery to {returnPath}.");
-                SceneTransitionManager.Instance.TransitionTo(returnPath);
+                SceneTransitionManager transitionManager = SceneTransitionManager.Instance;
+                _galleryReturnTransitionPending = true;
+                transitionManager.TransitionCompleted += OnGalleryReturnTransitionCompleted;
+                if (!transitionManager.TryTransitionTo(returnPath))
+                {
+                    transitionManager.TransitionCompleted -= OnGalleryReturnTransitionCompleted;
+                    _galleryReturnTransitionPending = false;
+                }
                 return;
             }
 
@@ -387,6 +395,26 @@ namespace Sinerys.Vision.Core
         }
 
         public void OpenShootingGallery() => ToggleShootingGallery();
+
+        private void OnGalleryReturnTransitionCompleted(string scenePath, bool succeeded)
+        {
+            SceneTransitionManager.Instance.TransitionCompleted -= OnGalleryReturnTransitionCompleted;
+            _galleryReturnTransitionPending = false;
+
+            string returnPath = _galleryReturnScenePath ?? MainMenuScenePath;
+            if (!string.Equals(scenePath, returnPath, StringComparison.Ordinal))
+                return;
+            if (!succeeded)
+            {
+                GD.PushWarning(
+                    $"[GlobalManager] Gallery return to '{returnPath}' failed; keeping the return route for retry.");
+                return;
+            }
+
+            _galleryReturnScenePath = null;
+            if (string.Equals(returnPath, SSAlluvionScenePath, StringComparison.Ordinal))
+                OpenSSAlluvion();
+        }
 
         private void LoadHordeProgress()
         {
