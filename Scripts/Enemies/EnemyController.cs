@@ -219,12 +219,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			_baseBodyShapePosition = _bodyCollisionShape.Position;
 			if (_baseBodyShape is CapsuleShape3D capsuleShape)
 			{
-				_quadrupedBodyShape = capsuleShape.Duplicate() as CapsuleShape3D
-					?? throw new InvalidOperationException(
-						"Could not duplicate the enemy collision capsule for quadruped posture.");
-				_quadrupedBodyShape.Height = Mathf.Max(
-					_quadrupedBodyShape.Radius * 2.0f,
-					capsuleShape.Height * QuadrupedBodyHeightRatio);
+				_quadrupedBodyShape = CreateQuadrupedBodyShape(capsuleShape);
 			}
 		}
 		_visualRoot = GetNodeOrNull<Node3D>("EnemyVisual");
@@ -243,16 +238,56 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		}
 	}
 
+	public override void _EnterTree()
+	{
+		if (_quadrupedBodyShape is null &&
+			_baseBodyShape is CapsuleShape3D capsuleShape)
+		{
+			_quadrupedBodyShape = CreateQuadrupedBodyShape(capsuleShape);
+			if (_combatPatternBranch == CombatPatternBranch.D &&
+				_bodyCollisionShape is not null &&
+				GodotObject.IsInstanceValid(_bodyCollisionShape))
+			{
+				_bodyCollisionShape.Shape = _quadrupedBodyShape;
+				_bodyCollisionShape.Position = new Vector3(
+					_baseBodyShapePosition.X,
+					_baseBodyShapePosition.Y * QuadrupedBodyHeightRatio,
+					_baseBodyShapePosition.Z);
+			}
+		}
+	}
+
 	public override void _ExitTree()
 	{
 		AttackRequested -= OnAttackRequested;
 		Destroyed -= OnDestroyed;
+		PoolReturnHandler = null;
 		if (_attackWindupTimer is not null &&
 			GodotObject.IsInstanceValid(_attackWindupTimer))
 		{
 			_attackWindupTimer.Timeout -= ResolveTelegraphedAttack;
 			_attackWindupTimer.Stop();
 		}
+
+		if (_bodyCollisionShape is not null &&
+			GodotObject.IsInstanceValid(_bodyCollisionShape) &&
+			_baseBodyShape is not null)
+		{
+			_bodyCollisionShape.Shape = _baseBodyShape;
+			_bodyCollisionShape.Position = _baseBodyShapePosition;
+		}
+		_quadrupedBodyShape = null;
+	}
+
+	private static CapsuleShape3D CreateQuadrupedBodyShape(CapsuleShape3D capsuleShape)
+	{
+		CapsuleShape3D quadrupedBodyShape = capsuleShape.Duplicate() as CapsuleShape3D
+			?? throw new InvalidOperationException(
+				"Could not duplicate the enemy collision capsule for quadruped posture.");
+		quadrupedBodyShape.Height = Mathf.Max(
+			quadrupedBodyShape.Radius * 2.0f,
+			capsuleShape.Height * QuadrupedBodyHeightRatio);
+		return quadrupedBodyShape;
 	}
 
 	protected virtual void OnDestroyed()

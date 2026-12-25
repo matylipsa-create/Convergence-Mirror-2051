@@ -17,11 +17,19 @@ namespace ConquerOfDarkness.Tests;
 
 public partial class GameModesIntegrationTestRunner : Node
 {
+    private const int ExpectedHordePrewarmedEnemies = 12;
     private int _failures;
     private int _tests;
+    private string _testFilter = string.Empty;
 
     public override void _Ready()
     {
+        foreach (string argument in OS.GetCmdlineUserArgs())
+        {
+            if (argument.StartsWith("--only=", StringComparison.Ordinal))
+                _testFilter = argument.Substring("--only=".Length);
+        }
+
         Callable.From(RunTests).CallDeferred();
     }
 
@@ -43,6 +51,29 @@ public partial class GameModesIntegrationTestRunner : Node
 
         await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
         RestoreUserFile(savePath, hadSavedGame, savedGame);
+        if (_tests == 0)
+        {
+            GD.PushError($"[FAIL] No integration tests matched '{_testFilter}'.");
+            GetTree().Quit(1);
+            return;
+        }
+
+        long objectsBeforeCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourcesBeforeCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodesBeforeCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long objectsAfterCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourcesAfterCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodesAfterCollection = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
+        GD.Print(
+            $"[LeakAudit] Runner teardown ObjectCount={objectsBeforeCollection}->{objectsAfterCollection} " +
+            $"(delta {objectsAfterCollection - objectsBeforeCollection}); " +
+            $"ObjectResourceCount={resourcesBeforeCollection}->{resourcesAfterCollection} " +
+            $"(delta {resourcesAfterCollection - resourcesBeforeCollection}); " +
+            $"ObjectNodeCount={nodesBeforeCollection}->{nodesAfterCollection} " +
+            $"(delta {nodesAfterCollection - nodesBeforeCollection}).");
         GD.Print($"Game mode integration tests: {_tests - _failures}/{_tests} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -212,13 +243,35 @@ public partial class GameModesIntegrationTestRunner : Node
         eventBus.OnHordeBossSpawned += OnBossSpawned;
 
         HordeModeController? horde = null;
+        PackedScene? hordeScene = null;
+        EnemyController? pooledEnemy = null;
+        long objectCountBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourceCountBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodeCountBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
         try
         {
-            PackedScene scene = ResourceLoader.Load<PackedScene>(
+            hordeScene = ResourceLoader.Load<PackedScene>(
                 "res://Scenes/Modes/Horde/HordeCamp.tscn")
                 ?? throw new InvalidOperationException("HordeCamp scene could not be loaded.");
-            horde = scene.Instantiate<HordeModeController>();
+            horde = hordeScene.Instantiate<HordeModeController>();
             AddChild(horde);
+
+            if (HasUserArgument("--horde-teardown-before-prewarm"))
+                return;
+
+            if (HasUserArgument("--horde-teardown-after-prewarm"))
+            {
+                for (int frame = 0;
+                     frame < 300 && horde.PooledEnemyCount < ExpectedHordePrewarmedEnemies;
+                     frame++)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+
+                Assert(horde.PooledEnemyCount == ExpectedHordePrewarmedEnemies,
+                    "Horde prewarm did not retain its full pool before teardown.");
+                return;
+            }
 
             for (int frame = 0; frame < 300 && horde.CurrentWave == 0; frame++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -243,6 +296,11 @@ public partial class GameModesIntegrationTestRunner : Node
             Assert(horde.CurrentWave == 1, "Horde manager did not auto-start wave 1.");
             Assert(GetTree().GetNodesInGroup("Player").Count == 1,
                 "Horde integration must instantiate exactly one PlayerController.");
+            Node3D enemiesRoot = horde.GetNode<Node3D>("Enemies");
+            if (enemiesRoot.GetChildCount() > 0)
+                pooledEnemy = enemiesRoot.GetChild(0) as EnemyController;
+            Assert(pooledEnemy is not null && pooledEnemy.PoolReturnHandler is not null,
+                "Horde prewarm did not retain an enemy return handler before teardown.");
             Assert(startedWave == 1, "Horde wave-start event was not forwarded.");
             Assert(progressWave == 1, "Horde wave-progress event was not forwarded.");
             int expectedWaveCount = Mathf.Min(
@@ -276,11 +334,30 @@ public partial class GameModesIntegrationTestRunner : Node
         }
         finally
         {
+            int pooledCountBeforeTeardown = horde?.PooledEnemyCount ?? 0;
             horde?.Free();
+            horde = null;
+            hordeScene = null;
+            if (pooledEnemy is not null)
+                Assert(pooledEnemy.PoolReturnHandler is null,
+                    "Horde teardown retained a pooled enemy return-handler closure.");
+            pooledEnemy = null;
             RestoreUserFile("user://horde_progress.json", hadSavedProgress, savedProgress);
             eventBus.OnHordeWaveStarted -= OnWaveStarted;
             eventBus.OnHordeWaveProgress -= OnWaveProgress;
             eventBus.OnHordeBossSpawned -= OnBossSpawned;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            long objectCountAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+            long resourceCountAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+            long nodeCountAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
+            GD.Print(
+                $"[LeakAudit] Horde fixture ObjectCount={objectCountBefore}->{objectCountAfter} " +
+                $"PooledBeforeTeardown={pooledCountBeforeTeardown}; " +
+                $"(delta {objectCountAfter - objectCountBefore}); " +
+                $"ObjectResourceCount={resourceCountBefore}->{resourceCountAfter} " +
+                $"(delta {resourceCountAfter - resourceCountBefore}); " +
+                $"ObjectNodeCount={nodeCountBefore}->{nodeCountAfter} " +
+                $"(delta {nodeCountAfter - nodeCountBefore}).");
         }
     }
 
@@ -691,7 +768,13 @@ public partial class GameModesIntegrationTestRunner : Node
 
     private void RunTest(string name, Action test)
     {
+        if (!ShouldRunTest(name))
+            return;
+
         _tests++;
+        long objectsBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourcesBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodesBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
         try
         {
             test();
@@ -702,11 +785,21 @@ public partial class GameModesIntegrationTestRunner : Node
             _failures++;
             GD.PushError($"[FAIL] {name}: {exception}");
         }
+        finally
+        {
+            PrintLeakAudit(name, objectsBefore, resourcesBefore, nodesBefore);
+        }
     }
 
     private async Task RunTestAsync(string name, Func<Task> test)
     {
+        if (!ShouldRunTest(name))
+            return;
+
         _tests++;
+        long objectsBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourcesBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodesBefore = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
         try
         {
             await test();
@@ -717,6 +810,41 @@ public partial class GameModesIntegrationTestRunner : Node
             _failures++;
             GD.PushError($"[FAIL] {name}: {exception}");
         }
+        finally
+        {
+            PrintLeakAudit(name, objectsBefore, resourcesBefore, nodesBefore);
+        }
+    }
+
+    private static void PrintLeakAudit(
+        string name,
+        long objectsBefore,
+        long resourcesBefore,
+        long nodesBefore)
+    {
+        long objectsAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        long resourcesAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+        long nodesAfter = (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
+        GD.Print(
+            $"[LeakAudit] {name}: ObjectCount={objectsBefore}->{objectsAfter} " +
+            $"(delta {objectsAfter - objectsBefore}); ObjectResourceCount={resourcesBefore}->{resourcesAfter} " +
+            $"(delta {resourcesAfter - resourcesBefore}); ObjectNodeCount={nodesBefore}->{nodesAfter} " +
+            $"(delta {nodesAfter - nodesBefore}).");
+    }
+
+    private bool ShouldRunTest(string name) =>
+        string.IsNullOrEmpty(_testFilter) ||
+        string.Equals(name, _testFilter, StringComparison.Ordinal);
+
+    private static bool HasUserArgument(string argument)
+    {
+        foreach (string userArgument in OS.GetCmdlineUserArgs())
+        {
+            if (string.Equals(userArgument, argument, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     private static string ReadUserFile(string path, bool exists)
