@@ -55,7 +55,6 @@ public partial class HordeModeController : Node3D
     private const float MaximumSpawnMultiplier = 2.5f;
     private const float LodRefreshInterval = 0.25f;
     private const int PermanentBossInterval = 100;
-    private const string CampFloorTexturePath = "res://Assets/lightweight/texture_08_64x64.png";
     private const float CampFloorUvScale = 20.0f;
     private const float CampFloorGridStrength = 0.85f;
     private const int LeaderWaveInterval = EncounterProfiles.HordeBossInterval;
@@ -164,7 +163,6 @@ public partial class HordeModeController : Node3D
     private int _riskFinalWave;
     private int _enemyPrewarmIndex;
     private int _enemyScenePreloadIndex;
-    private bool _campFloorTextureLoadRequested;
     private bool _firstBloodHandled;
     private float _lodRefreshTimer;
     private float _directorRefreshTimer;
@@ -177,6 +175,12 @@ public partial class HordeModeController : Node3D
     private int _nextSteeringStableId = 1;
     private CombatPatternBinder? _combatPatternBinder;
     private CombatPatternDecision _combatPatternDecision;
+
+    [Export]
+    public PackedScene? HordePlayerSceneResource { get; private set; }
+
+    [Export]
+    public Texture2D? CampFloorTextureResource { get; private set; }
 
     [Signal]
     public delegate void WaveStartedEventHandler(int wave, int enemyCount, int difficulty);
@@ -263,6 +267,10 @@ public partial class HordeModeController : Node3D
         if (TotalWaves != VerticalSliceWaveCap)
             throw new InvalidOperationException(
                 $"{nameof(TotalWaves)} must match the shared Horde encounter profile ({VerticalSliceWaveCap}).");
+        if (HordePlayerSceneResource is null)
+            throw new InvalidOperationException("Horde player scene resource is not assigned.");
+        if (CampFloorTextureResource is null)
+            throw new InvalidOperationException("Horde camp floor texture resource is not assigned.");
 
         _combatPatternBinder = AIOrchestrator.Instance?.CombatPatterns;
         AIOrchestrator.Instance?.Artbinder?.BindHordeController(this);
@@ -391,17 +399,27 @@ public partial class HordeModeController : Node3D
         _enemyFactory = null;
     }
 
+    public Task PrepareForSceneExitAsync()
+    {
+        _spawningEnabled = false;
+        StopStaggeredEnemyPoolPrewarm();
+        return Task.CompletedTask;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         if (_lootAndScoring is { IsActive: true } lootAndScoring)
             lootAndScoring.SynapseProcess(delta, _lootTelemetry);
 
         UpdateSynapseTelemetry();
-        _directorRefreshTimer += (float)delta;
-        if (_directorRefreshTimer >= LodRefreshInterval)
+        if (_breachDirector is not null)
         {
-            _directorRefreshTimer -= LodRefreshInterval;
-            RefreshBreachDirective();
+            _directorRefreshTimer += (float)delta;
+            if (_directorRefreshTimer >= LodRefreshInterval)
+            {
+                _directorRefreshTimer -= LodRefreshInterval;
+                RefreshBreachDirective();
+            }
         }
 
         if (_spawningEnabled &&
@@ -2202,25 +2220,8 @@ public partial class HordeModeController : Node3D
         _enemyPrewarmTree = tree;
         _enemyPrewarmIndex = 0;
         _enemyScenePreloadIndex = 0;
-
-        Error playerRequest = ResourceLoader.LoadThreadedRequest(
-            "res://Scenes/Player/Player.tscn",
-            "PackedScene",
-            useSubThreads: true);
-        if (playerRequest != Error.Ok && playerRequest != Error.Busy)
-        {
-            throw new InvalidOperationException(
-                $"Could not start Horde player scene load (error: {playerRequest}).");
-        }
-        Error textureRequest = ResourceLoader.LoadThreadedRequest(
-            CampFloorTexturePath,
-            "Texture2D",
-            useSubThreads: true);
-        _campFloorTextureLoadRequested =
-            textureRequest == Error.Ok || textureRequest == Error.Busy;
-        if (!_campFloorTextureLoadRequested)
-            GD.PushWarning($"[HordeMode] Could not start floor texture load (error: {textureRequest}); using flat albedo.");
-
+        _hordePlayerScene = HordePlayerSceneResource;
+        _campFloorTexture = CampFloorTextureResource;
         ScheduleEnemyPrewarmCallback(LoadBreachDirectorRulesAfterTransitionFrame);
     }
 
@@ -2301,51 +2302,6 @@ public partial class HordeModeController : Node3D
         {
             StopStaggeredEnemyPoolPrewarm();
             return;
-        }
-
-        if (_hordePlayerScene is null)
-        {
-            ResourceLoader.ThreadLoadStatus playerStatus =
-                ResourceLoader.LoadThreadedGetStatus("res://Scenes/Player/Player.tscn");
-            if (playerStatus == ResourceLoader.ThreadLoadStatus.InProgress)
-            {
-                ScheduleEnemyPrewarmCallback(PollHordeResources);
-                return;
-            }
-            if (playerStatus != ResourceLoader.ThreadLoadStatus.Loaded ||
-                ResourceLoader.LoadThreadedGet("res://Scenes/Player/Player.tscn") is not PackedScene loadedPlayerScene)
-            {
-                throw new InvalidOperationException(
-                    $"Horde player scene threaded load failed (status: {playerStatus}).");
-            }
-            _hordePlayerScene = loadedPlayerScene;
-        }
-
-        if (_campFloorTextureLoadRequested && _campFloorTexture is null)
-        {
-            ResourceLoader.ThreadLoadStatus textureStatus =
-                ResourceLoader.LoadThreadedGetStatus(CampFloorTexturePath);
-            if (textureStatus == ResourceLoader.ThreadLoadStatus.InProgress)
-            {
-                ScheduleEnemyPrewarmCallback(PollHordeResources);
-                return;
-            }
-            if (textureStatus == ResourceLoader.ThreadLoadStatus.Loaded)
-            {
-                _campFloorTexture = ResourceLoader.LoadThreadedGet(CampFloorTexturePath) as Texture2D;
-                _campFloorTextureLoadRequested = false;
-                if (_campFloorTexture is null)
-                {
-                    GD.PushWarning(
-                        $"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' is not a Texture2D; using flat albedo.");
-                }
-            }
-            else
-            {
-                _campFloorTextureLoadRequested = false;
-                GD.PushWarning(
-                    $"[HordeMode] Lightweight floor texture '{CampFloorTexturePath}' failed to load; using flat albedo.");
-            }
         }
 
         if (_campFloorTexture is not null && _campFloorMaterial is not null)

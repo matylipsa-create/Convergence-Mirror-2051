@@ -1,10 +1,14 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Modes/Horde/HordeModeController.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/Binders/AluvionDirectorAgent.cs" id="2"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/Player.tscn" id="3_player"]
+[ext_resource type="Texture2D" path="res://Assets/lightweight/texture_08_64x64.png" id="4_floor"]
 
 [node name="HordeCamp" type="Node3D"]
 script = ExtResource("1")
+HordePlayerSceneResource = ExtResource("3_player")
+CampFloorTextureResource = ExtResource("4_floor")
 
 [node name="AluvionDirectorAgent" type="Node" parent="."]
 script = ExtResource("2")

@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Threading.Tasks;
+using Sinerys.Vision.Modes.Horde;
 
 namespace Sinerys.Vision.Core
 {
@@ -142,6 +143,9 @@ namespace Sinerys.Vision.Core
                 PackedScene scene = ResourceLoader.LoadThreadedGet(scenePath) as PackedScene
                     ?? throw new InvalidOperationException(
                         $"Loaded scene '{scenePath}' is not a PackedScene.");
+                if (sourceScene is HordeModeController hordeController)
+                    await hordeController.PrepareForSceneExitAsync();
+
                 SetTransitionPhase(SceneTransitionPhase.Swapping);
                 Error changeResult = GetTree().ChangeSceneToPacked(scene);
                 if (changeResult != Error.Ok)

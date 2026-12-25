@@ -21,6 +21,9 @@ public partial class GameModesIntegrationTestRunner : Node
     private int _failures;
     private int _tests;
     private string _testFilter = string.Empty;
+    private bool _runLeakCut;
+
+    private readonly record struct LeakCounts(long Objects, long Resources, long Nodes);
 
     public override void _Ready()
     {
@@ -28,6 +31,8 @@ public partial class GameModesIntegrationTestRunner : Node
         {
             if (argument.StartsWith("--only=", StringComparison.Ordinal))
                 _testFilter = argument.Substring("--only=".Length);
+            else if (string.Equals(argument, "--leak-cut", StringComparison.Ordinal))
+                _runLeakCut = true;
         }
 
         Callable.From(RunTests).CallDeferred();
@@ -35,6 +40,12 @@ public partial class GameModesIntegrationTestRunner : Node
 
     private async void RunTests()
     {
+        if (_runLeakCut)
+        {
+            await RunLeakCutAsync();
+            return;
+        }
+
         const string savePath = "user://savegame_slot_1.json";
         bool hadSavedGame = Godot.FileAccess.FileExists(savePath);
         string savedGame = ReadUserFile(savePath, hadSavedGame);
@@ -77,6 +88,84 @@ public partial class GameModesIntegrationTestRunner : Node
         GD.Print($"Game mode integration tests: {_tests - _failures}/{_tests} passed.");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
+
+    private async Task RunLeakCutAsync()
+    {
+        LeakCounts boot = CaptureLeakCounts();
+        PrintLeakCounts("boot", boot);
+
+        LeakCounts beforeFactory = CaptureLeakCounts();
+        using (var factory = new EnemyFactory())
+            factory.LoadEnemyCatalog();
+        CollectManagedGarbage();
+        PrintLeakDelta("EnemyFactory", beforeFactory, CaptureLeakCounts());
+
+        HordeModeController? horde = null;
+        PackedScene? hordeScene = null;
+        LeakCounts beforeHorde = CaptureLeakCounts();
+        try
+        {
+            hordeScene = ResourceLoader.Load<PackedScene>(
+                "res://Scenes/Modes/Horde/HordeCamp.tscn")
+                ?? throw new InvalidOperationException("HordeCamp scene could not be loaded.");
+            horde = hordeScene.Instantiate<HordeModeController>();
+            AddChild(horde);
+
+            await horde.PrepareForSceneExitAsync();
+            horde.Free();
+            horde = null;
+            hordeScene = null;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            CollectManagedGarbage();
+        }
+        catch (Exception exception)
+        {
+            _failures++;
+            GD.PushError($"[LeakCut] Horde teardown failed: {exception}");
+        }
+        finally
+        {
+            if (horde is not null)
+            {
+                await horde.PrepareForSceneExitAsync();
+                horde.Free();
+            }
+        }
+
+        PrintLeakDelta("Horde/no-prewarm", beforeHorde, CaptureLeakCounts());
+        PrintLeakCounts("exit-before-quit", CaptureLeakCounts());
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private static LeakCounts CaptureLeakCounts() =>
+        new(
+            (long)Performance.GetMonitor(Performance.Monitor.ObjectCount),
+            (long)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount),
+            (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount));
+
+    private static void CollectManagedGarbage()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
+
+    private static void PrintLeakCounts(string phase, in LeakCounts counts) =>
+        GD.Print(
+            $"[LeakCut] {phase}: ObjectCount={counts.Objects}; " +
+            $"ObjectResourceCount={counts.Resources}; ObjectNodeCount={counts.Nodes}.");
+
+    private static void PrintLeakDelta(
+        string phase,
+        in LeakCounts before,
+        in LeakCounts after) =>
+        GD.Print(
+            $"[LeakCut] {phase}: ObjectCount={before.Objects}->{after.Objects} " +
+            $"(delta {after.Objects - before.Objects}); " +
+            $"ObjectResourceCount={before.Resources}->{after.Resources} " +
+            $"(delta {after.Resources - before.Resources}); " +
+            $"ObjectNodeCount={before.Nodes}->{after.Nodes} " +
+            $"(delta {after.Nodes - before.Nodes}).");
 
     private void TestEncounterProfiles()
     {
@@ -335,6 +424,8 @@ public partial class GameModesIntegrationTestRunner : Node
         finally
         {
             int pooledCountBeforeTeardown = horde?.PooledEnemyCount ?? 0;
+            if (horde is not null)
+                await horde.PrepareForSceneExitAsync();
             horde?.Free();
             horde = null;
             hordeScene = null;
