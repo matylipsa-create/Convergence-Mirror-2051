@@ -284,13 +284,23 @@ public partial class GameModesGapsTestRunner : Node
         var state = new WorldEventSaveData();
         var scheduler = new WorldEventScheduler();
         WorldEventSnapshot initial = scheduler.Evaluate(state, 100);
+        long expectedNext = WorldEventScheduler.GetNextHostLocalBoundaryUnixSeconds(100);
         Assert(initial.IsActive == false && initial.BossId == "" &&
-               initial.NextUnixSeconds == 100 + WorldEventScheduler.IntervalSeconds,
-            "World event initial schedule is incorrect.");
+               initial.NextUnixSeconds == expectedNext &&
+               expectedNext > 100 &&
+               TimeZoneInfo.ConvertTimeFromUtc(
+                   DateTimeOffset.FromUnixTimeSeconds(expectedNext).UtcDateTime,
+                   TimeZoneInfo.Local).Hour % WorldEventScheduler.HostEventIntervalHours == 0,
+            "World event did not schedule on a future host-local four-hour boundary.");
 
         WorldEventSnapshot opened = scheduler.Evaluate(state, initial.NextUnixSeconds);
         Assert(opened.IsActive && opened.BossId == "world_boss:mirror_horde",
             "Four-hour world boss did not open.");
+        Assert(state.NextEventUnixSeconds > initial.NextUnixSeconds &&
+               TimeZoneInfo.ConvertTimeFromUtc(
+                   DateTimeOffset.FromUnixTimeSeconds(state.NextEventUnixSeconds).UtcDateTime,
+                   TimeZoneInfo.Local).Hour % WorldEventScheduler.HostEventIntervalHours == 0,
+            "Recurring world boss event did not retain the host-local schedule.");
         scheduler.CloseActiveWorldBoss(state);
         Assert(!state.WorldBossActive && state.WorldBossHealthPercent == 100,
             "World boss close did not reset state.");

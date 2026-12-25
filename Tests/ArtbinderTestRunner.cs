@@ -47,9 +47,17 @@ public partial class ArtbinderTestRunner : Node
         Assert(
             HardwareCapabilityDetector.GetLowFpsThresholdForProfile(PerformanceProfile.Boost60) == 45.0f,
             "The Boost60 profile must use the exact 45 FPS throttle threshold.");
-        AssertThrows<ArgumentOutOfRangeException>(
-            () => new ArtbinderSynapseAgent().SetLowFpsThreshold(60.0f),
-            "The Artbinder threshold must not diverge from the fixed 45 FPS rule.");
+        var invalidThresholdAgent = new ArtbinderSynapseAgent();
+        try
+        {
+            AssertThrows<ArgumentOutOfRangeException>(
+                () => invalidThresholdAgent.SetLowFpsThreshold(60.0f),
+                "The Artbinder threshold must not diverge from the fixed 45 FPS rule.");
+        }
+        finally
+        {
+            invalidThresholdAgent.Free();
+        }
 
         ArtbinderDecision atThreshold = Evaluate(
             45, false, true, 0, 0.2f, true, default);

@@ -16,6 +16,10 @@ public enum LootRarity
 public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
 {
     public const string HordeGroupName = "HordeLootAndScoringSystems";
+    public const int WavesPerScoreMultiplierStep = 3;
+    public const int Wave100RewardThresholdPoints = 1_500;
+    public const int Wave100RewardBonusPoints = 1_500;
+    public const float ScoreMultiplierPerWaveStep = 0.9f;
 
     private readonly HashSet<string> _unlockedPassives = new(StringComparer.Ordinal);
     private int _currentScore;
@@ -29,6 +33,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     private int _droneScans;
     private float _comboMultiplier = 1.0f;
     private float _comboTimer;
+    private float _waveScoreMultiplier = 1.0f;
 
     public string AgentName => "Horde_Loot_Scoring_System";
     public AgentBias Bias => AgentBias.Gameplay;
@@ -43,6 +48,7 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
     public int HarpoonComboCount => _harpoonCombos;
     public int DroneScanCount => _droneScans;
     public float ComboMultiplier => _comboMultiplier;
+    public float WaveScoreMultiplier => _waveScoreMultiplier;
     public IReadOnlyCollection<string> UnlockedPassives => _unlockedPassives;
     public bool HasPassive(string passiveId)
     {
@@ -136,21 +142,64 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
         _comboTimer = ComboDecayTime;
         _comboMultiplier = Mathf.Min(1.0f + (_killStreak * 0.1f), 3.0f);
 
-        long scoreDelta = (long)Math.Round(basePoints * (double)_comboMultiplier);
+        long scoreDelta = (long)Math.Round(
+            basePoints * (double)_comboMultiplier * _waveScoreMultiplier);
         int earnedPoints = (int)Math.Min(int.MaxValue, Math.Round(scoreDelta * 0.5));
         _currentScore = SaturatingAdd(_currentScore, scoreDelta);
         _currentPoints = SaturatingAdd(_currentPoints, earnedPoints);
         _unbankedPoints = SaturatingAdd(_unbankedPoints, earnedPoints);
 
-        GD.Print(
-            $"[{AgentName}] Kill #{_killStreak} | Combo: x{_comboMultiplier:F1} | " +
-            $"+{scoreDelta} score | +{earnedPoints} pts");
         EmitSignal(SignalName.ScoreChanged, _currentScore, _currentPoints);
         EmitSignal(SignalName.ComboChanged, _killStreak, _comboMultiplier);
 
         LootRarity rarity = RollLootRarity();
         DropLoot(rarity, deathPosition);
         CheckPassiveUnlocks();
+    }
+
+    public static float CalculateWaveScoreMultiplier(int wave)
+    {
+        if (wave <= 0)
+            throw new ArgumentOutOfRangeException(nameof(wave));
+
+        return Mathf.Pow(
+            ScoreMultiplierPerWaveStep,
+            wave / (float)WavesPerScoreMultiplierStep);
+    }
+
+    public void SetWaveScoreMultiplier(float multiplier)
+    {
+        if (!float.IsFinite(multiplier) || multiplier <= 0.0f)
+            throw new ArgumentOutOfRangeException(nameof(multiplier));
+        _waveScoreMultiplier = multiplier;
+    }
+
+    public int GrantWave100MilestoneReward(Vector3 position)
+    {
+        if (!float.IsFinite(position.X) ||
+            !float.IsFinite(position.Y) ||
+            !float.IsFinite(position.Z))
+        {
+            throw new ArgumentOutOfRangeException(nameof(position));
+        }
+
+        int scoreBonus = CalculateWave100ScoreBonus(_currentPoints);
+        int pointsNeeded = scoreBonus / 2;
+        _currentScore = SaturatingAdd(_currentScore, scoreBonus);
+        _currentPoints = SaturatingAdd(_currentPoints, pointsNeeded);
+        _unbankedPoints = SaturatingAdd(_unbankedPoints, pointsNeeded);
+        DropLoot(LootRarity.Legendary, position);
+        EmitSignal(SignalName.ScoreChanged, _currentScore, _currentPoints);
+        CheckPassiveUnlocks();
+        return scoreBonus;
+    }
+
+    public static int CalculateWave100ScoreBonus(int currentPoints)
+    {
+        if (currentPoints < 0)
+            throw new ArgumentOutOfRangeException(nameof(currentPoints));
+        int thresholdGap = Math.Max(0, Wave100RewardThresholdPoints - currentPoints);
+        return Math.Max(Wave100RewardBonusPoints, thresholdGap) * 2;
     }
 
     public int GetCurrentScore() => _currentScore;
@@ -308,7 +357,6 @@ public partial class HordeLootAndScoringSystem : Node, ISynapseAgent
         lootRoot.AddChild(pickup);
         pickup.GlobalPosition = position;
         EmitSignal(SignalName.LootDropped, (int)rarity, position, color, pointValue);
-        GD.Print($"[{AgentName}] Loot dropeado: {rarity} en {position}.");
     }
 
     private void AwardLootPoints(LootRarity rarity, int points)

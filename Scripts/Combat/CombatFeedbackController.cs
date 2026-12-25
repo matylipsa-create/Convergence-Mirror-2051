@@ -34,8 +34,9 @@ public partial class CombatFeedbackController : Node
     private float _hitPulse;
     private float _impactCharge;
     private float _flashStrength;
-    private float _microHitstopRemaining;
     private bool _dispatchingMicroHitstop;
+    private bool _ownsTreePause;
+    private Timer? _hitstopTimer;
 
     public override void _Ready()
     {
@@ -47,6 +48,14 @@ public partial class CombatFeedbackController : Node
 
         if (GetParent() is CanvasLayer canvasLayer)
             _hitOverlay = canvasLayer.GetNodeOrNull<ColorRect>("HitOverlay");
+        _hitstopTimer = new Timer
+        {
+            Name = "HitstopTimer",
+            OneShot = true,
+            ProcessMode = ProcessModeEnum.Always
+        };
+        _hitstopTimer.Timeout += ReleaseHitstop;
+        AddChild(_hitstopTimer);
         MicroHitstopRequested -= ApplyRequestedMicroHitstop;
         MicroHitstopRequested += ApplyRequestedMicroHitstop;
     }
@@ -65,6 +74,14 @@ public partial class CombatFeedbackController : Node
     public override void _ExitTree()
     {
         MicroHitstopRequested -= ApplyRequestedMicroHitstop;
+        if (_hitstopTimer is not null && GodotObject.IsInstanceValid(_hitstopTimer))
+        {
+            _hitstopTimer.Timeout -= ReleaseHitstop;
+            _hitstopTimer.Stop();
+        }
+        if (_ownsTreePause && GodotObject.IsInstanceValid(this))
+            GetTree().Paused = false;
+        _ownsTreePause = false;
         RestoreCameraOffsets();
     }
 
@@ -98,9 +115,8 @@ public partial class CombatFeedbackController : Node
     public void TriggerFailedParryPenalty(float durationSeconds = 0.25f)
     {
         float clampedDuration = Mathf.Clamp(durationSeconds, 0.01f, 0.25f);
-        TriggerHitPulse(0.45f);
+        TriggerHitPulse(0.45f + clampedDuration * 0.2f);
         TriggerMuzzleRecoil(0.2f, Vector3.Left);
-        TriggerParryMicroHitstop(clampedDuration, Vector3.Back, 0.15f);
     }
 
     public void TriggerLastHitFeedback()
@@ -122,7 +138,7 @@ public partial class CombatFeedbackController : Node
             !float.IsFinite(recoilAxis.Y) ||
             !float.IsFinite(recoilAxis.Z))
             throw new ArgumentOutOfRangeException(nameof(recoilAxis));
-        if (_dispatchingMicroHitstop || _microHitstopRemaining > 0.0f)
+        if (_dispatchingMicroHitstop || (_hitstopTimer?.TimeLeft ?? 0.0) > 0.0)
             return;
 
         float clampedDuration = Mathf.Clamp(durationSeconds, 0.01f, 0.08f);
@@ -140,19 +156,32 @@ public partial class CombatFeedbackController : Node
 
     private void ApplyRequestedMicroHitstop(float durationSeconds)
     {
-        _microHitstopRemaining = Mathf.Max(
-            _microHitstopRemaining,
-            Mathf.Clamp(durationSeconds, 0.01f, 0.08f));
+        SceneTree tree = GetTree();
+        if (!tree.Paused)
+        {
+            tree.Paused = true;
+            _ownsTreePause = true;
+        }
+
+        (_hitstopTimer
+            ?? throw new InvalidOperationException("Hitstop timer is not initialized."))
+            .Start(Mathf.Clamp(durationSeconds, 0.01f, 0.08f));
+    }
+
+    private void ReleaseHitstop()
+    {
+        if (!_ownsTreePause)
+            return;
+
+        _ownsTreePause = false;
+        GetTree().Paused = false;
     }
 
     public override void _Process(double delta)
     {
         float step = (float)delta;
-        if (_microHitstopRemaining > 0.0f)
-        {
-            _microHitstopRemaining = Mathf.Max(0.0f, _microHitstopRemaining - step);
+        if ((_hitstopTimer?.TimeLeft ?? 0.0) > 0.0)
             return;
-        }
 
         _recoilVelocity = _recoilVelocity.Lerp(Vector3.Zero, 0.11f + step * 2.0f);
         _currentShake = _currentShake.Lerp(Vector3.Zero, 0.14f + step * 3.0f);

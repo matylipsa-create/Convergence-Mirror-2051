@@ -4,6 +4,7 @@ using ConquerOfDarkness.Core;
 using ConquerOfDarkness.Contracts;
 using Convergence.Binders;
 using Convergence.Combat;
+using Convergence.Modes.Horde;
 using Convergence.Systems;
 using Godot;
 using Sinerys.Core.Persistence;
@@ -32,6 +33,7 @@ public partial class GameModesIntegrationTestRunner : Node
 
         await RunTestAsync("Horde manager forwards wave events", TestHordeEvents);
         RunTest("Campaign and Horde share encounter profiles", TestEncounterProfiles);
+        RunTest("Horde score curve and wave-100 milestone are configured", TestHordeMilestone);
         RunTest("Campaign and Horde share closed passage geometry", TestSharedPassageGeometry);
         RunTest("Boss countdown timing resolves at T-minus five", TestBossCountdownSchedule);
         RunTest("Encounter retry reset preserves persistent flags", TestEncounterRetryReset);
@@ -63,6 +65,33 @@ public partial class GameModesIntegrationTestRunner : Node
                horde.UsesStructures &&
                horde.UsesSharedLootScoring,
             "Horde profile must retain shared combat systems and its 20-wave boss schedule.");
+    }
+
+    private void TestHordeMilestone()
+    {
+        Assert(
+            Mathf.IsEqualApprox(
+                HordeLootAndScoringSystem.ScoreMultiplierPerWaveStep,
+                HordeLootAndScoringSystem.CalculateWaveScoreMultiplier(
+                    HordeLootAndScoringSystem.WavesPerScoreMultiplierStep)) &&
+            Mathf.IsEqualApprox(
+                0.81f,
+                HordeLootAndScoringSystem.CalculateWaveScoreMultiplier(
+                    HordeLootAndScoringSystem.WavesPerScoreMultiplierStep * 2)),
+            "Horde score scaling must compound exponentially once per three-wave step.");
+        Assert(
+            HordeModeController.GetScheduledBossId(HordeModeController.Wave100Milestone) ==
+                EncounterProfiles.HordeFinalBossId &&
+            HordeModeController.GetConfiguredBaseEnemyCount(
+                HordeModeController.Wave100Milestone) == 1,
+            "Wave 100 must schedule only its configured Colossus milestone boss.");
+        Assert(
+            HordeLootAndScoringSystem.CalculateWave100ScoreBonus(0) ==
+                HordeLootAndScoringSystem.Wave100RewardBonusPoints * 2 &&
+            HordeLootAndScoringSystem.CalculateWave100ScoreBonus(
+                HordeLootAndScoringSystem.Wave100RewardThresholdPoints) ==
+                HordeLootAndScoringSystem.Wave100RewardBonusPoints * 2,
+            "The configured wave-100 bonus must still award score after the threshold was reached.");
     }
 
     private void TestSharedPassageGeometry()
@@ -212,6 +241,8 @@ public partial class GameModesIntegrationTestRunner : Node
                 "Horde manager did not apply the director limit after the performance cap was raised.");
 
             Assert(horde.CurrentWave == 1, "Horde manager did not auto-start wave 1.");
+            Assert(GetTree().GetNodesInGroup("Player").Count == 1,
+                "Horde integration must instantiate exactly one PlayerController.");
             Assert(startedWave == 1, "Horde wave-start event was not forwarded.");
             Assert(progressWave == 1, "Horde wave-progress event was not forwarded.");
             int expectedWaveCount = Mathf.Min(

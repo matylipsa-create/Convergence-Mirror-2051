@@ -298,6 +298,7 @@ public partial class PlayerController :
     private bool _friendlyFireVetoActive;
     private bool _isParrying;
     private float _parryTimer;
+    private float _parryRecoveryRemaining;
     private float _directorVisualJitter;
     private float _horrorVisualJitter;
     private InputBuffer? _inputBuffer;
@@ -342,6 +343,9 @@ public partial class PlayerController :
 
     [Signal]
     public delegate void ParryStartedEventHandler();
+
+    [Signal]
+    public delegate void AttackTelegraphStartedEventHandler();
 
     [Signal]
     public delegate void HarpoonModeChangedEventHandler(int mode);
@@ -803,6 +807,19 @@ public partial class PlayerController :
             ParryMicroHitstopSeconds,
             Vector3.Back,
             0.35f);
+        AddCameraShake(0.10f, 0.12f);
+    }
+
+    public void NotifyIncomingAttack()
+    {
+        if (!_isDead)
+            EmitSignal(SignalName.AttackTelegraphStarted);
+    }
+
+    public void TriggerLastHitFeedback()
+    {
+        _combatFeedback?.TriggerLastHitFeedback();
+        AddCameraShake(0.12f, 0.16f);
     }
 
     public void AddCameraShake(float intensity, float duration)
@@ -907,7 +924,7 @@ public partial class PlayerController :
 
     public void StartParry()
     {
-        if (_isDead || _isParrying)
+        if (_isDead || _isParrying || _parryRecoveryRemaining > 0.0f)
             return;
 
         AIOrchestrator.Instance?.CombatPatterns?.RecordPlayerAction(
@@ -927,6 +944,7 @@ public partial class PlayerController :
 
         _isParrying = false;
         _parryTimer = 0.0f;
+        attacker.PlayImpactSfx();
         GD.Print("[Player] ¡PARRY EXITOSO!");
         FindHordeLootSystem()?.OnParry();
         EmitSignal(SignalName.ParrySucceeded);
@@ -2103,6 +2121,7 @@ public partial class PlayerController :
         }
 
         _harpoonCooldownRemaining = Mathf.Max(0.0f, _harpoonCooldownRemaining - deltaSeconds);
+        _parryRecoveryRemaining = Mathf.Max(0.0f, _parryRecoveryRemaining - deltaSeconds);
         if (_isParrying)
         {
             _parryTimer -= deltaSeconds;
@@ -2110,6 +2129,7 @@ public partial class PlayerController :
             {
                 _isParrying = false;
                 _parryTimer = 0.0f;
+                _parryRecoveryRemaining = 0.25f;
                 AIOrchestrator.Instance?.CombatPatterns?.RecordFailedParry(this);
                 _combatFeedback?.TriggerFailedParryPenalty(0.25f);
                 GD.Print("[Player] Ventana de parry cerrada sin bloqueo.");

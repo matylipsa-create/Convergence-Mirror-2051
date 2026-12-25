@@ -42,6 +42,58 @@ public static class BossCountdownSchedule
 public sealed class WorldEventScheduler
 {
 	public const long IntervalSeconds = 4 * 60 * 60;
+	public const int HostEventIntervalHours = 4;
+
+	public static long GetNextHostLocalBoundaryUnixSeconds(long utcUnixSeconds) =>
+		GetNextLocalBoundaryUnixSeconds(utcUnixSeconds, TimeZoneInfo.Local);
+
+	public static long GetNextLocalBoundaryUnixSeconds(
+		long utcUnixSeconds,
+		TimeZoneInfo localTimeZone)
+	{
+		if (utcUnixSeconds < 0)
+			throw new ArgumentOutOfRangeException(nameof(utcUnixSeconds));
+		ArgumentNullException.ThrowIfNull(localTimeZone);
+
+		DateTime localNow = TimeZoneInfo.ConvertTimeFromUtc(
+			DateTimeOffset.FromUnixTimeSeconds(utcUnixSeconds).UtcDateTime,
+			localTimeZone);
+		int nextBoundaryHour =
+			(localNow.Hour / HostEventIntervalHours + 1) * HostEventIntervalHours;
+		DateTime candidate = DateTime.SpecifyKind(
+			localNow.Date.AddHours(nextBoundaryHour),
+			DateTimeKind.Unspecified);
+
+		for (int attempt = 0; attempt < 12; attempt++, candidate = candidate.AddHours(HostEventIntervalHours))
+		{
+			if (localTimeZone.IsInvalidTime(candidate))
+				continue;
+
+			if (localTimeZone.IsAmbiguousTime(candidate))
+			{
+				long earliestFutureBoundary = long.MaxValue;
+				foreach (TimeSpan offset in localTimeZone.GetAmbiguousTimeOffsets(candidate))
+				{
+					long boundary = new DateTimeOffset(candidate, offset).ToUnixTimeSeconds();
+					if (boundary > utcUnixSeconds && boundary < earliestFutureBoundary)
+						earliestFutureBoundary = boundary;
+				}
+
+				if (earliestFutureBoundary != long.MaxValue)
+					return earliestFutureBoundary;
+				continue;
+			}
+
+			long next = new DateTimeOffset(
+				candidate,
+				localTimeZone.GetUtcOffset(candidate)).ToUnixTimeSeconds();
+			if (next > utcUnixSeconds)
+				return next;
+		}
+
+		throw new InvalidOperationException(
+			"Could not resolve a future four-hour host-local event boundary.");
+	}
 
 	public WorldEventSnapshot Evaluate(WorldEventSaveData state, long utcUnixSeconds)
 	{
@@ -51,13 +103,13 @@ public sealed class WorldEventScheduler
 
 		long next = state.NextEventUnixSeconds > 0
 			? state.NextEventUnixSeconds
-			: utcUnixSeconds + IntervalSeconds;
+			: GetNextHostLocalBoundaryUnixSeconds(utcUnixSeconds);
 		state.NextEventUnixSeconds = next;
 
 		if (utcUnixSeconds >= next)
 		{
 			state.LastEventUnixSeconds = next;
-			state.NextEventUnixSeconds = next + IntervalSeconds;
+			state.NextEventUnixSeconds = GetNextHostLocalBoundaryUnixSeconds(utcUnixSeconds);
 			state.WorldBossActive = true;
 			state.ActiveWorldBossId = "world_boss:mirror_horde";
 			next = state.NextEventUnixSeconds;

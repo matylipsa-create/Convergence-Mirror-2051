@@ -41,6 +41,10 @@ public partial class EventBus : Node
     [Signal]
     public delegate void HordeBossSpawnedEventHandler(int wave, string enemyId);
     [Signal]
+    public delegate void HordeMilestoneStartedEventHandler(int wave);
+    [Signal]
+    public delegate void HordeMilestoneResolvedEventHandler(int wave, int scoreBonus);
+    [Signal]
     public delegate void PvPvEBossHealthChangedEventHandler(float current, float maximum);
     [Signal]
     public delegate void PvPvEBossDefeatedEventHandler(int winningTeamIndex);
@@ -57,6 +61,8 @@ public partial class EventBus : Node
     public event Action<int, int, int, int>? OnHordeWaveProgress;
     public event Action<int>? OnHordeWaveCompleted;
     public event Action<int, string>? OnHordeBossSpawned;
+    public event Action<int>? OnHordeMilestoneStarted;
+    public event Action<int, int>? OnHordeMilestoneResolved;
     public event Action<string>? OnHordePermanentBossRewardGranted;
     public event Action<WorldEventSnapshot>? OnWorldEventChanged;
     public event Action<string, long>? OnBossCountdownDue;
@@ -144,6 +150,22 @@ public partial class EventBus : Node
         ArgumentException.ThrowIfNullOrWhiteSpace(enemyId);
         OnHordeBossSpawned?.Invoke(wave, enemyId);
         EmitSignal(SignalName.HordeBossSpawned, wave, enemyId);
+    }
+
+    public void EmitHordeMilestoneStarted(int wave)
+    {
+        if (wave <= 0)
+            throw new ArgumentOutOfRangeException(nameof(wave));
+        OnHordeMilestoneStarted?.Invoke(wave);
+        EmitSignal(SignalName.HordeMilestoneStarted, wave);
+    }
+
+    public void EmitHordeMilestoneResolved(int wave, int scoreBonus)
+    {
+        if (wave <= 0 || scoreBonus < 0)
+            throw new ArgumentOutOfRangeException(nameof(wave));
+        OnHordeMilestoneResolved?.Invoke(wave, scoreBonus);
+        EmitSignal(SignalName.HordeMilestoneResolved, wave, scoreBonus);
     }
 
     public void EmitHordePermanentBossRewardGranted(string payloadJson)

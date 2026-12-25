@@ -46,6 +46,27 @@ public partial class EnemyFactoryTestRunner : Node
         var factory = new EnemyFactory();
         Assert(factory.LoadCatalog() == ExpectedEnemyProfileCount,
             "The factory did not load all 20 enemy profiles and seven bosses.");
+        bool scenesPreloaded = false;
+        for (int frame = 0; frame < 600 && !scenesPreloaded; frame++)
+        {
+            scenesPreloaded = true;
+            foreach (string enemyId in factory.EnemyIds)
+            {
+                if (!factory.TryPreload(enemyId))
+                    scenesPreloaded = false;
+            }
+
+            if (!scenesPreloaded)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        Assert(scenesPreloaded,
+            "Enemy scene preloading did not complete before factory creation tests.");
+        if (!scenesPreloaded)
+        {
+            factory.Dispose();
+            GetTree().Quit(1);
+            return;
+        }
         TestCircleDirectionStability();
         string[] expectedBosses =
         {

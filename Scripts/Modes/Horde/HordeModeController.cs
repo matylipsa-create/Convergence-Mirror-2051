@@ -29,6 +29,7 @@ public partial class HordeModeController : Node3D
     public const int MaximumConcurrentEnemies = 300;
     public const int MaximumSpawnsPerFrame = 2;
     public const int RiskBonusWaves = 5;
+    public const int Wave100Milestone = 100;
     public const float MaximumDynamicSpawnMultiplier = 2.5f;
     public const float MinimumDynamicSpawnMultiplier = 0.5f;
     public const float RiskRewardMultiplier = 0.3f;
@@ -153,6 +154,9 @@ public partial class HordeModeController : Node3D
     private bool _riskRunActive;
     private bool _runEnded;
     private bool _waveBossDefeated;
+    private bool _wave100MilestoneStarted;
+    private bool _wave100MilestoneRewardGranted;
+    private bool _wave100MilestoneCompleted;
     private bool _pausedForPermanentReward;
     private string _lastKill = "--";
     private int _pendingScrapMaterial;
@@ -577,6 +581,10 @@ public partial class HordeModeController : Node3D
 
         CurrentWave++;
         RefreshBreachDirective();
+        (_lootAndScoring
+            ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
+            .SetWaveScoreMultiplier(
+                HordeLootAndScoringSystem.CalculateWaveScoreMultiplier(CurrentWave));
         _waveEnemyCount = CalculateWaveEnemyCount();
         _pendingEnemies = _waveEnemyCount;
         _spawnedInWave = 0;
@@ -589,6 +597,11 @@ public partial class HordeModeController : Node3D
         EventBus.Instance.EmitHordeWaveStarted(CurrentWave, _waveEnemyCount, Difficulty);
         string scheduledBossId = GetScheduledBossId(CurrentWave);
         bool isBossWave = !string.IsNullOrEmpty(scheduledBossId);
+        if (CurrentWave == Wave100Milestone && !_wave100MilestoneStarted)
+        {
+            _wave100MilestoneStarted = true;
+            EventBus.Instance.EmitHordeMilestoneStarted(CurrentWave);
+        }
         EventBus.Instance.EmitHordePlanChanged(new HordeWavePlan(
             CurrentWave,
             _waveEnemyCount,
@@ -641,6 +654,14 @@ public partial class HordeModeController : Node3D
         }
 
         if (!_riskRunActive &&
+            CurrentWave == Wave100Milestone &&
+            _wave100MilestoneCompleted)
+        {
+            RetryRiskRunRewardAndExtract();
+            return;
+        }
+
+        if (!_riskRunActive &&
             CurrentWave >= TotalWaves &&
             ((_lootAndScoring?.UnbankedPoints ?? 0) > 0 || _pendingScrapMaterial > 0))
         {
@@ -656,6 +677,11 @@ public partial class HordeModeController : Node3D
         _awaitingExtractionChoice = false;
         _runEnded = true;
         await BountyManager.Instance.FlushPendingProgressAsync();
+        TransitionToAlluvion();
+    }
+
+    private void TransitionToAlluvion()
+    {
         Orchestrator.Instance?.ClearEncounterLatches();
         GlobalManager.Instance.OpenSSAlluvion();
         AIOrchestrator.Instance?.StateMachine?.StartExtraction();
@@ -704,8 +730,8 @@ public partial class HordeModeController : Node3D
     // Risk gate, shared by the HUD button and TryContinueRiskRun: the
     // extraction decision must be open, no save in flight, run not already
     // risky, the base run finished, within the supported wave ceiling, and
-    // no unbanked loot left behind (bank or extract first — the risk
-    // doubling only applies to points banked through the risk path).
+    // no unbanked loot left behind, except at the resolved wave-100
+    // milestone where continuing deliberately keeps the current tranche at risk.
     // Substantive eligibility (everything except the open-panel flag),
     // used both right after the final-wave save — before the panel opens —
     // and by the gate below.
@@ -715,7 +741,8 @@ public partial class HordeModeController : Node3D
         CurrentWave >= TotalWaves &&
         CurrentWave > 0 &&
         TotalWaves <= MaximumWave - RiskBonusWaves &&
-        (_lootAndScoring?.UnbankedPoints ?? 0) <= 0 &&
+        ((_lootAndScoring?.UnbankedPoints ?? 0) <= 0 ||
+            (CurrentWave == Wave100Milestone && _wave100MilestoneCompleted)) &&
         _pendingScrapMaterial <= 0;
 
     private bool CanContinueRiskRun(out string reason)
@@ -726,7 +753,10 @@ public partial class HordeModeController : Node3D
         if (_riskRunActive) { reason = "risk run already active"; return false; }
         if (CurrentWave < TotalWaves) { reason = "base run not finished"; return false; }
         if (TotalWaves > MaximumWave - RiskBonusWaves) { reason = "risk waves exceed the supported maximum"; return false; }
-        if ((_lootAndScoring?.UnbankedPoints ?? 0) > 0 || _pendingScrapMaterial > 0)
+        bool resolvedMilestone =
+            CurrentWave == Wave100Milestone && _wave100MilestoneCompleted;
+        if ((!resolvedMilestone && (_lootAndScoring?.UnbankedPoints ?? 0) > 0) ||
+            _pendingScrapMaterial > 0)
         {
             reason = "unbanked loot pending (extract to bank it first)";
             return false;
@@ -746,7 +776,9 @@ public partial class HordeModeController : Node3D
 
         _awaitingExtractionChoice = false;
         _riskRunActive = true;
-        _riskFinalWave = TotalWaves + RiskBonusWaves;
+        _riskFinalWave = _wave100MilestoneCompleted
+            ? MaximumWave
+            : Wave100Milestone;
         UpdateHordeHud();
         bool started = StartNextWave();
         if (!started)
@@ -773,12 +805,12 @@ public partial class HordeModeController : Node3D
         }
 
         int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
-        int doubledPoints = (int)Math.Min(
+        int retainedPoints = (int)Math.Min(
             int.MaxValue,
             Math.Round(pointsToBank * (double)RiskRewardMultiplier));
         bool rewardGranted = await LootRewardManager.Instance.OnHordeWaveCompleted(
             CurrentWave,
-            doubledPoints);
+            retainedPoints);
         if (!rewardGranted)
         {
             return false;
@@ -1569,6 +1601,11 @@ public partial class HordeModeController : Node3D
                     _performanceHeldEnemies.Count == 0;
                 _lastKill = enemy.GetEnemyId();
                 Vector3 deathPosition = enemy.GlobalPosition;
+                if (isLastHit)
+                {
+                    (_player as PlayerController)?.TriggerLastHitFeedback();
+                    enemy.PlayImpactSfx();
+                }
                 enemy.Destroyed -= OnEnemyDestroyed;
                 _activeEnemies.RemoveAt(index);
                 AIOrchestrator.Instance?.Artbinder?.ReleaseBossTextureBudget(enemy.GetInstanceId());
@@ -1614,6 +1651,19 @@ public partial class HordeModeController : Node3D
                 if (leaderDefeated)
                 {
                     RecordLeaderDefeat();
+                    if (CurrentWave == Wave100Milestone &&
+                        !_wave100MilestoneRewardGranted)
+                    {
+                        _wave100MilestoneRewardGranted = true;
+                        int scoreBonus = (_lootAndScoring
+                            ?? throw new InvalidOperationException(
+                                "Horde scoring system is not initialized."))
+                            .GrantWave100MilestoneReward(deathPosition);
+                        _wave100MilestoneCompleted = true;
+                        EventBus.Instance.EmitHordeMilestoneResolved(
+                            CurrentWave,
+                            scoreBonus);
+                    }
                     bool platingGranted =
                         await LootRewardManager.Instance.AddMaterialAsync("plating", 2);
                     bool coreGranted =
@@ -1707,7 +1757,8 @@ public partial class HordeModeController : Node3D
             if (!rewardGranted && _runEnded)
                 rewardGranted = await lootRewardManager.DepositPointsAsync(pointsToBank);
         }
-        else if (finalRiskWave)
+        else if (finalRiskWave &&
+            !(CurrentWave == Wave100Milestone && _wave100MilestoneCompleted))
         {
             rewardGranted = scrapSaved && await TryBankRiskRunRewardAsync();
         }
@@ -1752,11 +1803,16 @@ public partial class HordeModeController : Node3D
         {
             if (rewardGranted)
             {
-                // Doubled reward is banked; extraction is the only sane
-                // exit left (a second risk run is never offered).
                 _riskRunActive = false;
-                ReturnToSSAlluvion();
-                return;
+                if (CurrentWave == Wave100Milestone && _wave100MilestoneCompleted)
+                {
+                    OpenExtractionDecision();
+                }
+                else
+                {
+                    ReturnToSSAlluvion();
+                    return;
+                }
             }
             else
             {
@@ -1798,43 +1854,22 @@ public partial class HordeModeController : Node3D
         _deathExitPending = false;
         _completionSavePending = true;
         await BountyManager.Instance.FlushPendingProgressAsync();
-        bool lostHalfOfRiskLoot = _riskRunActive && CurrentWave > TotalWaves;
-        if (!await FlushPendingScrapAsync(
-                flushPartialStack: true,
-                retainHalf: lostHalfOfRiskLoot))
+        int lostPoints = _lootAndScoring?.UnbankedPoints ?? 0;
+        await _materialGate.WaitAsync();
+        try
         {
-            GD.PushError("[HordeMode] Remaining scrap material could not be saved after defeat.");
+            _pendingScrapMaterial = 0;
         }
-        int pointsToBank = _lootAndScoring?.UnbankedPoints ?? 0;
-        int pointsToDeposit = lostHalfOfRiskLoot
-            ? pointsToBank / 2 + pointsToBank % 2
-            : pointsToBank;
-        if (lostHalfOfRiskLoot)
-            GD.Print($"[HordeMode] Risk run failed; half of {pointsToBank} unbanked points were lost.");
-        bool rewardGranted = await LootRewardManager.Instance.DepositPointsAsync(pointsToDeposit);
-        if (rewardGranted && pointsToBank > 0)
+        finally
         {
-            (_lootAndScoring
-                ?? throw new InvalidOperationException("Horde scoring system is not initialized."))
-                .MarkPointsBanked(pointsToBank);
+            _materialGate.Release();
         }
-        else if (!rewardGranted)
-        {
-            GD.PushError(
-                $"[HordeMode] Player died; {pointsToBank} earned points could not be saved.");
-        }
+        if (lostPoints > 0)
+            GD.Print($"[HordeMode] Wipe discarded {lostPoints} unbanked Horde points; banked loot was preserved.");
 
         _completionSavePending = false;
         UpdateHordeHud();
-
-        // RETRY ON DEATH (focused): the surviving loot is banked above and
-        // the player routes to MainMenu; re-entering Horde there calls
-        // TransitionToHorde() and _Ready auto-starts a fresh wave 1. No
-        // in-place restart is offered mid-save by design — restarting
-        // before this flush completes could double-deposit the same
-        // unbanked points.
-        GlobalManager.Instance.SetState(GameState.MainMenu);
-        SceneTransitionManager.Instance.TransitionToMainMenu();
+        TransitionToAlluvion();
     }
 
     private void UnlockMutagensForWave(int wave)
@@ -1854,6 +1889,9 @@ public partial class HordeModeController : Node3D
 
     private string GetEnemyIdForSpawn(int spawnIndex)
     {
+        if (CurrentWave == Wave100Milestone && spawnIndex == 0)
+            return ColossusEnemyId;
+
         string scheduledBossId = GetScheduledBossId(CurrentWave);
         if (scheduledBossId == ColossusEnemyId &&
             spawnIndex >= GetConfiguredBaseEnemyCount(CurrentWave))
@@ -1882,7 +1920,8 @@ public partial class HordeModeController : Node3D
     private EnemyCategory GetEnemyCategory(string enemyId)
     {
         if (string.Equals(enemyId, ColossusEnemyId, StringComparison.OrdinalIgnoreCase))
-            return CurrentWave == DefaultTotalWaves && TotalWaves == DefaultTotalWaves
+            return (CurrentWave == DefaultTotalWaves && TotalWaves == DefaultTotalWaves) ||
+                CurrentWave == Wave100Milestone
                 ? EnemyCategory.Boss
                 : EnemyCategory.Elite;
         if (string.Equals(enemyId, BossEnemyId, StringComparison.OrdinalIgnoreCase))
@@ -1966,6 +2005,9 @@ public partial class HordeModeController : Node3D
 
     private int CalculateWaveEnemyCount()
     {
+        if (CurrentWave == Wave100Milestone)
+            return 1;
+
         int baseCount = GetConfiguredBaseEnemyCount(CurrentWave);
         int eliteCount = GetConfiguredEliteCount(CurrentWave);
         int scheduledCount = baseCount + eliteCount;
@@ -1977,8 +2019,11 @@ public partial class HordeModeController : Node3D
                 _dynamicSpawnMultiplier)));
     }
 
-    private static int GetConfiguredBaseEnemyCount(int wave)
+    internal static int GetConfiguredBaseEnemyCount(int wave)
     {
+        if (wave == Wave100Milestone)
+            return 1;
+
         return wave switch
         {
             <= 5 => 50,
@@ -2528,8 +2573,13 @@ public partial class HordeModeController : Node3D
         return PermanentUpgradeIds[upgradeIndex];
     }
 
-    private static string GetScheduledBossId(int wave)
+    internal static string GetScheduledBossId(int wave)
     {
+        if (wave == Wave100Milestone)
+            return ColossusEnemyId;
+        if (wave > DefaultTotalWaves && wave % LeaderWaveInterval == 0)
+            return BossEnemyId;
+
         EncounterProfile profile = EncounterProfiles.Horde;
         return wave < 1 || wave > profile.WaveCount
             ? string.Empty
@@ -2740,7 +2790,7 @@ public partial class HordeModeController : Node3D
     {
         if (_statusLabel is null)
             return;
-        int lastWave = _riskRunActive ? _riskFinalWave : TotalWaves;
+        int lastWave = Math.Max(TotalWaves, _riskFinalWave);
         int nextWave = Math.Min(CurrentWave + 1, lastWave);
         _statusLabel.Text =
             $"HORDE  {CurrentWave}/{lastWave}   ACTIVE {_activeEnemies.Count}/{_dynamicMaximumConcurrentEnemies}   PENDING {_pendingEnemies}\n" +
@@ -2766,12 +2816,18 @@ public partial class HordeModeController : Node3D
         {
             bool baseLootPending = !_riskRunActive &&
                 CurrentWave >= TotalWaves &&
+                !(CurrentWave == Wave100Milestone && _wave100MilestoneCompleted) &&
                 ((_lootAndScoring?.UnbankedPoints ?? 0) > 0 || _pendingScrapMaterial > 0);
-            _extractionLabel.Text = _riskRunActive
-                ? "Risk run complete. Secure your doubled points and remaining scrap before returning to the Hub."
-                : baseLootPending
-                    ? "The final wave reward is still unsaved. Extract to retry saving it before returning to SS Alluvion."
-                    : $"Vertical slice complete: {TotalWaves} waves. Extract to SS Alluvion, or retire after {RiskBonusWaves} more waves (x{RiskRewardMultiplier:0.1} retention).";
+            _extractionLabel.Text =
+                !_riskRunActive &&
+                CurrentWave == Wave100Milestone &&
+                _wave100MilestoneCompleted
+                    ? $"Wave {Wave100Milestone} milestone cleared. Extract to bank x{RiskRewardMultiplier:0.1} or continue to wave {MaximumWave}; a wipe loses the unbanked tranche."
+                    : _riskRunActive
+                        ? "Risk run complete. Secure the configured x0.3 retention before returning to SS Alluvion."
+                        : baseLootPending
+                            ? "The wave reward is still unsaved. Extract to retry saving it before returning to SS Alluvion."
+                            : $"Vertical slice complete: {TotalWaves} waves. Extract to SS Alluvion or continue to wave {Wave100Milestone} (x{RiskRewardMultiplier:0.1} retention).";
         }
         if (_riskButton is not null)
         {
@@ -2779,6 +2835,9 @@ public partial class HordeModeController : Node3D
             // button state always matches what the handler would accept.
             _riskButton.Disabled = !CanContinueRiskRun(out _);
             _riskButton.Visible = !_riskRunActive && CurrentWave >= TotalWaves;
+            _riskButton.Text = _wave100MilestoneCompleted
+                ? $"CONTINUE TO WAVE {MaximumWave}"
+                : $"CONTINUE TO WAVE {Wave100Milestone}";
         }
     }
 

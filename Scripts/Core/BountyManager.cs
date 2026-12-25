@@ -21,6 +21,8 @@ public partial class BountyManager : Node
     private readonly Dictionary<string, int> _pendingProgress = new(6);
     private readonly Dictionary<string, int> _pendingWaveProgress = new(3);
     private SaveManager? _saveManager;
+    private Window? _rootWindow;
+    private bool _closeRequestInProgress;
     private static BountyManager? _instance;
 
     private static readonly BountyDefinition[] BountyPool =
@@ -68,15 +70,55 @@ public partial class BountyManager : Node
     {
         _saveManager = GetNodeOrNull<SaveManager>("/root/SaveManager")
             ?? throw new InvalidOperationException("BountyManager requires SaveManager.");
+        _rootWindow = GetTree().Root;
+        _rootWindow.CloseRequested += OnWindowCloseRequested;
         await EnsureDailyBountiesAsync();
         await ClaimPendingRewardsAsync();
         EmitCurrentState();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == (int)NotificationApplicationPaused ||
+            what == (int)NotificationApplicationFocusOut)
+            FlushOnLifecycleAsync();
+    }
+
     public override void _ExitTree()
     {
+        if (_rootWindow is not null && GodotObject.IsInstanceValid(_rootWindow))
+            _rootWindow.CloseRequested -= OnWindowCloseRequested;
+        _rootWindow = null;
         if (_instance == this)
             _instance = null;
+    }
+
+    private async void OnWindowCloseRequested()
+    {
+        if (_closeRequestInProgress)
+            return;
+
+        _closeRequestInProgress = true;
+        try
+        {
+            if (await FlushPendingProgressAsync())
+            {
+                GetTree().Quit();
+                return;
+            }
+        }
+        finally
+        {
+            _closeRequestInProgress = false;
+        }
+
+        GD.PushError(
+            "[BountyManager] Window close was cancelled because pending bounty progress could not be saved.");
+    }
+
+    private async void FlushOnLifecycleAsync()
+    {
+        await FlushPendingProgressAsync();
     }
 
     public async Task<bool> AcceptBountyAsync(string bountyId)

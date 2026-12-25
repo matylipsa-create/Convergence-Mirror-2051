@@ -31,6 +31,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private const float QuadrupedBodyHeightRatio = 0.72f;
 	private const float MultiplayerAoeRangeMultiplier = 1.5f;
 	private const float PatternFeintDelaySeconds = 0.35f;
+	public const float AttackTelegraphDurationSeconds = 0.4f;
 	private const float SteeringResponsiveness = 10.0f;
 	private const float PlayerLookupInterval = 0.5f;
 
@@ -102,6 +103,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private EnemyData? _enemyData;
 	private PackedScene? _deathDebrisScene;
 	private AudioVariantPlayer3D? _attackSfx;
+	private Timer? _attackWindupTimer;
 	private CollisionShape3D? _bodyCollisionShape;
 	private Shape3D? _baseBodyShape;
 	private CapsuleShape3D? _quadrupedBodyShape;
@@ -117,6 +119,7 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	private bool _baseGroupBiasHigh;
 	private CombatPatternBranch _combatPatternBranch;
 	private bool _patternFeintPending;
+	private bool _attackWindupPending;
 	private bool _multiPlayerAoeRequired;
 	private readonly SteeringNeighbor[] _steeringNeighbors =
 		new SteeringNeighbor[DeterministicSteering.MaximumNeighborCount];
@@ -183,6 +186,14 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		_poolWasInEnemiesGroup = IsInGroup("Enemies");
 		_predatorBehavior = GetNodeOrNull<PredatorBehaviorController>("PredatorBehaviorController");
 		_attackSfx = GetNodeOrNull<AudioVariantPlayer3D>("AttackSfx");
+		_attackWindupTimer = new Timer
+		{
+			Name = "AttackWindupTimer",
+			OneShot = true,
+			WaitTime = AttackTelegraphDurationSeconds
+		};
+		_attackWindupTimer.Timeout += ResolveTelegraphedAttack;
+		AddChild(_attackWindupTimer);
 		_movementComponent = GetNodeOrNull<MovementComponent>("MovementComponent");
 		_predatorBehavior?.InitializeBehaviorForTier();
 		if (_predatorBehavior is not null)
@@ -236,6 +247,12 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 	{
 		AttackRequested -= OnAttackRequested;
 		Destroyed -= OnDestroyed;
+		if (_attackWindupTimer is not null &&
+			GodotObject.IsInstanceValid(_attackWindupTimer))
+		{
+			_attackWindupTimer.Timeout -= ResolveTelegraphedAttack;
+			_attackWindupTimer.Stop();
+		}
 	}
 
 	protected virtual void OnDestroyed()
@@ -384,6 +401,8 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 		Velocity = Vector3.Zero;
 		_attackTimer = 0.0f;
 		_attackSearchTimer = 0.0f;
+		_attackWindupPending = false;
+		_attackWindupTimer?.Stop();
 		_accumulatedSimulationDelta = 0.0;
 		_simulationFrameInitialized = false;
 		_player = FindPlayer();
@@ -779,6 +798,23 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 
 	private void OnAttackRequested(Node3D requestedTarget)
 	{
+		if (_attackWindupPending)
+			return;
+
+		_attackWindupPending = true;
+		(_attackWindupTimer
+			?? throw new InvalidOperationException("Enemy attack windup timer is not initialized."))
+			.Start(AttackTelegraphDurationSeconds);
+		if (requestedTarget is PlayerController player &&
+			player.GlobalPosition.DistanceSquaredTo(GlobalPosition) <= AttackRange * AttackRange)
+		{
+			player.NotifyIncomingAttack();
+		}
+	}
+
+	private void ResolveTelegraphedAttack()
+	{
+		_attackWindupPending = false;
 		Godot.Collections.Array<Node3D> damagedTargets = new();
 		foreach (Node node in GetTree().GetNodesInGroup("Player"))
 		{
@@ -823,4 +859,6 @@ public partial class EnemyController : CharacterBody3D, IDamageReceiver
 			_attackSfx?.PlayRandom();
 		EmitSignal(SignalName.AttackResolved, damagedTargets);
 	}
+
+	internal void PlayImpactSfx() => _attackSfx?.PlayRandom();
 }

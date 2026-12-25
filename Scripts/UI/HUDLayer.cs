@@ -65,6 +65,7 @@ public partial class HUDLayer : CanvasLayer
     private Label? _comboChannelLabel;
     private Label? _flowChannelLabel;
     private Label? _debugTelemetryLabel;
+    private ColorRect? _attackTelegraphFlash;
     private ColorRect? _eventBannerBackplate;
     private ColorRect? _flowIndicator;
     private Label? _ammoLabel;
@@ -97,6 +98,7 @@ public partial class HUDLayer : CanvasLayer
     private string _lastBossCountdownId = string.Empty;
     private long _lastBossCountdownTargetUnixSeconds;
     private float _eventBannerRemaining;
+    private float _attackTelegraphRemaining;
     private float _comboWindowRemaining;
     private Timer? _debugTelemetryTimer;
     private Timer? _rigReactionTimer;
@@ -307,6 +309,7 @@ public partial class HUDLayer : CanvasLayer
             _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
             _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
             _hudPlayer.ParrySucceeded -= OnPlayerParrySucceeded;
+            _hudPlayer.AttackTelegraphStarted -= OnAttackTelegraphStarted;
         }
         if (_hudCombatFeedback is not null &&
             GodotObject.IsInstanceValid(_hudCombatFeedback))
@@ -361,6 +364,7 @@ public partial class HUDLayer : CanvasLayer
             _hudPlayer.AegisSlotChanged -= OnAegisSlotChanged;
             _hudPlayer.AegisSyncWindowChanged -= OnAegisSyncWindowChanged;
             _hudPlayer.ParrySucceeded -= OnPlayerParrySucceeded;
+            _hudPlayer.AttackTelegraphStarted -= OnAttackTelegraphStarted;
         }
         if (_hudCombatFeedback is not null &&
             GodotObject.IsInstanceValid(_hudCombatFeedback))
@@ -388,6 +392,7 @@ public partial class HUDLayer : CanvasLayer
         player.AegisSlotChanged += OnAegisSlotChanged;
         player.AegisSyncWindowChanged += OnAegisSyncWindowChanged;
         player.ParrySucceeded += OnPlayerParrySucceeded;
+        player.AttackTelegraphStarted += OnAttackTelegraphStarted;
         _hudCombatFeedback.MicroHitstopRequested += OnMicroHitstopRequested;
         player.PublishAegisHudState();
     }
@@ -472,8 +477,36 @@ public partial class HUDLayer : CanvasLayer
             }
         }
 
+        if (_attackTelegraphRemaining > 0.0f && _attackTelegraphFlash is not null)
+        {
+            _attackTelegraphRemaining = Mathf.Max(
+                0.0f,
+                _attackTelegraphRemaining - (float)delta);
+            if (_attackTelegraphRemaining > 0.0f)
+            {
+                float phase = _attackTelegraphRemaining % 0.12f;
+                float alpha = phase < 0.06f ? 0.24f : 0.08f;
+                _attackTelegraphFlash.Color = new Color(0.92f, 0.08f, 0.04f, alpha);
+                shouldProcess = true;
+            }
+            else
+            {
+                _attackTelegraphFlash.Visible = false;
+            }
+        }
+
         if (!shouldProcess)
             SetProcess(false);
+    }
+
+    private void OnAttackTelegraphStarted()
+    {
+        if (_attackTelegraphFlash is null)
+            return;
+
+        _attackTelegraphRemaining = EnemyController.AttackTelegraphDurationSeconds;
+        _attackTelegraphFlash.Visible = true;
+        UpdatePresentationProcessState();
     }
 
     private void OnAegisSlotChanged(int slotIndex, string slotLabel, bool companionTarget)
@@ -755,6 +788,17 @@ public partial class HUDLayer : CanvasLayer
         };
         AddChild(channelRoot);
 
+        _attackTelegraphFlash = new ColorRect
+        {
+            Name = "AttackTelegraphFlash",
+            Visible = false,
+            Color = new Color(0.92f, 0.08f, 0.04f, 0.0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorRight = 1.0f,
+            AnchorBottom = 1.0f
+        };
+        channelRoot.AddChild(_attackTelegraphFlash);
+
         _eventBannerBackplate = new ColorRect
         {
             Name = "EventBannerBackplate",
@@ -957,6 +1001,7 @@ public partial class HUDLayer : CanvasLayer
     private void UpdatePresentationProcessState() =>
         SetProcess(
             _eventBannerRemaining > 0.0f ||
+            _attackTelegraphRemaining > 0.0f ||
             _comboWindowRemaining > 0.0f ||
             _debugTelemetryEnabled ||
             (_aegisSyncProgress?.Visible ?? false));
