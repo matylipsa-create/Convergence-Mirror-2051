@@ -6,7 +6,7 @@ namespace ConquerOfDarkness;
 
 public partial class PerformanceMonitor : Node
 {
-    private const int TargetFramesPerSecond = 120;
+    private const int TargetFramesPerSecond = 60;
     private const double SampleIntervalSeconds = 0.5;
     private const double MinimumStableFramesPerSecond = 90.0;
     private const double RecoveryFramesPerSecond = 100.0;

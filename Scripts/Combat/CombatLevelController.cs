@@ -105,6 +105,8 @@ namespace Sinerys.Vision.Combat
 
         public override void _ExitTree()
         {
+            if (_portals is not null && GodotObject.IsInstanceValid(_portals))
+                _portals.CloseAllPortals();
             if (_player is not null && GodotObject.IsInstanceValid(_player))
                 _player.Died -= OnPlayerDied;
             if (_combatManager is not null && GodotObject.IsInstanceValid(_combatManager))
@@ -203,6 +205,8 @@ namespace Sinerys.Vision.Combat
         private void OnGlobalStateChanged(GameState newState, GameState oldState)
         {
             _pauseRoot.Visible = newState == GameState.Paused;
+            if (newState is not (GameState.Combat or GameState.Paused))
+                _portals.CloseAllPortals();
         }
 
         private void ResumeCombat() => _globalManager.SetState(GameState.Combat);

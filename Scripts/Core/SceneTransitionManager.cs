@@ -53,6 +53,7 @@ namespace Sinerys.Vision.Core
         public SceneTransitionPhase CurrentPhase { get; private set; } = SceneTransitionPhase.Idle;
         public string ActiveTargetPath => _activeTargetPath;
         public bool LastTransitionSwapped => _lastTransitionSwapOccurred;
+        public bool IsTransitioning => _transitioning;
 
         public override void _Ready()
         {
@@ -289,6 +290,10 @@ namespace Sinerys.Vision.Core
 
         public void TransitionToMainMenu(TransitionType type = TransitionType.FadeToBlack)
         {
+            GlobalManager globalManager = GetNode<GlobalManager>("/root/GlobalManager");
+            if (globalManager.CurrentState is GameState.Combat or GameState.Paused)
+                globalManager.SetState(GameState.MainMenu);
+
             TransitionTo("res://Scenes/World/Main.tscn", type, 0.5f);
         }
     }

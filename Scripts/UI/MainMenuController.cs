@@ -96,12 +96,8 @@ namespace Sinerys.Vision.UI
 
         private void OnPvEPressed()
         {
-            GlobalManager.Instance.SetMode(Sinerys.Vision.Core.GameMode.PortalCombat);
-            GlobalManager.Instance.SetState(GameState.Combat);
-            SceneTransitionManager.Instance.TransitionTo(
-                "res://Scenes/World/MainGameplay.tscn",
-                TransitionType.PortalSwirl,
-                0.8f);
+            GlobalManager.Instance.StartMission(0);
+            SceneTransitionManager.Instance.TransitionToMission(0, TransitionType.PortalSwirl);
         }
 
         private void OnExitPressed()

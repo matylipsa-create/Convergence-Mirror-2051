@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Text.Json;
+using Sinerys.Vision.Combat;
 using Sinerys.Vision.Core.Payloads;
 using Orchestrator = ConquerOfDarkness.Orchestrator;
 
@@ -268,13 +269,9 @@ namespace Sinerys.Vision.Core
             GD.Print($"[GlobalManager] State: {old} → {newState}");
 
             if (newState == GameState.Paused)
-            {
                 GetTree().Paused = true;
-            }
-            else if (old == GameState.Paused && newState == GameState.Combat)
-            {
+            else if (old == GameState.Paused)
                 GetTree().Paused = false;
-            }
 
             if (newState == GameState.GameOver)
             {
@@ -300,9 +297,13 @@ namespace Sinerys.Vision.Core
 
         public void StartMission(int index)
         {
+            bool restartingActiveCombat = CurrentState == GameState.Combat;
             CurrentMissionIndex = index;
             SetMode(GameMode.PortalCombat);
+            PlayerHealth = PlayerMaxHealth;
             SetState(GameState.Combat);
+            if (restartingActiveCombat)
+                CombatManager.Instance.InitializeCombat(index);
         }
 
         public void StartVehicleBonus()

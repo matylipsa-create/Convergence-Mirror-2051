@@ -155,8 +155,12 @@ namespace Sinerys.Vision.Combat
         private void OnStateChanged(GameState newState, GameState oldState)
         {
             if (newState == GameState.Combat)
-                InitializeCombat(GlobalManager.Instance.CurrentMissionIndex);
-            else if (oldState == GameState.Combat && newState != GameState.Paused)
+            {
+                if (oldState != GameState.Paused)
+                    InitializeCombat(GlobalManager.Instance.CurrentMissionIndex);
+            }
+            else if (newState != GameState.Paused &&
+                     oldState is (GameState.Combat or GameState.Paused))
                 CleanupCombat();
         }
 
@@ -313,7 +317,11 @@ namespace Sinerys.Vision.Combat
         {
             GlobalManager globalManager = _globalManager
                 ?? throw new InvalidOperationException("CombatManager is not connected to GlobalManager.");
-            if (globalManager.CurrentState != GameState.Combat) return;
+            if (globalManager.CurrentState != GameState.Combat ||
+                SceneTransitionManager.Instance.IsTransitioning)
+            {
+                return;
+            }
 
             switch (CurrentPhase)
             {
@@ -506,13 +514,6 @@ namespace Sinerys.Vision.Combat
 
             if (enemyType == _currentWaveBossId && !string.IsNullOrEmpty(_currentWaveBossId))
                 RecordLeaderReward(enemyType);
-
-            if (GlobalManager.Instance.PlayerHealth <= 0 && CurrentPhase != CombatPhase.MissionFailed)
-            {
-                SetPhase(CombatPhase.MissionFailed);
-                EmitSignal(SignalName.CombatComplete, false);
-                FinishMission(false);
-            }
         }
 
         public void HandlePlayerDied()
@@ -578,6 +579,12 @@ namespace Sinerys.Vision.Combat
             _waveBossSpawned = false;
             _waveTimer = 0.0f;
             _spawnTimer = 0.0f;
+            _pendingEnemyType = string.Empty;
+            _spawnCircuitOpenReported = false;
+            _nextCampaignSpawnOffset = 0;
+            _missionStartingScore = 0;
+            TotalWaves = 0;
+            CurrentEncounterProfile = default;
             Orchestrator.Instance?.ClearEncounterLatches();
             SetPhase(CombatPhase.WaitingForPortal);
             _missionResultHandled = false;

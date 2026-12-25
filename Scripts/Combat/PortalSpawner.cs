@@ -10,7 +10,7 @@ namespace Sinerys.Vision.Combat
         [Export] public int MaxSimultaneousPortals { get; set; } = 3;
 
         private List<Node3D> _activePortals = new();
-        private float _spawnCheckTimer = 0f;
+        private Timer _spawnCheckTimer = null!;
         private SphereMesh _portalMesh = null!;
         private StandardMaterial3D _portalMaterial = null!;
         private const float SpawnCheckInterval = 0.5f;
@@ -29,15 +29,32 @@ namespace Sinerys.Vision.Combat
                 Emission = new Color(0.6f, 0.3f, 0.9f),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha
             };
+            _spawnCheckTimer = new Timer
+            {
+                Name = "PortalSpawnCheckTimer",
+                WaitTime = SpawnCheckInterval
+            };
+            AddChild(_spawnCheckTimer);
+            _spawnCheckTimer.Timeout += OnSpawnCheckTimeout;
+            _spawnCheckTimer.Start();
             GD.Print("[PortalSpawner] Ready — Serious Sam-style portal system.");
         }
 
-        public override void _Process(double delta)
+        public override void _ExitTree()
         {
-            _spawnCheckTimer += (float)delta;
-            if (_spawnCheckTimer < SpawnCheckInterval) return;
-            _spawnCheckTimer = 0f;
+            if (_spawnCheckTimer is not null && GodotObject.IsInstanceValid(_spawnCheckTimer))
+            {
+                _spawnCheckTimer.Stop();
+                _spawnCheckTimer.Timeout -= OnSpawnCheckTimeout;
+            }
 
+            CloseAllPortals();
+        }
+
+        private void OnSpawnCheckTimeout()
+        {
+            if (SceneTransitionManager.Instance.IsTransitioning)
+                return;
             if (CombatManager.Instance?.CurrentPhase == CombatPhase.WaveActive &&
                 _activePortals.Count < MaxSimultaneousPortals)
             {
@@ -70,7 +87,15 @@ namespace Sinerys.Vision.Combat
                 .SetTrans(Tween.TransitionType.Back)
                 .SetEase(Tween.EaseType.Out);
 
-            GetTree().CreateTimer(5.0).Timeout += () => ClosePortal(portal);
+            var lifetimeTimer = new Timer
+            {
+                Name = "PortalLifetimeTimer",
+                WaitTime = 5.0,
+                OneShot = true
+            };
+            portal.AddChild(lifetimeTimer);
+            lifetimeTimer.Timeout += () => ClosePortal(portal);
+            lifetimeTimer.Start();
         }
 
         private void ClosePortal(Node3D portal)
