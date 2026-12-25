@@ -14,20 +14,6 @@ namespace Sinerys.Vision.World;
 
 public partial class SSAlluvionController : Node3D
 {
-    private static readonly string[] StructureIds =
-    {
-        "pointline_demo_shelter",
-        "pointline_demo_cabin",
-        "pointline_demo_tower"
-    };
-
-    private static readonly Vector3[] StructurePositions =
-    {
-        new(-5.0f, 0.0f, 0.0f),
-        new(0.0f, 0.0f, -3.0f),
-        new(5.0f, 0.0f, 0.0f)
-    };
-
     private static readonly string[] ModuleNames =
     {
         "SHELTER",
@@ -108,57 +94,8 @@ public partial class SSAlluvionController : Node3D
 
     private void BuildPointLineCamp()
     {
-        var camera = new Camera3D
-        {
-            Position = new Vector3(12.0f, 15.0f, 17.0f),
-            Projection = Camera3D.ProjectionType.Orthogonal,
-            Size = 25.0f,
-            Current = true
-        };
-        AddChild(camera);
-        camera.LookAt(new Vector3(0.0f, 1.0f, 0.0f));
-
-        var environment = new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.018f, 0.035f, 0.045f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.35f, 0.55f, 0.54f),
-                AmbientLightEnergy = 0.7f
-            }
-        };
-        AddChild(environment);
-        AddChild(new DirectionalLight3D
-        {
-            Rotation = new Vector3(-0.82f, 0.55f, 0.0f),
-            LightEnergy = 1.15f
-        });
-
-        var ground = new MeshInstance3D
-        {
-            Position = new Vector3(0.0f, -0.25f, 0.0f),
-            Mesh = new PlaneMesh { Size = new Vector2(24.0f, 20.0f) },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.035f, 0.075f, 0.08f),
-                Roughness = 1.0f
-            }
-        };
-        AddChild(ground);
-
-        for (int index = 0; index < StructureIds.Length; index++)
-        {
-            var builder = new StructureBuilder
-            {
-                Name = $"StructureBuilder{index}",
-                BuildPosition = StructurePositions[index]
-            };
-            AddChild(builder);
-            builder.BuildAndAdd(StructureIds[index]);
-        }
-
+        if (GetNodeOrNull<PointLineCampStageBuilder>("PointLineCampStage") is null)
+            AddChild(new PointLineCampStageBuilder { Name = "PointLineCampStage" });
         BuildVehiclePreview();
     }
 

@@ -291,8 +291,10 @@ public partial class AluvionDirectorAgent : Node, ISynapseAgent
 
     public override void _ExitTree()
     {
-        AIOrchestrator.Instance?.UnregisterAgent(this);
-        ShutdownSynapse();
+        if (AIOrchestrator.Instance is { } orchestrator)
+            orchestrator.UnregisterAgent(this);
+        else
+            ShutdownSynapse();
     }
 
     public void InitializeSynapse()

@@ -164,10 +164,11 @@ public partial class AIOrchestrator : Node
     {
         for (int index = _agents.Count - 1; index >= 0; index--)
         {
-            _agents[index].ShutdownSynapse();
+            ISynapseAgent agent = _agents[index];
+            _agents.RemoveAt(index);
+            agent.ShutdownSynapse();
         }
 
-        _agents.Clear();
         StateMachine = null;
         CombatPatterns = null;
         Artbinder = null;
